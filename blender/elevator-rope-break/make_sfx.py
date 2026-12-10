@@ -161,7 +161,12 @@ add((bell(523.3, 3) + bell(659.3, 3) + bell(784.0, 3)) * 0.1, t_of(690))
 out *= fade(N, 0.0, 0.6)
 out /= np.max(np.abs(out))
 DRIVE = 4.0                      # 大きい音（破断音）を抑えつつ、小さい音を持ち上げる
-out = np.tanh(DRIVE * out) / np.tanh(DRIVE) * 0.85
+CEILING = 0.6                    # WAV のピーク（約 -4.4 dB）。AAC 変換後に 0 dB を超えないための余裕
+out = np.tanh(DRIVE * out) / np.tanh(DRIVE)
+# AAC に変換すると鋭い破断音のピークが数 dB はみ出して音割れするので、
+# 高域を落としてから余裕をもった音量にそろえる
+out = lowpass(out, 15000)
+out *= CEILING / np.max(np.abs(out))
 d = int(0.0007 * SR)
 left = out
 right = np.concatenate([np.zeros(d), out[:-d]])
