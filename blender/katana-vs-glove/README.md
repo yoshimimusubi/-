@@ -68,8 +68,11 @@ python3 make_sfx.py sfx.wav
 
 # 4) 字幕・ゲージ・カード・効果音を重ねて MP4 に書き出す
 blender -b katana_vs_glove.blend -P composite.py -- \
-    --frames ./frames/ --sfx sfx.wav --out katana_vs_glove.mp4 --save /tmp/edit_ready.blend
+    --frames ./frames/ --sfx sfx.wav --out raw.mp4 --save /tmp/edit_ready.blend
 xvfb-run -a blender -b /tmp/edit_ready.blend -S Edit -a
+
+# 5) Web ですぐ再生が始まる形に並べ替える（画質はそのまま）
+ffmpeg -i raw.mp4 -c copy -movflags +faststart katana_vs_glove.mp4
 ```
 
 - 字幕の文言は `captions.py`、カットの長さは `build_scene.py` 冒頭のフレーム番号で変えられます
