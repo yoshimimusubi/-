@@ -219,7 +219,7 @@ function simulate(life) {
 // 過去の選択 i を c に変えた人生
 const altLife = (life, i, c) => ({ ...life, past: life.past.map((p, j) => j === i ? { ...p, c, wind: false } : p) });
 // 「その好きなもの」に出会わなかった人生
-const dropItem = (life, id) => ({ ...life, items: life.items.filter(it => it.id !== id) });
+const dropItem = (life, id) => ({ ...life, root: undefined, items: life.items.filter(it => it.id !== id) });
 // ふたつの未来のちがい
 function compare(a, b) {
   const list = s => new Map(s.years.flatMap(y => y.events.filter(e => e.type !== 'cloud' && e.type !== 'last').map(e => [e.key, { ...e, age: y.age, year: y.year }])));
