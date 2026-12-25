@@ -7,7 +7,7 @@
 //   同じ風のなかで、その選択だけがどう未来を変えたかを比べられる。
 'use strict';
 const DATA = typeof module !== 'undefined' ? require('./data.js')
-  : { TRAITS, METERS, PAST, NEXT, LIKES, CUSTOM_LIKE, CLOUDS, CLOUD_BY, LAST, WORLD, AHEAD };
+  : { TRAITS, METERS, PAST, NEXT, LIKES, CUSTOM_LIKE, CLOUDS, CLOUD_BY, LAST, WORLD, AHEAD, REASON, STAGES, KID_AGES, CATS, KID_FUTURE };
 const TK = Object.keys(DATA.TRAITS);
 const DAY = 86400000;
 
@@ -74,7 +74,7 @@ function milestones(b) {
 const seedOf = life => `${life.birth.y}-${life.birth.m}-${life.birth.d}#${life.round || 0}`;
 function planPast(life) {
   const A = ageOn(life.birth, life.now), seed = seedOf(life);
-  const ok = DATA.PAST.filter(s => s[1] <= A), n = Math.min(8, ok.length), out = [];
+  const ok = DATA.PAST.filter(s => s[1] <= A), n = Math.min(life.items ? 5 : 8, ok.length), out = [];
   let last = -1;
   for (let i = 0; i < n; i++) {
     // 年齢の並びをだいたい n 等分して、ひと区切りからひとつずつ
@@ -100,24 +100,42 @@ const pastScene = id => DATA.PAST.find(s => s[0] === id);
 const nextScene = id => DATA.NEXT.find(s => s[0] === id);
 const likeOf = (id, life) => id === 'custom' ? [life.custom, ...DATA.CUSTOM_LIKE.slice(1)] : DATA.LIKES[id];
 
+// ---- 好きだったものノート ----
+// life.items = [{ id, kind, t, cat, st, res, why, pick }]
+//   kind: like=本人の好きなもの kid=お子さんの好きなもの / place work year kidage=くらしの土台(未来の計算には使わない)
+const stagesOf = life => { const A = ageOn(life.birth, life.now); return [...DATA.STAGES.filter(s => s[1] <= A).map(([id, lo, hi, name]) => ({ id, lo, hi: Math.min(hi, A), name })), { id: 'now', lo: A, hi: A, name: 'いま' }]; };
+const stageOf = (life, it) => stagesOf(life).find(s => s.id === it.st) || stagesOf(life).pop();
+const itemAge = (life, it) => { const s = stageOf(life, it); return s.lo + Math.floor(roll(seedOf(life), 'item', it.id) * (s.hi - s.lo + 1)); };
+const itemTrait = it => (it.pick && it.pick.trait) || DATA.CATS[it.cat][3][0];
+const lovedOf = life => (life.items || []).filter(it => it.kind === 'like' || it.kind === 'kid');
+const futureOf = it => { const f = (it.why && it.why.future) || [], d = it.kind === 'kid' ? DATA.KID_FUTURE : DATA.CATS[it.cat][7]; return [0, 1].map(i => f[i] || d[i].replaceAll('{w}', it.t)); };
+
 // ---- シミュレーション本体 ----
 function simulate(life) {
   const seed = seedOf(life), { A, END, H } = span(life);
   const w = Object.fromEntries(TK.map(k => [k, .8])), buds = [], years = [];
   const likes = life.likes.map(id => ({ id, L: likeOf(id, life), g: 0, stage: 0 }));
   const m = { link: 34, craft: 26, calm: 48 };
-  const picks = [...life.past.map(p => ({ ...p, kind: 'past' })), ...life.future.map(p => ({ ...p, kind: 'next' }))];
+  const loved = lovedOf(life).map(it => ({ it, id: it.id, kind: 'item', age: itemAge(life, it) }));
+  const picks = [...life.past.map(p => ({ ...p, kind: 'past' })), ...loved, ...life.future.map(p => ({ ...p, kind: 'next' }))];
   // 向かい風の年
   const clouds = new Map(), nc = Math.max(1, Math.round(H / 19));
   for (let i = 0; i < nc; i++) {
     const at = A + 2 + Math.floor((i + .15 + .7 * roll(seed, 'cloud', i)) * (H - 4) / nc);
     clouds.set(at, (Math.floor(roll(seed, 'cloud0') * 6) + i) % DATA.CLOUDS.length);
   }
-  const gap = H > 45 ? 2 : 1;
+  const gap = H > 45 && loved.length < 9 ? 2 : 1;
   let lastEvent = A - 1;
   for (let age = 0; age <= END; age++) {
     const Y = { age, year: life.birth.y + age, future: age > A, events: [], notes: [], picks: [] };
     for (const p of picks) if (p.age === age) {
+      if (p.kind === 'item') {
+        const it = p.it, t = itemTrait(it), cw = { [t]: it.pick ? 1.6 : .8 }, text = futureOf(it), when = it.kind === 'kid' ? 'お子さんの好きなもの' : stageOf(life, it).name;
+        for (const k in cw) w[k] += cw[k];
+        for (let i = 0; i < (loved.length > 12 ? 1 : 2); i++) buds.push({ key: `item:${it.id}:${i}`, id: it.id, kind: it.kind === 'kid' ? 'kid' : 'item', age, label: it.t, when, w: { [t]: 2 }, text: text[i], min: 0, r: 0, u: i ? .5 + .38 * roll(seed, 'bud', it.id, 1) : .03 + .5 * roll(seed, 'bud', it.id, 0) });
+        Y.picks.push({ kind: 'item', id: it.id, label: it.t, trait: t, why: it.pick && it.pick.text });
+        continue;
+      }
       const s = p.kind === 'past' ? pastScene(p.id) : nextScene(p.id);
       const c = (p.kind === 'past' ? s[6] : s[4])[p.c];
       for (const k in c[1]) w[k] += c[1][k];
@@ -168,6 +186,11 @@ function simulate(life) {
         }
       }
       if (DATA.AHEAD[Y.year]) Y.notes.push(DATA.AHEAD[Y.year]);
+      ((life.me && life.me.kids) || []).forEach((k, i, all) => {
+        const a = k.age + age - A, who = all.length > 1 ? `${i + 1}人目のお子さん` : 'お子さん';
+        if (a === 20) Y.notes.push(`${who}が20歳になるころ`);
+        if (a === A) Y.notes.push(`${who}が、いまのあなたと同じ${A}歳になるころ`);
+      });
     }
     for (const ms of milestones(life.birth)) if (ageOn(life.birth, ms.date) === age && age > A) Y.notes.push(`${ms.date.y}年${ms.date.m}月${ms.date.d}日（${weekday(ms.date)}）、${ms.label}`);
 
@@ -180,11 +203,14 @@ function simulate(life) {
   }
   const share = years[END].share, top = TK.slice().sort((a, b) => share[b] - share[a])[0];
   const main = likes.slice().sort((a, b) => b.g - a.g || 0)[0];
-  const place = !main ? '年輪' : main.id === 'custom' ? `${life.custom}の部屋` : main.L[2];
+  const cats = {};
+  for (const { it } of loved) cats[it.cat] = (cats[it.cat] || 0) + (it.kind === 'kid' ? .4 : 1) * (.7 + 2 * share[itemTrait(it)]) + .01 * roll(seed, 'cat', it.cat);
+  const cat = Object.keys(cats).sort((a, b) => cats[b] - cats[a])[0];
+  const place = cat ? DATA.CATS[cat][2] : !main ? '年輪' : main.id === 'custom' ? `${life.custom}の部屋` : main.L[2];
   return {
-    A, END, years, share, top, main: main && main.id,
+    A, END, years, share, top, cat, main: main && main.id,
     name: DATA.TRAITS[top].title + place, parts: [DATA.TRAITS[top].title, place],
-    desc: [DATA.TRAITS[top].desc, main ? main.L[4].replaceAll('{w}', life.custom || '') : ''],
+    desc: [DATA.TRAITS[top].desc, cat ? DATA.CATS[cat][4] : main ? main.L[4].replaceAll('{w}', life.custom || '') : ''],
     asleep: [...buds.filter(b => !b.done).map(b => ({ key: b.key, age: b.age, when: b.when, label: b.label })),
       ...likes.filter(l => l.stage < 3).map(l => ({ key: 'like:' + l.id, like: l.L[0], stage: l.stage }))],
   };
@@ -192,6 +218,8 @@ function simulate(life) {
 
 // 過去の選択 i を c に変えた人生
 const altLife = (life, i, c) => ({ ...life, past: life.past.map((p, j) => j === i ? { ...p, c, wind: false } : p) });
+// 「その好きなもの」に出会わなかった人生
+const dropItem = (life, id) => ({ ...life, items: life.items.filter(it => it.id !== id) });
 // ふたつの未来のちがい
 function compare(a, b) {
   const list = s => new Map(s.years.flatMap(y => y.events.filter(e => e.type !== 'cloud' && e.type !== 'last').map(e => [e.key, { ...e, age: y.age, year: y.year }])));
@@ -202,4 +230,4 @@ function compare(a, b) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { TK, roll, utc, weekday, daysBetween, addDays, lastDay, ageOn, sky, term, moonName, milestones, planPast, planNext, span, simulate, altLife, compare, pastScene, nextScene, likeOf };
+if (typeof module !== 'undefined') module.exports = { TK, roll, utc, weekday, daysBetween, addDays, lastDay, ageOn, sky, term, moonName, milestones, planPast, planNext, span, stagesOf, stageOf, itemAge, itemTrait, lovedOf, futureOf, simulate, altLife, dropItem, compare, pastScene, nextScene, likeOf };

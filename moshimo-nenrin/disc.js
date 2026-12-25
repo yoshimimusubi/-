@@ -9,7 +9,7 @@ function discGeo(sim) {
   const cum = [0], knots = [];
   for (const y of sim.years) {
     cum.push(cum[cum.length - 1] + y.width);
-    for (const p of y.picks) knots.push({ age: y.age, ang: (knots.length * 2.399 + .6) % (Math.PI * 2), amp: .05 + .03 * roll('knot', p.id, p.label), sig: .3, trait: p.trait });
+    for (const p of y.picks) { const it = p.kind === 'item'; knots.push({ age: y.age, ang: (knots.length * 2.399 + .6) % (Math.PI * 2), amp: (it ? .02 : .05) + (it ? .012 : .03) * roll('knot', p.id, p.label), sig: .3, trait: p.trait }); }
   }
   const at = a => { const i = Math.max(0, Math.min(cum.length - 1, a)), f = Math.floor(i); return f >= cum.length - 1 ? cum[cum.length - 1] : cum[f] + (cum[f + 1] - cum[f]) * (i - f); };
   const base = Array.from({ length: STEPS }, (_, j) => { const t = j / STEPS * Math.PI * 2; return .013 * Math.sin(2 * t + 1) + .009 * Math.sin(3 * t + 2.3) + .005 * Math.sin(5 * t + .7); });
@@ -32,9 +32,9 @@ function drawDisc(cv, sim, o) {
   ring(top, upto + 1, bark); g.fillStyle = '#6b4326'; g.fill();
   ring(top, upto + 1, 1 + (bark - 1) * .45); g.fillStyle = '#a4663a'; g.fill();
   for (let a = top; a >= 0; a--) {
-    const y = sim.years[a], col = TRAITS[y.dom].c, pick = y.picks[0];
+    const y = sim.years[a], col = TRAITS[y.dom].c, pick = y.picks.find(p => p.kind !== 'item') || y.picks[0], soft = pick && pick.kind === 'item';
     ring(a, a === top ? upto + 1 : a + 1);
-    g.fillStyle = o.hi === a ? '#ffd35c' : pick ? TRAITS[pick.trait].c : y.cloud ? '#d8c6bd' : mix(a % 2 ? '#fff3df' : '#ffe6c9', col, y.future ? .17 : .26);
+    g.fillStyle = o.hi === a ? '#ffd35c' : pick ? (soft ? mix('#fff3df', TRAITS[pick.trait].c, .62) : TRAITS[pick.trait].c) : y.cloud ? '#d8c6bd' : mix(a % 2 ? '#fff3df' : '#ffe6c9', col, y.future ? .17 : .26);
     g.fill();
     const thick = (geo.at(a + 1) - geo.at(a)) * scale / px; // 輪が細いほど、線も控えめに
     g.globalAlpha = o.hi === a || y.events.length ? 1 : Math.min(1, .16 + thick * .09);

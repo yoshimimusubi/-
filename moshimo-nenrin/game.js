@@ -26,11 +26,17 @@ let S = { step: 'title', life: null }, busy = false, alt = null, dl = null;
 function okLife(l) {
   try {
     return !!(l && l.birth.y > 1900 && l.now.y && l.past.every(p => pastScene(p.id)[6][p.c]) && l.future.every(p => nextScene(p.id)[4][p.c])
-      && l.likes.every(k => k === 'custom' ? l.custom : LIKES[k]));
+      && l.likes.every(k => k === 'custom' ? l.custom : LIKES[k]) && (!l.items || l.items.every(i => i.id && i.t && CATS[i.cat])));
   } catch { return false; }
 }
 function save() { store.set('nenrin.now', S.step === 'title' ? null : S); }
 function go(step) { stop(); S.step = step; alt = null; save(); render(); }
+// 途中で閉じた調べものは「まだ」にもどす。前の版で保存した人生も、そのまま続けられるようにする
+function revive(s) {
+  const l = s.life; if (l && l.items) for (const it of l.items) { if (it.res && it.res.state === 'busy') it.res = undefined; if (it.why && it.why.state === 'busy') it.why = undefined; }
+  if (s.step === 'likes') { l.items = l.items || []; l.likes = []; s.step = 'me'; }
+  return s;
+}
 
 // ---------- 音 ----------
 let audio = null, sound = store.get('nenrin.sound', true);
@@ -78,7 +84,7 @@ const SCENERY = [
   [.91, 70, '<path d="M20 48h56v36H20z" fill="#e6dfe9"/><path d="M48 48h28v36H48z" fill="#c9bed0"/><path d="M16 50a32 32 0 0 1 64 0z" fill="#fff"/><path d="M48 18a32 32 0 0 1 32 32H48z" fill="#ddd2e2"/><path d="M44 22l22-20 8 9-22 20z" fill="#b0170f"/><path d="M36 62h16v22H36z" fill="#6b4326"/>'],
 ];
 function layout() {
-  const w = stage.clientWidth, h = stage.clientHeight, wide = innerWidth >= 900, fh = h * (wide ? .2 : .24);
+  const w = stage.clientWidth, h = stage.clientHeight, wide = innerWidth >= 900, fh = h * (wide ? .2 : .24); layout.h = h;
   size = Math.round(wide ? Math.min(w * .88, h * .74) : Math.min(w * .84, h * .88));
   stage.style.setProperty('--d', size + 'px');
   const dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = Math.round(size * dpr);
@@ -94,13 +100,17 @@ function place(age = where.age, coat = where.coat) {
   where = { age, coat };
   el.innerHTML = walker(age, coat); el.style.left = x * 100 + '%'; el.style.bottom = fh * ridge(x) - 6 + 'px';
 }
-function hud(age, year) { $('#age').textContent = age == null ? '' : `${age}歳`; $('#year').textContent = year ? `${year}年` : ''; }
+function hud(age, year) {
+  $('#age').textContent = age == null ? '' : typeof age === 'string' ? age : `${age}歳`; $('#year').textContent = year ? `${year}年` : '';
+  const l = S.life, kids = l && l.me && l.me.kids && typeof age === 'number' ? l.me.kids.map(k => k.age + age - ageOn(l.birth, l.now)).filter(a => a >= 0) : [];
+  $('#kidage').textContent = kids.length && S.step !== 'title' ? `お子さん ${kids.join('、')}歳` : '';
+}
 const coatOf = (sim, age) => TRAITS[Object.keys(sim.years[age].share).sort((a, b) => sim.years[age].share[b] - sim.years[age].share[a])[0]].c;
 addEventListener('resize', () => { clearTimeout(layout.t); layout.t = setTimeout(() => { layout(); if (S.step === 'end') waves(); }, 120); });
 
 // ---------- 画面 ----------
 function show(sky, html) {
-  document.body.dataset.sky = sky; busy = false;
+  document.body.dataset.sky = sky; document.body.dataset.step = S.step; busy = false; if (layout.h && layout.h !== stage.clientHeight) layout();
   panel.className = ''; panel.innerHTML = html; void panel.offsetWidth; panel.className = 'in';
   scrollTo(0, 0);
 }
@@ -108,21 +118,21 @@ const focusHead = () => { const h = panel.querySelector('h1,h2'); if (h) { h.tab
 let first = true;
 function render() {
   cv.style.transform = ''; $('#arm').style.opacity = 0; cv.style.cursor = '';
-  ({ title, birth, past, likes, future, run, end })[S.step]();
+  ({ title, birth, me, notes, past, why, future, run, end })[S.step](); pill();
   if (!first) focusHead(); first = false;
 }
 
 function title() {
   const now = today(), saved = store.get('nenrin.now', null), shelf = store.get('nenrin.shelf', []).filter(okLife);
   show('dawn', `<h1>もしも年輪</h1>
-<p>生まれた日から今日までの、おぼえている小さな選択と好きなこと。それだけで年輪が一年ずつ育ち、100歳までの未来が見えてきます。</p>
+<p>生まれてから今日までに好きだったものを、書けるだけ書いてください。ひとつずつ本当にしらべて、「なぜ好きだったのか」を提案します。その答えと小さな選択で年輪が育ち、100歳までの未来が見えてきます。</p>
 <form id="f"><fieldset class="date"><legend>生まれた日</legend>
 <select id="by" aria-label="年"><option value="">年</option>${Array.from({ length: now.y - 1909 }, (_, i) => `<option>${now.y - i}</option>`).join('')}</select>
 <select id="bm" aria-label="月"><option value="">月</option>${Array.from({ length: 12 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
 <select id="bd" aria-label="日"></select></fieldset>
 <p class="err" id="err" role="alert"></p>
 <p class="row" style="margin-top:18px"><button class="go">年輪を育てる</button>${saved && saved.step !== 'title' && okLife(saved.life) ? '<button class="line" type="button" id="resume">つづきから</button>' : ''}</p></form>
-<p class="small">5分ほどで遊べます。占いや予測ではなく、あそびです。選んだ内容は、このブラウザのなかにだけ残ります。</p>
+<p class="small">占いや予測ではなく、あそびです。書いたことは、このブラウザに残ります。しらべものをするときだけ、必要な分を Claude に送ります。</p>
 ${shelf.length ? `<section class="sec"><h3>これまでの年輪</h3><ul class="shelf">${shelf.map((_, i) => `<li><button type="button" data-i="${i}"><canvas width="280" height="280"></canvas><span></span></button></li>`).join('')}</ul><button class="line" type="button" id="wipe">棚を空にする</button></section>` : ''}`);
   view.hi = -1; discTo({ sim: simulate(DEMO), view: 100, upto: 100 }, 0); place(6, TRAITS.yo.c); hud();
   const Y = $('#by'), M = $('#bm'), D = $('#bd');
@@ -134,11 +144,11 @@ ${shelf.length ? `<section class="sec"><h3>これまでの年輪</h3><ul class="
     if (miss) { $('#err').textContent = `${miss.getAttribute('aria-label')}を選んでください。`; return miss.focus(); }
     if (utc(b) > utc(n)) { $('#err').textContent = 'まだ来ていない日です。今日までの日を選んでください。'; return Y.focus(); }
     const same = shelf.filter(l => utc(l.birth) === utc(b));
-    S.life = { birth: b, now: n, round: same.length ? Math.max(...same.map(l => l.round)) + 1 : 0, past: [], likes: [], custom: '', future: [] };
-    pluck(PITCH.sh); pluck(PITCH.yo, .12, 1.2, .12); go('birth');
+    S.life = { birth: b, now: n, round: same.length ? Math.max(...same.map(l => l.round)) + 1 : 0, past: [], likes: [], custom: '', future: [], me: { kids: [] }, items: [] };
+    Lab.reset(); S.wi = 0; S.order = null; pluck(PITCH.sh); pluck(PITCH.yo, .12, 1.2, .12); go('birth');
   };
-  if ($('#resume')) $('#resume').onclick = () => { S = saved; render(); };
-  $$('.shelf button').forEach(b => { const l = shelf[b.dataset.i], s = simulate(l); drawDisc(b.firstChild, s, { view: s.END, upto: s.END, css: 140, flat: true }); b.lastChild.textContent = s.name; b.onclick = () => { S.life = l; go('end'); }; });
+  if ($('#resume')) $('#resume').onclick = () => { S = revive(saved); render(); if (S.life.lab) Lab.start(); };
+  $$('.shelf button').forEach(b => { const l = shelf[b.dataset.i], s = simulate(l); drawDisc(b.firstChild, s, { view: s.END, upto: s.END, css: 140, flat: true }); b.lastChild.textContent = s.name; b.onclick = () => { Lab.reset(); S = revive({ step: 'title', life: l }); go('end'); }; });
   if ($('#wipe')) $('#wipe').onclick = e => { if (e.target.dataset.sure) { store.set('nenrin.shelf', []); render(); } else { e.target.dataset.sure = 1; e.target.textContent = '本当に空にする（もとに戻せません）'; } };
 }
 
@@ -151,10 +161,10 @@ function birth() {
   const facts = [['曜日', `${weekday(b)}曜日`], ['その日の月', moonName(p)], ['季節', `「${term(b)}」のころ`], WORLD[b.y] && ['その年', WORLD[b.y]], ['今日まで', days ? `${num(days)}日` : '今日、生まれた'], next && ['つぎの節目', `${jd(next.date)}、${next.label}`]].filter(Boolean);
   show('dawn', `<div class="born">${moonSvg(p)}<h2>${b.y}年${b.m}月${b.d}日、年輪の中心ができた</h2></div>
 <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-<p>${A ? `ここから今日までの${A}年を、小さな選択でたどります。正しくおぼえていなくても大丈夫。` : 'まだ、はじまったばかり。想像で答えて大丈夫。'}</p>
-<p class="row"><button class="go" id="ok">今日までをたどる</button><button class="line" id="back">日付をなおす</button></p>`);
+<p>${A ? `ここから今日までの${A}年に好きだったものと、小さな選択をたどります。正しくおぼえていなくても大丈夫。` : 'まだ、はじまったばかり。想像で答えて大丈夫。'}</p>
+<p class="row"><button class="go" id="ok">つぎへ</button><button class="line" id="back">日付をなおす</button></p>`);
   hud(0, b.y); place(0, TRAITS.hi.c); discTo({ sim: simulate({ ...S.life, past: [], likes: [], future: [] }), view: 8, upto: 0 });
-  $('#ok').onclick = () => go('past'); $('#back').onclick = () => go('title');
+  $('#ok').onclick = () => go('me'); $('#back').onclick = () => go('title');
 }
 
 const optHtml = cs => `<div class="opts">${cs.map((c, i) => `<button type="button" data-c="${i}"><span>${c[0]}</span></button>`).join('')}</div>`;
@@ -167,7 +177,7 @@ function picked(i, choice, wind) {
 
 function past() {
   const L = S.life, plan = planPast(L), i = L.past.length;
-  if (i >= plan.length) return go('likes');
+  if (i >= plan.length) { if (L.items) return go('why'); L.items = []; L.likes = []; return go('me'); }
   const { id, age } = plan[i], s = pastScene(id), y = L.birth.y + age;
   show('day', `<div class="count"><div class="bar"><i style="width:${i / plan.length * 100}%"></i></div><span>${i + 1} / ${plan.length}</span></div>
 <div class="ask"><div class="pic">${art(s[3])}</div><div><p>${age}歳、${s[4]}</p><h2>${s[5]}</h2></div></div>
@@ -185,33 +195,156 @@ ${WORLD[y] ? `<p class="world">${y}年は、${WORLD[y]}。</p>` : ''}`);
   };
   $$('.opts button').forEach(b => { b.onclick = () => pick(+b.dataset.c); });
   $('#wind').onclick = () => pick(Math.floor(roll(L.birth.y, L.birth.m, L.birth.d, L.round, 'wind', id) * 3), true);
-  $('#back').onclick = () => { if (busy) return; if (i) { L.past.pop(); go('past'); } else go('birth'); };
+  $('#back').onclick = () => { if (busy) return; if (i) { L.past.pop(); go('past'); } else go(L.items ? 'notes' : 'birth'); };
 }
 
-function likes() {
-  const L = S.life, A = ageOn(L.birth, L.now), sim = simulate({ ...L, likes: [], future: [] });
-  show('dusk', `<h2>好きなことを、3つまで</h2>
-<p>いま好きでも、むかし好きでも。選んだものは、これからの年輪のなかで芽を出します。</p>
-<div class="chips" id="chips"></div>
-<form class="word" id="wf"><input type="text" id="word" maxlength="10" placeholder="ほかの好きなこと" aria-label="ほかの好きなこと" autocomplete="off"><button class="line">加える</button></form>
-<p class="err" id="err" role="status"></p>
-<p class="row"><button class="go" id="ok"></button><button class="line" id="back">ひとつ戻る</button></p>`);
-  hud(A, L.now.y); place(A, coatOf(sim, A)); discTo({ sim, view: A + Math.max(3, A * .12), upto: A });
+// ---------- いまのあなた ----------
+function me() {
+  const L = S.life, A = ageOn(L.birth, L.now), M = L.me = { kids: [], ...L.me }, grown = A >= 16;
+  const rows = M.kids.length ? M.kids.map(k => ({ ...k })) : [{ age: '', likes: '' }];
+  show('dawn', `<h2>いまのことを、教えてください</h2>
+<p>ここに書いたことも、ひとつずつしらべます。答えたくないところは、空のままで。</p>
+${grown ? '<fieldset class="ask1"><legend>お子さんは、いま何歳ですか？</legend><small>年齢をえらぶと、いま好きなものも書けます。「、」で区切って、いくつでも。</small><div id="kids"></div><button class="line" type="button" id="addkid">お子さんをもうひとり加える</button></fieldset>' : ''}
+<label class="ask1" for="place"><span>育った場所</span><input type="text" id="place" maxlength="30" autocomplete="off" placeholder="例: 青森県弘前市"><small>市や町までで。番地は書かないでください。</small></label>
+<label class="ask1" for="work"><span>${grown ? 'いまの仕事、または毎日していること' : 'いま、毎日していること'}</span><input type="text" id="work" maxlength="30" autocomplete="off" placeholder="${grown ? '例: 看護師、子育て、畑' : '例: サッカーの練習'}"></label>
+<label class="ask1" for="with"><span>いっしょに暮らした人や、動物</span><input type="text" id="with" maxlength="50" autocomplete="off" placeholder="例: 祖母、姉、犬"><small>これは検索には使わず、理由を考える手がかりにだけ使います。</small></label>
+<p class="row"><button class="go" id="ok">つぎへ</button><button class="line" id="back">ひとつ戻る</button></p>`);
+  hud(A, L.now.y); const sim = simulate({ ...L, future: [] }); place(A, coatOf(sim, A)); discTo({ sim, view: A + Math.max(3, A * .12), upto: A });
+  const keep = () => { M.kids = rows.filter(k => k.age !== '').map(k => ({ age: +k.age, likes: k.likes.trim() })); save(); };
   const draw = () => {
-    const ids = Object.keys(LIKES); if (L.custom) ids.push('custom');
-    $('#chips').innerHTML = ids.map(k => { const l = likeOf(k, L); return `<button type="button" data-k="${k}" aria-pressed="${L.likes.includes(k)}">${art(l[1])}<span>${esc(l[0])}</span></button>`; }).join('');
-    $('#ok').textContent = L.likes.length ? '未来へすすむ' : 'ひとつ選んでください'; $('#ok').disabled = !L.likes.length; save();
+    $('#kids').innerHTML = rows.map((k, i) => `<div class="kid"><select id="ka${i}" aria-label="${i + 1}人目の年齢"><option value="">いない・答えない</option>${Array.from({ length: Math.max(1, Math.min(80, A - 11)) }, (_, a) => `<option value="${a}"${String(k.age) === String(a) ? ' selected' : ''}>${a}歳</option>`).join('')}</select><input type="text" id="kl${i}" maxlength="120" autocomplete="off" aria-label="${i + 1}人目の好きなもの" placeholder="好きなもの 例: 電車、折り紙" value="${esc(k.likes)}"${k.age === '' ? ' hidden' : ''}></div>`).join('');
+    rows.forEach((k, i) => { $('#ka' + i).onchange = e => { k.age = e.target.value; $('#kl' + i).hidden = k.age === ''; keep(); hud(A, L.now.y); }; $('#kl' + i).oninput = e => { k.likes = e.target.value; keep(); }; });
   };
-  const full = () => { $('#err').textContent = '3つまでです。どれかをはずすと、選びなおせます。'; };
-  $('#chips').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; $('#err').textContent = '';
-    if (L.likes.includes(k)) { L.likes = L.likes.filter(x => x !== k); if (k === 'custom') L.custom = ''; } else if (L.likes.length >= 3) return full(); else { L.likes.push(k); pluck(PITCH[likeOf(k, L)[3][0]]); }
-    draw(); const n = $(`[data-k="${k}"]`); if (n) n.focus({ preventScroll: true });
+  if (grown) { draw(); $('#addkid').onclick = () => { if (rows.length < 8) { rows.push({ age: '', likes: '' }); draw(); $('#ka' + (rows.length - 1)).focus(); } }; }
+  for (const k of ['place', 'work', 'with']) { $('#' + k).value = M[k] || ''; $('#' + k).oninput = e => { M[k] = e.target.value.trim(); save(); }; }
+  $('#ok').onclick = () => go('notes'); $('#back').onclick = () => go('birth');
+}
+
+// ---------- 好きだったものノート ----------
+const MAX = 40;
+function notes() {
+  const L = S.life, sts = stagesOf(L), A = ageOn(L.birth, L.now); L.items = L.items || [];
+  if (!sts.some(x => x.id === S.st)) S.st = sts[Math.min(1, sts.length - 1)].id;
+  const likes = () => L.items.filter(it => it.kind === 'like');
+  show('day', `<h2>好きだったもの、ぜんぶ</h2>
+<p>時期をえらんで、思い出したものから。食べもの、番組、おもちゃ、場所、におい。小さなことほど、よい手がかりになります。題名や商品名までわかると、くわしくしらべられます。</p>
+<div class="tabs" role="tablist" aria-label="時期">${sts.map(x => `<button type="button" role="tab" data-st="${x.id}">${x.name}<span></span></button>`).join('')}</div>
+<p class="world" id="then"></p><div id="cats"></div><p class="err" id="err" role="status"></p>
+<section class="box"><h3 id="sum"></h3><p id="sub"></p><p class="small">あなたの Claude の利用枠を使います。検索に出るのは、書いたものや町・仕事の名前と、年や年代だけ。生まれた月日、あなたやお子さんの年齢は検索に出しません。理由を考えるときは、年齢や小さな選択も Claude に伝えますが、検索はしません。知り合いの名前は書かないでください。</p>
+<p class="row"><button class="go" id="ok">しらべはじめる</button><button class="line" id="back">ひとつ戻る</button></p></section>`);
+  const tags = c => likes().filter(it => it.cat === c && it.st === S.st).map(it => `<button type="button" class="tag" data-del="${it.id}" aria-label="${esc(it.t)}をけす">${esc(it.t)}<i>×</i></button>`).join('');
+  const tally = () => {
+    const n = likes().length, all = Lab.buildItems(L).length;
+    $('#sum').textContent = n ? `${n}件、書けました` : 'まずは、ひとつから';
+    $('#sub').textContent = n ? `生まれた年${all > n + 1 ? 'や、さっき教えてもらったこと' : ''}と合わせて${all}件。1件ずつ検索するので、数が多いほど時間がかかります。待つあいだに、過去の小さな選択をたどります。` : '3件以上あると、共通点が見えやすくなります。';
+    $('#ok').disabled = !n;
+    $$('.tabs button').forEach(b => { const k = likes().filter(it => it.st === b.dataset.st).length; b.lastChild.textContent = k ? ` ${k}` : ''; });
+    save();
   };
-  $('#wf').onsubmit = e => { e.preventDefault(); const v = $('#word').value.trim(); if (!v) return $('#word').focus(); if (!L.likes.includes('custom')) { if (L.likes.length >= 3) return full(); L.likes.push('custom'); } L.custom = v; $('#word').value = ''; $('#err').textContent = ''; pluck(PITCH.yo); draw(); };
-  $('#ok').onclick = () => { L.future = []; go('future'); };
-  $('#back').onclick = () => { L.past.pop(); go(L.past.length || planPast(L).length ? 'past' : 'birth'); };
-  draw();
+  const grow = () => { const sim = simulate({ ...L, future: [] }); discTo({ sim, view: A + Math.max(3, A * .12), upto: A }, 500); };
+  const add = (c, inp) => {
+    const list = Lab.split(inp.value); if (!list.length) return false;
+    let room = MAX - likes().length;
+    for (const t of list) { if (likes().some(it => it.t === t && it.st === S.st)) continue; if (room-- <= 0) { $('#err').textContent = `書けるのは${MAX}件までです。どれかをけすと、加えられます。`; break; } L.n = (L.n || 0) + 1; L.items.push({ id: 'a' + L.n, kind: 'like', t, cat: c, st: S.st }); pluck(PITCH[CATS[c][3][0]], .12); }
+    inp.value = ''; $(`#t-${c}`).innerHTML = tags(c); tally(); grow(); return true;
+  };
+  const draw = () => {
+    const x = sts.find(q => q.id === S.st), y0 = L.birth.y + x.lo, y1 = L.birth.y + x.hi, ev = []; for (let y = y0; y <= y1; y++) if (WORLD[y]) ev.push([y, WORLD[y]]);
+    $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.st === S.st));
+    const step = Math.max(1, Math.floor(ev.length / 3)); $('#then').textContent = ev.length ? 'そのころ: ' + ev.filter((_, i) => i % step === 0).slice(0, 3).map(([y, t]) => `${y}年 ${t}`).join('。') + '。' : '';
+    $('#cats').innerHTML = Object.keys(CATS).map(c => `<form class="cat" data-c="${c}"><span class="ico">${art(CATS[c][1])}</span><label for="i-${c}">${CATS[c][0]}</label><div class="word"><input type="text" id="i-${c}" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${CATS[c][5]}"><button class="line">加える</button></div><div class="tags" id="t-${c}">${tags(c)}</div></form>`).join('');
+    const mid = Math.round((x.lo + x.hi) / 2), sim = simulate({ ...L, future: [] }); place(mid, coatOf(sim, mid)); hud(x.lo === x.hi ? x.lo : `${x.lo}〜${x.hi}歳`, x.lo === x.hi ? y0 : `${y0}〜${y1}`);
+  };
+  const flush = () => { let hit = false; $$('.cat').forEach(f => { hit = add(f.dataset.c, f.querySelector('input')) || hit; }); return hit; };
+  $('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; flush(); S.st = b.dataset.st; draw(); tally(); b.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+  $('#cats').onsubmit = e => { e.preventDefault(); const f = e.target; $('#err').textContent = ''; add(f.dataset.c, f.querySelector('input')); f.querySelector('input').focus({ preventScroll: true }); };
+  $('#cats').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; const f = b.closest('form'); L.items = L.items.filter(it => it.id !== b.dataset.del); $(`#t-${f.dataset.c}`).innerHTML = tags(f.dataset.c); $('#err').textContent = ''; tally(); grow(); };
+  $('#ok').onclick = () => { flush(); if (!likes().length) return; L.items = Lab.buildItems(L); L.lab = true; S.order = null; S.wi = 0; go('past'); Lab.start(); };
+  $('#back').onclick = () => { flush(); go('me'); };
+  draw(); tally(); const sim = simulate({ ...L, future: [] }); discTo({ sim, view: A + Math.max(3, A * .12), upto: A });
+}
+
+// ---------- しらべもの係の様子 ----------
+let saveT = 0;
+Lab.state.get = () => S.life;
+Lab.state.changed = it => { clearTimeout(saveT); saveT = setTimeout(save, 250); pill(); if (S.step === 'why') whyRefresh(it); if (S.step === 'end' && it) { const d = $(`[data-note="${CSS.escape(it.id)}"]`); if (d) d.outerHTML = noteHtml(it, true); } };
+function pill() {
+  const el = $('#lab'), l = S.life, st = Lab.stat(), show = !!(l && l.lab && ['past', 'why', 'future', 'run'].includes(S.step) && st.n && !Lab.state.off);
+  el.hidden = !show; if (!show) return;
+  el.querySelector('i').style.width = (st.ok + st.bad) / st.n * 100 + '%';
+  el.querySelector('span').textContent = st.left ? (Lab.state.on || Lab.state.busy ? `しらべもの ${st.ok + st.bad} / ${st.n}` : `しらべもの 停止中 ${st.ok + st.bad} / ${st.n}`) : `${st.ok}件、しらべました`;
+}
+const linkName = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return 'ページ'; } };
+const link = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+function hintForm(it, open) { return `<details class="hint"${open ? ' open' : ''}><summary>ちがうものが出てきた、見つからないとき</summary><form class="word" data-hint="${esc(it.id)}"><input type="text" id="h-${esc(it.id)}" maxlength="60" autocomplete="off" aria-label="どんなものか、ひとこと" placeholder="どんなものか、ひとこと" value="${esc(it.hint || '')}"><button class="line">しらべなおす</button></form></details>`; }
+function resHtml(it) {
+  const x = it.res, L = Lab.state;
+  if (x && x.state === 'busy' && !(x.facts && x.facts.length)) return '<p class="wait"><i></i>ウェブでしらべています。</p>';
+  if (!x) return L.off ? '<p class="small">いまは Claude のしらべものが使えないため、しらべずに進めます。</p>' : L.on ? '<p class="wait"><i></i>しらべる順番を待っています。</p>' : `<p>${esc(L.note || 'しらべものは止まっています。')}</p><p class="row"><button class="line" type="button" data-act="resume">つづける</button></p>`;
+  if (x.state === 'fail') return `<p>${x.code === 'refused' ? 'この内容は、しらべられませんでした。' : 'うまくしらべられませんでした。'}</p><p class="row"><button class="line" type="button" data-act="retry" data-id="${esc(it.id)}">もう一度しらべる</button></p>${hintForm(it)}`;
+  if (x.state === 'none') return `<p>たしかな情報は見つかりませんでした。</p>${x.others ? `<p>ほかの候補: ${esc(x.others)}</p>` : ''}${hintForm(it, true)}`;
+  return `<p class="what">${esc(x.what)}</p><ul class="facts2">${x.facts.map(f => `<li><b>${f.y ? f.y + '年' : ''}</b><span>${esc(f.t)}${f.sure ? '' : ' <em>あいまい</em>'}${f.u ? ' ' + link(f.u, linkName(f.u)) : ''}</span></li>`).join('')}</ul>
+${x.appeal.length ? `<p class="sub">人をひきつけたところ</p><ul class="pts">${x.appeal.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}${x.today ? `<p class="sub">いま</p><p>${esc(x.today)}</p>` : ''}
+<p class="small">${x.src.length ? 'しらべた先: ' + x.src.map(s => link(s.url, s.title)).join('、') : '検索が使えなかったため、Claude がおぼえていることから書いています。まちがいがあるかもしれません。'}</p>
+<p class="row">${x.state === 'busy' ? '<span class="wait"><i></i>もっとしらべています。</span>' : `<button class="line" type="button" data-act="more" data-id="${esc(it.id)}">もっとしらべる</button>`}</p>${x.state === 'busy' ? '' : hintForm(it)}`;
+}
+panel.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const it = S.life && (S.life.items || []).find(x => x.id === b.dataset.id);
+  if (b.dataset.act === 'resume') { S.life.lab = true; Lab.start(); } if (it && b.dataset.act === 'retry') Lab.retry(it); if (it && b.dataset.act === 'more') Lab.more(it);
+});
+panel.addEventListener('submit', e => {
+  const f = e.target.closest('[data-hint]'); if (!f) return; e.preventDefault(); const it = S.life.items.find(x => x.id === f.dataset.hint), v = f.querySelector('input').value.trim(); if (!it || !v) return;
+  it.hint = v; it.tried = true; it.again = true; if (S.step === 'why') it.why = undefined; Lab.retry(it);
+});
+
+// ---------- なぜ好きだったか ----------
+const GROUND = ['year', 'place', 'work', 'kidage'], groundOf = L => L.items.filter(it => GROUND.includes(it.kind));
+const isReady = it => !!(it.why && it.why.state !== 'busy');
+let whyKey = '';
+function why() {
+  const L = S.life, ids = lovedOf(L).map(it => it.id);
+  if (!ids.length) return go('notes');
+  if (!S.order || S.order.length !== ids.length || S.order.some(id => !ids.includes(id))) { S.order = ids; S.wi = 0; }
+  const i = S.wi || 0; // 0 は「土台」、1 からが好きなもの
+  if (i > S.order.length) {
+    // 理由がまだ届いていないものは控えで固定し、あとから未来の文章が変わらないようにする
+    lovedOf(L).forEach(it => { if (!isReady(it)) it.why = Lab.spareWhy(it); }); return go('future');
+  }
+  if (i > 0) { // 先に用意のできたものから見せる
+    const get = id => L.items.find(it => it.id === id), j = isReady(get(S.order[i - 1])) || get(S.order[i - 1]).pick ? -1 : S.order.findIndex((id, k) => k >= i && isReady(get(id)));
+    if (j > 0) [S.order[i - 1], S.order[j]] = [S.order[j], S.order[i - 1]];
+  }
+  const it = i ? L.items.find(x => x.id === S.order[i - 1]) : null, st = it && stageOf(L, it), A = ageOn(L.birth, L.now), age = it ? itemAge(L, it) : A;
+  Lab.look(it ? it.id : null); whyKey = '';
+  const bar = `<div class="count"><div class="bar"><i style="width:${i / (S.order.length + 1) * 100}%"></i></div><span>${i ? `${i} / ${S.order.length}` : 'はじめに'}</span></div>`;
+  show('dusk', i ? `${bar}<div class="ask"><div class="pic">${art(CATS[it.cat][1])}</div><div><p>${it.kind === 'kid' ? 'お子さんの、いま好きなもの' : `${st.name}の、${CATS[it.cat][0]}`}</p><h2>なぜ「${esc(it.t)}」\u2060が好き${it.kind === 'kid' || it.st === 'now' ? 'なんだろう' : 'だったんだろう'}</h2></div></div>
+<section class="sheet" id="res"></section><section id="why"></section>
+<p class="row"><button class="go" id="ok">つぎへ</button><button class="line" id="back">ひとつ戻る</button></p>`
+    : `${bar}<h2>まず、あなたの土台からわかったこと</h2><p>生まれた年${L.me && L.me.place ? '、育った場所' : ''}${L.me && L.me.work ? '、毎日していること' : ''}${L.me && L.me.kids.length ? '、お子さんの年ごろ' : ''}。このあと、理由を考える手がかりになります。</p>${groundOf(L).map(g => `<section class="sheet" data-g="${esc(g.id)}"></section>`).join('')}
+<p class="row"><button class="go" id="ok">なぜ好きだったかを見る</button><button class="line" id="back">ひとつ戻る</button></p>`);
+  hud(age, L.birth.y + age); const sim = simulate({ ...L, future: [] }); place(age, coatOf(sim, age)); discTo({ sim, view: A + Math.max(3, A * .12), upto: A, hi: it ? age : -1 });
+  whyRefresh();
+  $('#ok').onclick = () => { S.wi = i + 1; go('why'); };
+  $('#back').onclick = () => { if (i) { S.wi = i - 1; go('why'); } else { L.past.pop(); go('past'); } };
+}
+function whyRefresh(ch) {
+  const L = S.life, i = S.wi || 0;
+  if (!i) { for (const g of groundOf(L)) { const el = $(`[data-g="${CSS.escape(g.id)}"]`); if (el && (!ch || ch.id === g.id || !g.res) && !el.contains(document.activeElement && document.activeElement.matches('input') ? document.activeElement : null)) el.innerHTML = `<h3>${g.kind === 'kidage' ? `いま、${esc(g.t)}` : esc(g.t)}</h3>${resHtml(g)}`; } return; }
+  const it = L.items.find(x => x.id === S.order[i - 1]); if (!it || !$('#res')) return;
+  const key = JSON.stringify([it.res, it.why, it.pick, Lab.state.on, Lab.state.off, Lab.state.note]); if (key === whyKey) return;
+  const act = document.activeElement; if (act && act.matches('#own') && act.value) return; // 書いている途中は、書きかえない
+  whyKey = key;
+  $('#res').innerHTML = `<h3>しらべたこと</h3>${resHtml(it)}`;
+  const w = it.why, box = $('#why');
+  if (!w || w.state === 'busy') { box.innerHTML = Lab.state.on || Lab.state.busy ? '<p class="wait"><i></i>しらべたことをもとに、理由を考えています。待たずに先へ進んでもかまいません。</p>' : ''; if (!Lab.state.on && !Lab.state.busy) { box.innerHTML = '<p class="row"><button class="line" type="button" id="spare">しらべずに、仮説だけ見る</button></p>'; $('#spare').onclick = () => { it.why = Lab.spareWhy(it); whyRefresh(); }; } return; }
+  const own = it.pick && !w.reasons.some(q => q.text === it.pick.text);
+  box.innerHTML = `${w.ask ? `<p class="recall">${esc(w.ask)}</p>` : ''}<p class="lead">${w.state === 'spare' ? '好きだった理由の仮説（しらべた結果は使っていません）' : '好きだった理由の仮説。いちばん近いのは？'}</p>
+<div class="opts${it.pick ? ' done' : ''}">${w.reasons.map((q, n) => { const on = it.pick && it.pick.text === q.text; return `<button type="button" data-r="${n}" class="why1${on ? ' on' : ''}" aria-pressed="${on}" style="--t:${TRAITS[q.trait].c};--tc:${q.trait === 'hi' || q.trait === 'te' ? '#2b1630' : '#fff'}"><span>${esc(q.text)}${q.basis ? `<small>手がかり: ${esc(q.basis)}</small>` : ''}</span>${on ? `<em>${TRAITS[q.trait].name}</em>` : ''}</button>`; }).join('')}</div>
+<details class="hint"${own ? ' open' : ''}><summary>どれもちがう。自分のことばで書く</summary><form id="of"><input type="text" id="own" maxlength="80" autocomplete="off" aria-label="好きだった理由" placeholder="例: 兄がやっていたから" value="${own ? esc(it.pick.text) : ''}"><div class="word"><select id="ot" aria-label="いちばん近い理由">${Object.keys(REASON).map(k => `<option value="${k}"${own && it.pick.trait === k ? ' selected' : ''}>${REASON[k]}</option>`).join('')}</select><button class="line">これにする</button></div></form></details>
+${w.bridge && it.kind !== 'kid' ? `<p class="bridge"><b>お子さんと話すなら</b>${esc(w.bridge)}</p>` : ''}`;
+  const set = (trait, text) => { it.pick = { trait, text }; save(); pluck(PITCH[trait], .2, 1.1); const sim = simulate({ ...L, future: [] }); discTo({ sim, hi: itemAge(L, it) }, 500); place(where.age, coatOf(sim, where.age)); whyKey = ''; const y = scrollY; whyRefresh(); scrollTo(0, y); const n = $('#ok'); if (n) n.focus({ preventScroll: true }); };
+  $$('#why [data-r]').forEach(b => { b.onclick = () => { const q = w.reasons[b.dataset.r]; set(q.trait, q.text); }; });
+  $('#of').onsubmit = e => { e.preventDefault(); const v = $('#own').value.trim(); if (!v) return $('#own').focus(); $('#own').blur(); set($('#ot').value, v); };
 }
 
 const gauges = m => `<div class="gauges">${Object.keys(METERS).map(k => `<div>${METERS[k].name}<i style="--v:${m[k].toFixed(0)}%" data-m="${k}"></i></div>`).join('')}</div>`;
@@ -225,11 +358,11 @@ ${optHtml(s[4])}${gauges(sim.years[from].meters)}
 <p class="row"><button class="line" id="back">ひとつ戻る</button></p>`);
   hud(age, L.birth.y + age); place(from, coatOf(sim, from)); discTo({ sim, view: Math.min(sim.END, plan[i].to + 2), upto: from });
   $$('.opts button').forEach(b => { b.onclick = () => { if (busy) return; busy = true; const c = +b.dataset.c; picked(c, s[4][c]); L.future.push({ id, age, c }); setTimeout(() => go('run'), 750); }; });
-  $('#back').onclick = () => { if (busy) return; if (i) { go('run'); } else go('likes'); };
+  $('#back').onclick = () => { if (busy) return; if (i) { go('run'); } else if (L.items) { S.wi = S.order ? S.order.length : 1; go('why'); } else go('birth'); };
 }
 
 function eventHtml(y, e, d = 0) {
-  const why = e.from ? `${e.from.age}歳、${e.from.when}の${quote(e.from.label)}から` : e.type === 'like' ? `好きなこと「${esc(e.like)}」${['が芽を出した', 'の枝がのびた', 'に実がなった'][e.stage]}` : e.type === 'cloud' ? `向かい風の年。${e.more}` : '';
+  const why = e.type === 'item' ? `${e.from.when}${e.from.when === 'いま' ? '' : 'に'}好き${e.from.when === 'いま' ? 'な' : 'だった'}「${esc(e.from.label)}」から` : e.type === 'kid' ? `お子さんの好きな「${esc(e.from.label)}」から` : e.from ? `${e.from.age}歳、${e.from.when}の${quote(e.from.label)}から` : e.type === 'like' ? `好きなこと「${esc(e.like)}」${['が芽を出した', 'の枝がのびた', 'に実がなった'][e.stage]}` : e.type === 'cloud' ? `向かい風の年。${e.more}` : '';
   return `<li class="${e.type}" style="animation:rise .5s ${d}s both"><b>${y.age}歳<small>${y.year}年</small></b><div><p>${esc(e.text)}</p>${why ? `<p class="why"><span class="dot" style="--t:${TRAITS[e.trait].c}"></span><span>${why}</span></p>` : ''}</div></li>`;
 }
 function run() {
@@ -244,45 +377,95 @@ ${notes.length ? `<ul class="sky">${notes.map(([y, n]) => `<li><b>${y.age}歳</b
   hud(to, L.birth.y + to); place(to, coatOf(sim, to)); discTo({ sim, view: Math.min(sim.END, to + 2), upto: to }, 1500);
   requestAnimationFrame(() => requestAnimationFrame(() => $$('.gauges i').forEach(g => g.style.setProperty('--v', sim.years[to].meters[g.dataset.m].toFixed(0) + '%'))));
   if (first === false) ev.forEach(([, e], n) => pluck(PITCH[e.trait] * (e.type === 'cloud' ? .5 : 1), .09, 1, .25 + n * .28));
-  $('#ok').onclick = () => go(last ? 'end' : 'future');
+  $('#ok').onclick = () => { S.auto = last; go(last ? 'end' : 'future'); };
   $('#back').onclick = () => { L.future.pop(); go('future'); };
+}
+
+// ---------- 好きの根っこ・しらべノート ----------
+const tallyOf = L => { const t = {}; lovedOf(L).forEach(it => { if (it.pick) t[it.pick.trait] = (t[it.pick.trait] || 0) + 1; }); return Object.entries(t).sort((a, b) => b[1] - a[1]); };
+async function rootDraw(auto) {
+  const L = S.life, el = $('#root'), t = tallyOf(L), n = lovedOf(L).length, max = t.length ? t[0][1] : 1;
+  const bars = t.length ? `<ul class="why-bars">${t.map(([k, v]) => `<li><span>${REASON[k]}</span><i style="width:${v / max * 100}%;--t:${TRAITS[k].c}"></i><b>${v}</b></li>`).join('')}</ul><p class="small">${n}件のうち、理由を決めた${t.reduce((a, [, v]) => a + v, 0)}件の内訳。</p>` : '';
+  const put = mid => { el.innerHTML = `<h3>${L.root ? `好きの根っこは、「${esc(L.root.title)}」` : 'なぜ、好きになるのか'}</h3>${mid}${bars}`; };
+  if (L.root) {
+    const q = L.root;
+    return put(`<p>${esc(q.text)}</p>${q.signs.length ? `<ul class="pts">${q.signs.map(s => `<li>${esc(s.point)}<small>${s.from.map(esc).join('、')}</small></li>`).join('')}</ul>` : ''}${q.next.length ? `<p class="sub">これから、好きになりそうなこと</p><ul class="pts">${q.next.map(s => `<li>${esc(s.what)}<small>${esc(s.why)}</small></li>`).join('')}</ul>` : ''}${q.talk.length ? `<p class="sub">${L.me && L.me.kids && L.me.kids.length ? 'お子さんに聞いてみたいこと' : 'だれかに聞いてみたいこと'}</p><ul class="pts">${q.talk.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}`);
+  }
+  const plain = t.length ? `<p>あなたの「好き」にいちばん多かった理由は、「${REASON[t[0][0]]}」。${t[1] ? `次に多いのは「${REASON[t[1][0]]}」でした。` : ''}</p>` : '<p>理由をひとつも決めていないので、内訳はまだありません。</p>';
+  if (Lab.state.off || !t.length) return put(plain);
+  if (!auto) { put(`${plain}<p class="row"><button class="line" type="button" id="rootgo">ぜんぶの共通点を、Claude に考えてもらう</button></p>`); $('#rootgo').onclick = () => rootDraw(true); return; }
+  put('<p class="wait"><i></i>ぜんぶの理由を見わたして、共通点をさがしています。</p>');
+  try { L.root = await Lab.root(L); save(); shelve(L); if (S.life === L && $('#root') === el) rootDraw(); } catch (e) {
+    if (S.life !== L || $('#root') !== el) return; if (['not_granted', 'sampling_disabled'].includes(e && e.code)) return put(plain);
+    put(`${plain}<p>共通点は、うまくまとめられませんでした。</p><p class="row"><button class="line" type="button" id="rootgo">もう一度ためす</button></p>`); $('#rootgo').onclick = () => rootDraw(true);
+  }
+}
+function kidsHtml(L) {
+  const ks = (L.me && L.me.kids) || []; if (!ks.length) return '';
+  const A = ageOn(L.birth, L.now);
+  return `<section class="sec"><h3>お子さんと、同じ年ごろのあなた</h3><ul class="same">${ks.map((k, i) => {
+    const y = L.birth.y + k.age, st = stagesOf(L).find(x => x.id !== 'now' && k.age >= x.lo && k.age <= x.hi), mine = st ? L.items.filter(it => it.kind === 'like' && it.st === st.id) : [], his = L.items.filter(it => it.kind === 'kid' && it.id.startsWith(`kid-${i}-`));
+    const row = it => `<li>${esc(it.t)}${it.pick ? `<small>${esc(it.pick.text)}</small>` : ''}</li>`;
+    return `<li><div><b>${y}年、${k.age}歳のあなた</b>${mine.length ? `<p class="small">${st.name}に好きだったもの</p>` : ''}<ul class="pts">${mine.map(row).join('') || `<li>まだ書いていません${WORLD[y] ? `<small>この年は、${WORLD[y]}</small>` : ''}</li>`}</ul></div><div><b>${L.now.y}年、${k.age}歳のお子さん</b><ul class="pts">${his.map(row).join('') || '<li>好きなものを、聞いてみてください</li>'}</ul></div></li>`; }).join('')}</ul></section>`;
+}
+function noteHtml(it, open) {
+  const L = S.life, when = it.kind === 'like' ? stageOf(L, it).name : Lab.KIND[it.kind];
+  return `<details class="note" data-note="${esc(it.id)}"${open ? ' open' : ''}><summary><span><small>${when}</small>${esc(it.t)}</span>${it.pick ? `<em style="--t:${TRAITS[it.pick.trait].c}">${TRAITS[it.pick.trait].name}</em>` : ''}</summary>${it.pick ? `<p class="recall">${esc(it.pick.text)}</p>` : ''}${resHtml(it)}</details>`;
+}
+function noteList(L) {
+  const st = Lab.stat();
+  return `<section class="sec"><h3>しらべノート</h3><p>書いてもらった${st.n}件のうち、${st.ok}件をしらべました。${st.none ? `たしかな情報が見つからなかったものが、${st.none}件あります。` : ''}${st.ok < st.n ? 'のこりは、ひらくと、しらべなおせます。' : ''}</p>${L.items.map(it => noteHtml(it)).join('')}<p class="row"><button class="line" type="button" id="ncopy">ノートをコピー</button></p><p class="small" id="nmsg" role="status"></p></section>`;
+}
+async function copyNotes() {
+  const L = S.life, out = L.items.map(it => { const x = it.res && it.res.facts ? it.res : null; return [`■ ${it.t}（${it.kind === 'like' ? stageOf(L, it).name : Lab.KIND[it.kind]}）`, it.pick ? `理由: ${it.pick.text}` : '', x ? x.what : 'しらべた結果なし', ...(x ? x.facts.map(f => `・${f.y ? f.y + '年 ' : ''}${f.t}${f.sure ? '' : '（あいまい）'}${f.u ? ' ' + f.u : ''}`) : [])].filter(Boolean).join('\n'); }).join('\n\n');
+  try { await navigator.clipboard.writeText(out); $('#nmsg').textContent = 'ノートをコピーしました。生まれた年や、書いた町の名前も入っています。'; } catch { $('#nmsg').textContent = 'コピーできませんでした。'; }
+}
+function shelve(L) {
+  const shelf = store.get('nenrin.shelf', []).filter(okLife), same = l => utc(l.birth) === utc(L.birth) && l.round === L.round;
+  store.set('nenrin.shelf', [L, ...shelf.filter(l => !same(l))].slice(0, 8));
 }
 
 // ---------- 結果 ----------
 let sim = null, cur = 0, marks = [];
 function end() {
   const L = S.life; sim = simulate(L); marks = sim.years.filter(y => y.events.length || y.picks.length).map(y => y.age);
-  const shelf = store.get('nenrin.shelf', []).filter(okLife), same = l => utc(l.birth) === utc(L.birth) && l.round === L.round;
-  store.set('nenrin.shelf', [L, ...shelf.filter(l => !same(l))].slice(0, 8));
+  shelve(L);
   const tr = Object.keys(TRAITS).sort((a, b) => sim.share[b] - sim.share[a]);
   show('morning', `<h2 class="name"><small>あなたの未来の名前</small>${nameHtml(sim)}</h2>
 <p>${esc(sim.desc[0])}</p><p>${esc(sim.desc[1])}</p>
 <ul class="key" aria-label="年輪の色">${tr.map(k => `<li><span class="dot" style="--t:${TRAITS[k].c}"></span> ${TRAITS[k].name} ${Math.round(sim.share[k] * 100)}%</li>`).join('')}</ul>
 <p class="row"><button class="go" id="play">年輪を鳴らす</button><button class="line" id="img" hidden>画像を保存</button><button class="line" id="copy">結果をコピー</button><button class="line" id="again">はじめから</button></p><p class="small" id="msg" role="status"></p>
+${L.items && lovedOf(L).length ? `<section class="sec" id="root"></section>${kidsHtml(L)}${noteList(L)}` : ''}
 <section class="sec"><h3>年輪をたどる</h3><div class="scrub"><button type="button" id="prev" aria-label="前のできごと">◀</button><input type="range" id="at" min="0" max="${sim.END}" aria-label="年齢"><button type="button" id="next" aria-label="次のできごと">▶</button></div><ol class="log" id="card" aria-live="polite"></ol></section>
 <section class="sec"><h3>もしも、あの日ちがうほうを選んでいたら</h3><p>変えるのは、ひとつだけ。運も、これからの選択も同じまま、未来を計算しなおします。</p>
-<ul class="ifs">${L.past.map((p, i) => { const s = pastScene(p.id); return `<li><p><small>${p.age}歳、${s[4]}。${s[5]}</small>${s[6][p.c][0]}${p.wind ? '（風が選んだ）' : ''}</p><div class="row">${s[6].map((c, j) => j === p.c ? '' : `<button type="button" data-i="${i}" data-c="${j}" aria-pressed="false">もしも${quote(c[0])}</button>`).join('')}</div></li>`; }).join('')}</ul><div id="cmp"></div></section>
+<ul class="ifs">${L.past.map((p, i) => { const s = pastScene(p.id); return `<li><p><small>${p.age}歳、${s[4]}。${s[5]}</small>${s[6][p.c][0]}${p.wind ? '（風が選んだ）' : ''}</p><div class="row">${s[6].map((c, j) => j === p.c ? '' : `<button type="button" data-i="${i}" data-c="${j}" aria-pressed="false">もしも${quote(c[0])}</button>`).join('')}</div></li>`; }).join('')}</ul>
+${lovedOf(L).length > 1 ? `<p>好きなものに、出会っていなかったら。</p><div class="ifs"><div class="row">${lovedOf(L).map(it => `<button type="button" data-drop="${esc(it.id)}" aria-pressed="false">「${esc(it.t)}」がなかったら</button>`).join('')}</div></div>` : ''}<div id="cmp"></div></section>
 <section class="sec"><h3>未来の波</h3><p>つながりは人との行き来、てごたえは手を動かした実感、こころの余白はなにもしない時間のゆたかさ。0から100で動きます。</p><div class="waves" id="waves"></div></section>
 ${sim.asleep.length ? `<section class="sec"><h3>まだ芽のままのこと</h3><p>${sim.END}歳までには咲かなかったもの。別の未来では、咲いているかもしれません。</p><ul class="sleep">${sim.asleep.map(a => `<li>${a.label ? `${a.age}歳${quote(a.label)}` : esc(a.like)}</li>`).join('')}</ul></section>` : ''}
-<section class="sec"><details><summary>年表でぜんぶ読む</summary><table><tbody>${sim.years.filter(y => y.events.length || y.picks.length || y.notes.length).map(y => `<tr><td>${y.age}歳</td><td>${[...y.picks.map(p => `${quote(p.label)}を選んだ`), ...y.events.map(e => esc(e.text)), ...y.notes].join('<br>')}</td></tr>`).join('')}</tbody></table></details>
+<section class="sec"><details><summary>年表でぜんぶ読む</summary><table><tbody>${sim.years.filter(y => y.events.length || y.picks.length || y.notes.length).map(y => `<tr><td>${y.age}歳</td><td>${[...y.picks.map(p => p.kind === 'item' ? `「${esc(p.label)}」が好きだった${p.why ? `。${esc(p.why)}` : ''}` : `${quote(p.label)}を選んだ`), ...y.events.map(e => esc(e.text)), ...y.notes].join('<br>')}</td></tr>`).join('')}</tbody></table></details>
 <details><summary>未来の波を数字で見る</summary><table class="num"><thead><tr><th>年齢</th>${Object.values(METERS).map(m => `<th>${m.name}</th>`).join('')}</tr></thead><tbody>${sim.years.filter(y => y.age === sim.A || y.age === sim.END || (y.age > sim.A && y.age % 5 === 0)).map(y => `<tr><td>${y.age}歳</td>${Object.keys(METERS).map(k => `<td>${Math.round(y.meters[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></details>
 <p class="small">占いや予測ではなく、あそびです。天文現象と「何日目」の日付は計算どおり、催しは予定です。</p></section>`);
   discTo({ sim, view: sim.END, upto: sim.END }, 1200); place(sim.END, coatOf(sim, sim.END));
   waves();
-  const f = sim.years.find(y => y.events.some(e => e.type === 'past')) || sim.years[sim.A];
+  const f = sim.years.find(y => y.events.some(e => e.type === 'past' || e.type === 'item')) || sim.years[sim.A];
   scrub(f.age, true);
   $('#at').oninput = e => { stop(); scrub(+e.target.value); };
   $('#prev').onclick = () => { stop(); scrub([...marks].reverse().find(a => a < cur) ?? marks[marks.length - 1]); };
   $('#next').onclick = () => { stop(); scrub(marks.find(a => a > cur) ?? marks[0]); };
   $('#play').onclick = () => playing ? stop() : play();
   $('#copy').onclick = async () => {
-    const top = sim.years.flatMap(y => y.events.filter(e => e.from).map(e => `${y.age}歳: ${e.text}（${e.from.age}歳の${quote(e.from.label)}から）`)).slice(0, 3);
-    const text = `わたしの未来の名前は「${sim.name}」\n\n${top.join('\n')}\n\nもしも年輪`;
+    const top = sim.years.flatMap(y => y.events.filter(e => e.from && e.type !== 'kid').map(e => `${y.age}歳: ${e.text}（${e.type === 'item' ? `「${e.from.label}」が好きだったこと` : `${e.from.age}歳の${quote(e.from.label)}`}から）`)).slice(0, 3);
+    const text = `わたしの未来の名前は「${sim.name}」\n${L.root ? `好きの根っこは「${L.root.title}」\n` : ''}\n${top.join('\n')}\n\nもしも年輪`;
     try { await navigator.clipboard.writeText(text); $('#msg').textContent = 'コピーしました。生年月日は入っていません。'; } catch { $('#msg').textContent = 'コピーできませんでした。ブラウザの設定で、クリップボードが使えない状態です。'; }
   };
-  $('#again').onclick = () => { S.life = null; go('title'); };
+  $('#again').onclick = () => { Lab.reset(); S.life = null; S.order = null; go('title'); };
+  if ($('#root')) rootDraw(S.auto); S.auto = false;
+  if ($('#ncopy')) $('#ncopy').onclick = copyNotes;
   $('#img').hidden = !dl; $('#img').onclick = saveImage;
-  $$('.ifs button').forEach(b => { b.onclick = () => what(+b.dataset.i, +b.dataset.c, b); });
+  $$('.ifs button').forEach(b => { b.onclick = () => {
+    if (b.dataset.drop) { const it = L.items.find(x => x.id === b.dataset.drop); return what(dropItem(L, it.id), `もしも「${esc(it.t)}」に出会っていなかったら`, b); }
+    const i = +b.dataset.i, c = +b.dataset.c, p = L.past[i], sc = pastScene(p.id); what(altLife(L, i, c), `${p.age}歳、${sc[4]}。もしも${quote(sc[6][c][0])}だったら`, b);
+  }; });
   cv.style.cursor = 'pointer';
 }
 cv.onclick = e => {
@@ -295,7 +478,7 @@ function scrub(a, quiet) {
   cur = a; const y = sim.years[a], at = $('#at'); if (!at) return;
   view.hi = a; if (!quiet) { cancelAnimationFrame(anim); view.view = view.upto = sim.END; paint(); }
   hud(a, y.year); at.value = a; at.style.setProperty('--now', a / sim.END * 100 + '%'); at.setAttribute('aria-valuetext', `${a}歳`);
-  const list = [...y.picks.map(p => `<li><b>${a}歳<small>${y.year}年</small></b><div><p>${quote(p.label)}を選んだ。</p><p class="why"><span class="dot" style="--t:${TRAITS[p.trait].c}"></span><span>「${TRAITS[p.trait].name}」の節ができた年</span></p></div></li>`), ...y.events.map(e => eventHtml(y, e))];
+  const list = [...y.picks.map(p => `<li><b>${a}歳<small>${y.year}年</small></b><div><p>${p.kind === 'item' ? `「${esc(p.label)}」が好き。` : `${quote(p.label)}を選んだ。`}</p><p class="why"><span class="dot" style="--t:${TRAITS[p.trait].c}"></span><span>${p.why ? esc(p.why) : `「${TRAITS[p.trait].name}」の節ができた年`}</span></p></div></li>`), ...y.events.map(e => eventHtml(y, e))];
   if (y.notes.length || (!y.future && WORLD[y.year] && !list.length)) list.push(`<li><b>${a}歳<small>${y.year}年</small></b><p>${y.notes.length ? y.notes.join('。') : WORLD[y.year]}。</p></li>`);
   $('#card').innerHTML = (list.join('') || `<li><b>${a}歳<small>${y.year}年</small></b><div><p>書きとめるほどのことは、なかった年。</p><p class="why"><span class="dot" style="--t:${TRAITS[y.dom].c}"></span><span>年輪には「${TRAITS[y.dom].name}」の色</span></p></div></li>`).replaceAll('animation:rise .5s 0s both', '');
   cross();
@@ -325,13 +508,13 @@ function cross() {
 }
 
 // もしも: 過去の選択をひとつだけ変える
-function what(i, c, btn) {
-  stop(); const L = S.life, life = altLife(L, i, c), s2 = simulate(life), d = compare(sim, s2), p = L.past[i], sc = pastScene(p.id);
+function what(life, head, btn) {
+  stop(); const s2 = simulate(life), d = compare(sim, s2);
   alt = { life, sim: s2 };
   $$('.ifs button').forEach(b => b.setAttribute('aria-pressed', b === btn));
   const item = (e, t) => `<li><b>${t}</b><span>${esc(e.text)}</span></li>`;
   const mv = d.moved.sort((a, b) => Math.abs(b.age - b.was) - Math.abs(a.age - a.was)), big = mv.slice(0, 3);
-  $('#cmp').innerHTML = `<h3>${p.age}歳、${sc[4]}。もしも${quote(sc[6][c][0])}だったら</h3>
+  $('#cmp').innerHTML = `<h3>${head}</h3>
 <div class="pair"><div><canvas width="440" height="440"></canvas><span>もとの未来</span><b>${nameHtml(sim)}</b></div><div><canvas width="440" height="440"></canvas><span>もしもの未来</span><b>${nameHtml(s2)}</b></div></div>
 <p>${s2.name === sim.name ? '未来の名前は、変わらなかった。' : '未来の名前まで、変わった。'}これからの${sim.END - sim.A}年のうち、${d.colors}年ぶんの年輪の色がちがう。</p>
 ${d.gone.length ? `<div class="diff"><h3>起きなくなったこと</h3><ul>${d.gone.map(e => item(e, `${e.age}歳`)).join('')}</ul></div>` : ''}
@@ -399,7 +582,8 @@ async function saveImage() {
 
 // ---------- はじまり ----------
 layout();
-const start = d => { if (d && d.S && d.S.step !== 'title' && okLife(d.S.life)) S = d.S; render(); };
+const start = d => { if (d && d.S && d.S.step !== 'title' && okLife(d.S.life)) S = revive(d.S); render(); };
+Lab.ready();
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S }));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 document.fonts?.ready.then(() => { if (S.step === 'end') waves(); });

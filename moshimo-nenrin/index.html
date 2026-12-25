@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>もしも年輪</title>
-<meta name="claude:search" content="生まれた日から、おぼえている小さな選択と好きなことを選んでいくと、年輪が一年ずつ育ち、100歳までの未来が見えてくる日本語のシミュレーションゲーム。過去の選択をひとつ変えて未来をくらべたり、年輪をレコードのように鳴らしたりできる。空と丘の絵の上に木の年輪の円盤が浮かぶ画面。人生ゲーム、もしもシミュレーター、life simulation game。">
+<meta name="claude:search" content="生まれた日と、好きだったもの、お子さんの年齢、育った場所などを書くと、一件ずつウェブ検索でしらべて「なぜ好きだったか」を提案する日本語のゲーム。答えと小さな選択で年輪が一年ずつ育ち、100歳までの未来をシミュレーションする。過去をひとつ変えて未来をくらべたり、年輪をレコードのように鳴らしたりできる。空と丘の上に木の年輪の円盤が浮かぶ画面。自分史、人生ゲーム、life simulation game。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
@@ -21,7 +21,8 @@
   <svg class="hill front" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path id="ridge"/></svg>
   <div id="scenery" aria-hidden="true"></div>
   <div id="walker" aria-hidden="true"></div>
-  <div id="hud"><b id="age"></b><span id="year"></span></div>
+  <div id="hud"><b id="age"></b><span id="year"></span><span id="kidage"></span></div>
+  <div id="lab" role="status" hidden><span></span><div><i></i></div></div>
   <div id="tools"><button id="sound" type="button" aria-pressed="true">音 あり</button><claude-share></claude-share></div>
 </div>
 <main id="panel" aria-live="polite"><h1>もしも年輪</h1><p>読みこんでいます。</p></main>
@@ -29,6 +30,7 @@
 <script src="engine.js"></script>
 <script src="art.js"></script>
 <script src="disc.js"></script>
+<script src="lab.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

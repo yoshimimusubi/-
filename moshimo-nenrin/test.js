@@ -52,3 +52,48 @@ const avg = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2);
 console.log('OK', diffs.n, '人生 / 未来の名前', Object.keys(titles).length, '種');
 console.log('くせの分布', tops, '1年あたりの出来事', avg(dens), 'まだ芽', avg(sleepy));
 console.log('ひとつ変えたとき(平均): 消えた', (diffs.gone / diffs.n).toFixed(2), '生まれた', (diffs.born / diffs.n).toFixed(2), '時期がずれた', (diffs.moved / diffs.n).toFixed(2), '色が変わった年', (diffs.colors / diffs.n).toFixed(1), '名前が変わった割合', (diffs.name / diffs.n).toFixed(2));
+
+// ---- しらべもの係 ----
+const L = require('./lab.js');
+{
+  for (const c in D.CATS) { const v = D.CATS[c]; assert.equal(v[6].length, 3, c); assert.equal(v[7].length, 2); assert(v[6].every(r => D.TRAITS[r[0]]) && v[3].every(k => D.TRAITS[k]), c); }
+  const life = { birth: { y: 1988, m: 7, d: 14 }, now, round: 0, past: [], likes: [], custom: '', future: [], me: { place: '青森県弘前市', work: '看護師', with: '祖母、犬のタロ', kids: [{ age: 8, likes: 'マインクラフト、折り紙' }, { age: 5, likes: '' }] }, items: [{ id: 'a1', kind: 'like', t: 'ポケモン 赤・緑', cat: 'game', st: 's1' }, { id: 'a2', kind: 'like', t: '給食の揚げパン', cat: 'food', st: 's1' }] };
+  life.items = L.buildItems(life);
+  assert.deepEqual(life.items.map(i => i.kind), ['year', 'place', 'work', 'kidage', 'kidage', 'like', 'like', 'kid', 'kid'], '入力ぜんぶが調べものになる');
+  life.items[5].res = { state: 'done' }; assert.equal(L.buildItems(life)[5].res.state, 'done', '調べた結果は作りなおしても残る');
+  life.past = E.planPast(life).map(p => ({ ...p, c: 0 })); assert.equal(life.past.length, 5);
+  // 検索つきの問い合わせに、個人の情報が入らない
+  for (const it of life.items) {
+    const p = L.researchPrompt(life, it, { max: 5 });
+    assert(p.includes(it.t), it.t);
+    for (const ng of ['7月14日', '1988年7月', '38歳', '8歳', '5歳', '祖母', 'タロ', ...life.past.map(x => E.pastScene(x.id)[6][x.c][0])]) assert(!p.includes(ng), `${it.id} に「${ng}」`);
+    if (it.kind !== 'place') assert(!p.includes('弘前')); if (it.kind !== 'work') assert(!p.includes('看護師'));
+    if (it.kind !== 'year') assert(!p.includes('1988'), it.id);
+    assert(!/undefined|NaN/.test(p));
+  }
+  life.items[5].res = undefined;
+  const wp = L.whyPrompt(life, E.lovedOf(life)); assert(wp.includes('ポケモン') && wp.includes('祖母') && wp.includes('マインクラフト') && !/undefined|NaN/.test(wp)); assert(!/undefined|NaN/.test(L.rootPrompt(life)));
+  // 答えの読みとり
+  const got = L.parse('調べます。{これは違う} \n```json\n{"found":true,"what":"<cite index="1-2">ゲーム</cite>","facts":[{"text":"1996年に発売 {初代}","year":1996,"url":"https://a.example/x"},{"text":"うそのリンク","year":"199","sure":false,"url":"https://evil.example/"},{"text":"危ない","url":"javascript:alert(1)"}],"appeal":["交換"]}\n```おわり', 'found');
+  const r = L.cleanResearch(got, [{ url: 'https://a.example/x/', title: 'A' }, { url: 'javascript:1', title: 'B' }], true);
+  assert.deepEqual([r.what, r.facts.map(f => f.u), r.facts[1].y, r.facts[1].sure, r.src.length, r.web], ['ゲーム', ['https://a.example/x', '', ''], null, false, 1, true]);
+  assert.throws(() => L.parse('JSONではない', 'found'));
+  const why = L.cleanWhy({ items: [{ id: 'a1', reasons: [{ trait: '変', text: 'x' }, { trait: 'hi', text: 'y' }, null], future: ['f1', 3] }, { id: 'zz', reasons: [] }] }, E.lovedOf(life));
+  assert.deepEqual(Object.keys(why), ['a1']); assert.equal(why.a1.reasons.length, 2); assert(D.TRAITS[why.a1.reasons[0].trait]);
+  // 理由えらびが未来に効く。好きなものを消した未来とも比べられる
+  E.lovedOf(life).forEach(it => { it.why = L.spareWhy(it); it.pick = it.why.reasons[0]; }); life.items[5].why = { reasons: [], future: ['しらべてできた未来。', '遠い未来。'] };
+  life.future = E.planNext(life).map(n => ({ ...n, c: 1 }));
+  const s = E.simulate(life), ev = s.years.flatMap(y => y.events), it = ev.filter(e => e.type === 'item' || e.type === 'kid');
+  assert(it.length >= 5 && ev.some(e => e.text === 'しらべてできた未来。') && ev.every(e => !/undefined|NaN|\{/.test(e.text)));
+  assert(s.years.some(y => y.notes.some(n => /1人目のお子さんが20歳/.test(n))));
+  const c = E.compare(s, E.simulate(E.dropItem(life, 'a1'))); assert(c.gone.some(e => e.key.startsWith('item:a1')));
+  // いろいろな年齢で
+  for (let t = 0; t < 600; t++) {
+    const y = 1926 + t % 101, l = { birth: { y, m: 1, d: 1 }, now, round: 0, past: [], likes: [], custom: '', future: [], me: { kids: [] }, items: [] };
+    const st = E.stagesOf(l); assert(st.every(x => x.lo <= x.hi));
+    const cats = Object.keys(D.CATS); for (let i = 0; i < 1 + t % 40; i++) l.items.push({ id: 'a' + i, kind: 'like', t: 'もの' + i, cat: cats[(i * 5 + t) % cats.length], st: st[i % st.length].id, pick: { trait: E.TK[(i + t) % 6], text: '' } });
+    l.items = L.buildItems(l); l.past = E.planPast(l).map(p => ({ ...p, c: 1 })); l.future = E.planNext(l).map(n => ({ ...n, c: 2 }));
+    const q = E.simulate(l); assert(q.cat && q.parts[1] === D.CATS[q.cat][2]); for (const i of l.items) assert(!/undefined|NaN/.test(L.researchPrompt(l, i)));
+  }
+  console.log('OK しらべもの係');
+}
