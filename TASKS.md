@@ -12,6 +12,7 @@ PC・スマホ・クラウドの Claude Code セッションで共有するタ�
 | ID | タイトル | 状態 | 実行場所 | 最終更新 | 次の一手 |
 |---|---|---|---|---|---|
 | T-20260927-01 | PC⇔スマホ タスク相互管理のセットアップ | waiting | Cloud | 2026-09-27 15:40 | PC で `docs/task-sync/PC_SETUP_PROMPT.md` のプロンプトを実行（本人） |
+| T-20261226-02 | Web ページの見た目ルール（DESIGN.md）と自動チェック Skill の導入 | done | Cloud | 2026-12-26 07:27 | 完了。`DESIGN.md` と Skill `ui-check`（PR 7 でマージ） |
 | T-20261224-04 | Blender でオリジナル四足獣型メカ「峰風」のリアルモデル制作（リグ・歩行アニメ付き） | done | Cloud | 2026-12-26 02:04 | 完了。`blender/minekaze/` に一式（PR 4 でマージ） |
 
 ## Archive
