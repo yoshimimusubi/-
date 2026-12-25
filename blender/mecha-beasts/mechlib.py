@@ -10,12 +10,15 @@ rng = np.random.default_rng(3)
 A = lambda *a: np.array(a, float)
 unit = lambda v: np.asarray(v, float) / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-12)
 MATS = {}
+FOG = {}                                                             # col, scol(太陽側), sun(方向), pow, dens, start, up
+CAMO = {}                                                            # 塗装名 -> dict(hex=上書き色, a=濃い迷彩, b=薄い迷彩, k=大きさ, digi=角ばった柄, metallic=…)
+DUST = {}                                                            # hex, top(この高さまで土ぼこりが付く), amt
 PARTS = {}
 
 
 def reset(fps=24):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    MATS.clear(); PARTS.clear()
+    MATS.clear(); PARTS.clear(); FOG.clear(); CAMO.clear(); DUST.clear()
     bpy.context.scene.render.fps = fps
 
 
@@ -40,7 +43,18 @@ class NT:
         return m.outputs[2]
     def fresnel(s, ior):                                             # 裏面では反射させない（全反射で黒くなるため）
         return s.math("MULTIPLY", s.n("ShaderNodeFresnel", None, IOR=ior).outputs[0], s.math("SUBTRACT", 1.0, s.n("ShaderNodeNewGeometry").outputs["Backfacing"]))
-    def out(s, sh): s.t.links.new(sh, s.n("ShaderNodeOutputMaterial").inputs[0])
+    def rgb(s, k): return s.n("ShaderNodeCombineColor", None, Red=k, Green=k, Blue=k).outputs[0]
+    def fogcol(s):
+        """見ている方向の「もや」の色。太陽の方向ほど明るい"""
+        v = s.n("ShaderNodeNewGeometry").outputs["Incoming"]; d = s.math("MULTIPLY", s.n("ShaderNodeVectorMath", dict(operation="DOT_PRODUCT"), i0=v, i1=tuple(FOG["sun"])).outputs["Value"], -1.0)
+        c = s.mix(s.math("MULTIPLY", s.math("POWER", s.math("MAXIMUM", d, 0.0), FOG["pow"]), 1.0, True), FOG["col"], FOG["scol"])
+        if FOG.get("up"): c = s.mix(s.ramp(s.math("MULTIPLY", s.n("ShaderNodeSeparateXYZ", None, Vector=v).outputs[2], -1.0), -.15, .7), c, FOG["up"])
+        return c
+    def out(s, sh):
+        if FOG and s.t.id_data is not None:                          # 遠くほど空気や水の色に溶ける（カメラから直接見た分だけ）
+            lp = s.n("ShaderNodeLightPath"); k = s.math("SUBTRACT", 1.0, s.math("EXPONENT", s.math("MULTIPLY", s.math("MAXIMUM", s.math("SUBTRACT", s.n("ShaderNodeCameraData").outputs["View Distance"], FOG.get("start", 0.0)), 0.0), -FOG["dens"])))
+            k = s.math("MULTIPLY", s.math("MULTIPLY", k, FOG.get("max", 1.0)), lp.outputs["Is Camera Ray"]); m = s.n("ShaderNodeMixShader", None, Fac=k); s.t.links.new(sh, m.inputs[1]); s.t.links.new(s.n("ShaderNodeEmission", None, Color=s.fogcol()).outputs[0], m.inputs[2]); sh = m.outputs[0]
+        s.t.links.new(sh, s.n("ShaderNodeOutputMaterial").inputs[0])
 
 
 def _new(name):
@@ -52,8 +66,16 @@ def srgb(h):
     return tuple((x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4) for x in c) + (1,)
 
 
+def dusty(t, c, fine, coarse):
+    """低いところと上向きの面に土ぼこりを積もらせる"""
+    g = t.n("ShaderNodeNewGeometry"); z = t.n("ShaderNodeSeparateXYZ", None, Vector=g.outputs["Position"]).outputs[2]; up = t.n("ShaderNodeSeparateXYZ", None, Vector=g.outputs["Normal"]).outputs[2]
+    k = t.math("MAXIMUM", t.ramp(t.math("ADD", z, t.math("MULTIPLY", coarse, DUST["top"] * .8)), DUST["top"] * 1.5, DUST["top"] * .3), t.math("MULTIPLY", t.ramp(up, .3, .95), .35))
+    return t.mix(t.math("MULTIPLY", t.math("MULTIPLY", k, t.ramp(fine, .25, .6, .45, 1.0)), DUST["amt"]), c, srgb(DUST["hex"]))
+
+
 def paint(name, hexc, metallic=0.0, rough=.42, tile=1.7, lines=1.0, wear=.4, wearc="b9b4aa", decal=.8, shade=.55, dirt=.5, coat=0.0):
     """塗装。縁の影吹き・パネルライン・デカール・縁の塗装はがれ・うす汚れを重ねる"""
+    q = CAMO.get(name, {}); hexc = q.get("hex", hexc); metallic = q.get("metallic", metallic); rough = q.get("rough", rough); coat = q.get("coat", coat); dirt = q.get("dirt", dirt); wear = q.get("wear", wear)
     t = _new(name); base = srgb(hexc)
     att = t.n("ShaderNodeSeparateColor", None, Color=t.n("ShaderNodeAttribute", dict(attribute_name="att")).outputs[0])
     ed, rnd, wr = att.outputs
@@ -69,12 +91,19 @@ def paint(name, hexc, metallic=0.0, rough=.42, tile=1.7, lines=1.0, wear=.4, wea
     n1 = t.n("ShaderNodeTexNoise", None, Vector=co, Scale=2.2, Detail=5.0, Roughness=.65).outputs[0]
     n2 = t.n("ShaderNodeTexNoise", None, Vector=co, Scale=17.0, Detail=4.0, Roughness=.7).outputs[0]
     dk = tuple(c * shade for c in base[:3]) + (1,); lt = tuple(min(1, c * 1.18 + .01) for c in base[:3]) + (1,)
+    if "a" in q:                                                     # 迷彩（パーツをまたいで続く柄）
+        cv = co; sc = q.get("k", 1.0)
+        if q.get("digi"): cv = t.n("ShaderNodeVectorMath", dict(operation="SNAP"), i0=co, i1=(.085,) * 3).outputs[0]
+        for h, off, lo_ in ((q["a"], 0.0, .53), (q["b"], 31.0, .575)):
+            nn = t.n("ShaderNodeTexNoise", None, Vector=t.n("ShaderNodeVectorMath", dict(operation="ADD"), i0=cv, i1=(off, off * .7, off * .3)).outputs[0], Scale=1.05 / sc, Detail=2.0, Roughness=.5).outputs[0]; f = t.ramp(nn, lo_, lo_ + .012)
+            dk = t.mix(f, dk, tuple(x * shade for x in srgb(h)[:3]) + (1,)); lt = t.mix(f, lt, srgb(h))
     c = t.mix(t.ramp(ed, .0, .2), dk, lt)
     v = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", rnd, .22), .87), t.ramp(n1, .3, .62, 1 - .45 * dirt, 1.0))
     c = t.mix(1.0, c, t.n("ShaderNodeCombineColor", None, Red=v, Green=v, Blue=v).outputs[0], "MULTIPLY")
     c = t.mix(t.math("MULTIPLY", sp[2], decal), c, (.75, .76, .74, 1))
     w = t.math("MULTIPLY", t.math("MULTIPLY", t.ramp(wr, .35, .95), t.ramp(n2, .53, .66)), wear)
     c = t.mix(w, c, srgb(wearc)); c = t.mix(ink, c, tuple(x * .05 for x in base[:3]) + (1,))
+    if DUST: c = dusty(t, c, n2, n1)
     ht = t.math("SUBTRACT", 1.0, ink)
     bump = t.n("ShaderNodeBump", None, Strength=.55, Distance=.012, Height=ht).outputs[0]
     r = t.math("ADD", rough - .08, t.math("MULTIPLY", n1, .16))
@@ -87,6 +116,7 @@ def metal(name, hexc, rough=.35, metallic=1.0, dirt=.6, tile=0):
     att = t.n("ShaderNodeSeparateColor", None, Color=t.n("ShaderNodeAttribute", dict(attribute_name="att")).outputs[0]).outputs
     c = t.mix(t.math("MULTIPLY", t.ramp(n, .62, .35), dirt), base, tuple(x * .18 for x in base[:3]) + (1,))
     c = t.mix(t.math("MULTIPLY", att[2], .35), c, tuple(min(1, x * 1.7 + .08) for x in base[:3]) + (1,))
+    if DUST: c = dusty(t, c, n, n)
     t.out(t.n("ShaderNodeBsdfPrincipled", None, Base_Color=c, Metallic=metallic, Roughness=t.math("ADD", rough - .1, t.math("MULTIPLY", n, .25))).outputs[0])
 
 
@@ -380,52 +410,6 @@ def cyclorama(hexc, rough=.55, coll=None, size=60, back=16, spot=None):
     return mesh_obj("cyclorama", V, F, "cyc", coll)
 
 
-def acrylic(coll, top, base=(0, 0, 0), r=1.9, hexagon=False):
-    """透明アクリルの飾り台"""
-    if "acryl" not in MATS:
-        t = _new("acryl"); f = t.fresnel(1.45)
-        m = t.n("ShaderNodeMixShader", None, Fac=t.math("ADD", t.math("MULTIPLY", f, 1.3, True), .045)); t.t.links.new(t.n("ShaderNodeBsdfTransparent", None, Color=(.9, .935, .95, 1)).outputs[0], m.inputs[1]); t.t.links.new(t.n("ShaderNodeBsdfGlossy", None, Roughness=.04).outputs[0], m.inputs[2]); t.out(m.outputs[0])
-    p = Part("stand"); b, tp = A(*base) + A(0, 0, .012), A(*top); a = np.arange(8 if hexagon else 64); a = a / len(a) * 2 * np.pi + .2
-    p.prism(np.column_stack([np.cos(a), np.sin(a)]) * r, .14, trans(b), "acryl", .03)
-    k = b + A(0, 0, .45); p.cyl(b + A(0, 0, .12), k, .11, "acryl"); p.cyl(k, tp, .085, "acryl", 14)
-    for q in (k, tp): p.cyl(q - A(0, .17, 0), q + A(0, .17, 0), .17, "acryl", 24); p.cyl(q - A(0, .19, 0), q + A(0, .19, 0), .035, "brass", 6)
-    del PARTS["stand"]; return p.build(coll)
-
-
-def wild(coll, deep="06202c", lit="2f8296", sand="5b7a78", rockc="3d5355", fogd=.045, level=-5.0, flat=0.0, mote="9fd0d8", nm=2600, seed=5, lo=-.25, hi=.75):
-    """屋外（海中・荒野）。遠くほど空気や水の色に溶ける地面・岩・漂う粒。flat = 中央を平らにする幅"""
-    s = bpy.context.scene; w = bpy.data.worlds.new("sea"); w.use_nodes = True; t = NT(w); d = srgb(deep); l = srgb(lit)
-    def water(t):
-        z = t.n("ShaderNodeSeparateXYZ", None, Vector=t.n("ShaderNodeTexCoord").outputs["Generated"]).outputs[2] if t.t is w.node_tree else t.n("ShaderNodeVectorMath", dict(operation="DOT_PRODUCT"), i0=t.n("ShaderNodeNewGeometry").outputs["Incoming"], i1=(0, 0, -1)).outputs["Value"]
-        return t.mix(t.ramp(z, lo, hi), d, l)
-    bg = t.n("ShaderNodeBackground", None, Color=water(t), Strength=1.0); t.t.links.new(bg.outputs[0], t.n("ShaderNodeOutputWorld").inputs[0])
-    def foggy(name, base, bump):
-        t = _new(name); co = t.n("ShaderNodeTexCoord").outputs["Object"]; n = t.n("ShaderNodeTexNoise", None, Vector=co, Scale=1.4, Detail=9.0, Roughness=.68).outputs[0]
-        c = t.mix(t.ramp(n, .3, .7), tuple(x * .45 for x in srgb(base)[:3]) + (1,), srgb(base)); b = t.n("ShaderNodeBump", None, Strength=bump, Distance=.25, Height=n).outputs[0]
-        lp = t.n("ShaderNodeLightPath"); fog = t.math("SUBTRACT", 1.0, t.math("EXPONENT", t.math("MULTIPLY", lp.outputs["Ray Length"], -fogd)))
-        fog = t.math("MULTIPLY", fog, lp.outputs["Is Camera Ray"])
-        k = t.math("SUBTRACT", 1.0, fog); c = t.mix(1.0, c, t.n("ShaderNodeCombineColor", None, Red=k, Green=k, Blue=k).outputs[0], "MULTIPLY")   # 混合でなく加算にしてノイズを防ぐ
-        m = t.n("ShaderNodeAddShader"); t.t.links.new(t.n("ShaderNodeBsdfDiffuse", None, Color=c, Normal=b).outputs[0], m.inputs[0]); t.t.links.new(t.n("ShaderNodeEmission", None, Color=water(t), Strength=fog).outputs[0], m.inputs[1]); t.out(m.outputs[0])
-    foggy("sand", sand, .7); foggy("rock", rockc, 1.0)
-    r = np.random.default_rng(seed); n = 220; X, Y = np.meshgrid(np.linspace(-90, 60, n), np.linspace(-20, 70, n), indexing="ij")
-    from scipy.ndimage import gaussian_filter as gf
-    Z = gf(r.standard_normal((n, n)), 9) * 16 + gf(r.standard_normal((n, n)), 3) * 1.6 + np.maximum(Y - 14, 0) * .1
-    if flat: Z = Z * np.clip((np.abs(Y) - flat) / 5, 0, 1)
-    V = np.column_stack([X.ravel(), Y.ravel(), Z.ravel() + level]); F = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)]
-    mesh_obj("seabed", V, F, "sand", coll)
-    import bmesh
-    for i in range(34):
-        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1); P = np.array([v.co for v in bm.verts]); o = r.uniform(0, 50, 3)
-        from mathutils import noise
-        k = np.array([1 + .55 * noise.fractal(Vector(p * 1.1 + o), 1.0, 2.0, 5) for p in P]); F = [tuple(v.index for v in f.verts) for f in bm.faces]; bm.free()
-        y = r.uniform(7, 40); sc = r.uniform(.8, 3.2) * (1 + y / 25); c = A(r.uniform(-85, 40), y, level + max(y - 14, 0) * .1)
-        mesh_obj("rock%d" % i, P * k[:, None] * A(1.2, 1, 1.15) * sc + c, F, "rock", coll)
-    glow("mote", mote, .55); q = r.uniform((-70, -9, level + .2), (40, 16, level + 11), (nm, 3)); rad = r.uniform(.004, .015, nm); oc = A([1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1])
-    fc = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
-    mesh_obj("motes", (q[:, None] + oc[None] * rad[:, None, None]).reshape(-1, 3), [tuple(6 * i + a for a in f) for i in range(nm) for f in fc], "mote", coll)
-    s.world = w; return w
-
-
 def caustic_light(coll, loc, power, col=(.75, .95, 1), nframes=200, scale=7.0):
     """水面のゆらぎが落とす光の網目（スポットライトに模様を仕込む）"""
     l = bpy.data.lights.new("caustic", "SPOT"); l.energy = power; l.color = col; l.spot_size = math.radians(150); l.shadow_soft_size = .15; l.use_nodes = True
@@ -455,9 +439,9 @@ def finish(path, cuts, end, samples=16):
     """cuts = [(開始フレーム, カメラ)]"""
     s = bpy.context.scene; s.frame_start, s.frame_end = 1, end
     for f, c in cuts: m = s.timeline_markers.new(c.name, frame=f); m.camera = c
-    s.camera = cuts[0][1]; r = s.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = 1920, 1080; c = s.cycles; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .06
-    c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "FAST"; c.denoising_input_passes = "RGB_ALBEDO"; c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transparent_max_bounces = 10; c.transmission_bounces = 2; c.caustics_reflective = c.caustics_refractive = False
-    c.sample_clamp_indirect = 4; r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .4; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
+    s.camera = cuts[0][1]; r = s.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y = 1920, 1080; c = s.cycles; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .1; c.adaptive_min_samples = 3
+    c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_prefilter = "FAST"; c.denoising_input_passes = "RGB_ALBEDO"; c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 2; c.transparent_max_bounces = 28; c.transmission_bounces = 2; c.caustics_reflective = c.caustics_refractive = False
+    c.use_light_tree = False; c.sample_clamp_indirect = 4; r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .4; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
     r.image_settings.file_format = "PNG"; bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
     b = path + "1"; os.path.exists(b) and os.remove(b)
 
