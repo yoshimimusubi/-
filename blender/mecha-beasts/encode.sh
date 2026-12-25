@@ -1,0 +1,4 @@
+#!/bin/bash
+# encode.sh 連番フォルダ sound.wav 出力.mp4 ：光のにじみ・周辺減光・粒子を足して音と合わせる
+set -e; F=$1; L=$(mktemp); for s in shark_a shark_b croc_a croc_b cobra_a cobra_b hammer_a hammer_b; do for f in $(seq -f %04g 1 78); do echo "file '$(realpath "$F")/$s/$f.png'"; echo "duration 0.0416667"; done; done > "$L"
+ffmpeg -v error -y -r 24 -f concat -safe 0 -i "$L" -i "$2" -filter_complex "[0:v]settb=1/24,setpts=N,fps=24,scale=1920:1080:flags=lanczos,format=gbrp,split[a][b];[b]scale=480:270,curves=all='0/0 0.62/0 0.85/0.55 1/1',gblur=sigma=9,scale=1920:1080:flags=bicubic[g];[a][g]blend=all_mode=screen:all_opacity=0.5,unsharp=5:5:0.45,vignette=PI/5.5,noise=alls=3:allf=t,fade=in:0:10,fade=out:612:12,format=yuv420p[v]" -map "[v]" -map 1:a -c:v libx264 -preset slow -crf 18 -c:a aac -b:a 192k -shortest -movflags +faststart "$3"; rm "$L"

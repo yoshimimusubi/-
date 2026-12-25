@@ -1,0 +1,40 @@
+# 動物型メカ 4 体（26 秒アニメーション）
+
+参考写真 4 枚をもとに、動物型メカの模型を Blender で立体化し、動かした動画です。
+
+- 完成動画: `mecha_beasts.mp4`（1920×1080 / 24fps / 26 秒 / 効果音・BGM 付き）
+- 参考写真は形と配色を見るためだけに使い、画像としては取り込んでいません。モデル・質感・音はすべてスクリプトで作っています
+
+| 秒 | メカ | 前半（写真に近い構図のスタジオ） | 後半（動きまわる場面） |
+|---|---|---|---|
+| 0〜6.5 | ホオジロザメ型 | 飾り台の上で目を覚まし、かみつく | 海中を泳いで迫ってくる |
+| 6.5〜13 | ワニ型 | 四足で歩きながら口を開ける | 荒野を歩き、ほえる |
+| 13〜19.5 | コブラ型 | フードを広げて威嚇し、飛びかかる | 夜の荒野を蛇行して近づく |
+| 19.5〜26 | シュモクザメ型 | 飾り台の上で体をくねらせる | 海中で腹側を見せて通りすぎる |
+
+## Blender で開く
+
+`scenes/` に 1 カット 1 ファイルで入っています（例: `shark_a.blend` = サメのスタジオ、`shark_b.blend` = 海中）。
+Blender 5.x で開いて再生すると動きを確認できます。装甲・あご・ヒレ・脚などは別オブジェクトで、それぞれにキーフレームが入っています
+（ボーンではないので、ポーズを変えるときは下のスクリプト側を直すほうが簡単です）。
+
+## 作り直す手順
+
+Python 3.13 で `pip install bpy==5.3.1 numpy scipy pillow`、ほかに ffmpeg が必要です。
+
+```bash
+python make_textures.py
+for s in {shark,croc,cobra,hammer}_{a,b}; do python scenes.py $s; done
+for s in {shark,croc,cobra,hammer}_{a,b}; do python render_frames.py $s frames --percent 83 --samples 7; done   # 途中で止めても再開できる
+python make_sound.py sound.wav
+bash encode.sh frames sound.wav mecha_beasts.mp4
+```
+
+| ファイル | 役割 |
+|---|---|
+| `mechlib.py` | 装甲板・配管・ヒレ・材質・照明・背景の共通部品 |
+| `shark.py` `croc.py` `cobra.py` `hammer.py` | 各メカの形、色、動き方 |
+| `scenes.py` | カットごとの演技・カメラ・照明 |
+| `make_sound.py` / `encode.sh` | 音の合成 / 仕上げと MP4 書き出し |
+
+公開版は 1593×896 で描画し、1920×1080 に拡大しています。`--percent 100 --samples 32` にすると、時間はかかりますが細部がよりくっきりします。
