@@ -230,7 +230,7 @@ function notes() {
 <p>時期をえらんで、思い出したものから。食べもの、番組、おもちゃ、場所、におい。小さなことほど、よい手がかりになります。題名や商品名までわかると、くわしくしらべられます。</p>
 <div class="tabs" role="tablist" aria-label="時期">${sts.map(x => `<button type="button" role="tab" data-st="${x.id}">${x.name}<span></span></button>`).join('')}</div>
 <p class="world" id="then"></p><div id="cats"></div><p class="err" id="err" role="status"></p>
-<section class="box"><h3 id="sum"></h3><p id="sub"></p><p class="small">あなたの Claude の利用枠を使います。検索に出るのは、書いたものや町・仕事の名前と、年や年代だけ。生まれた月日、あなたやお子さんの年齢は検索に出しません。理由を考えるときは、年齢や小さな選択も Claude に伝えますが、検索はしません。知り合いの名前は書かないでください。</p>
+<section class="box"><h3 id="sum"></h3><p id="sub"></p><p class="small">あなたの Claude の利用枠を使います。検索に出るのは、書いたものや町・仕事の名前と、年や年代だけ。生まれた月日やあなたの年齢は出しません。お子さんの年齢は数字を出さず、「小学校の高学年」のような年ごろに言いかえます。理由を考えるときは、年齢や小さな選択も Claude に伝えますが、検索はしません。知り合いの名前は書かないでください。</p>
 <p class="row"><button class="go" id="ok">しらべはじめる</button><button class="line" id="back">ひとつ戻る</button></p></section>`);
   const tags = c => likes().filter(it => it.cat === c && it.st === S.st).map(it => `<button type="button" class="tag" data-del="${it.id}" aria-label="${esc(it.t)}をけす">${esc(it.t)}<i>×</i></button>`).join('');
   const tally = () => {
