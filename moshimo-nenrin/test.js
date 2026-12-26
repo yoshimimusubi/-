@@ -97,3 +97,29 @@ const L = require('./lab.js');
   }
   console.log('OK しらべもの係');
 }
+
+// ---- 当時の流行と予想 ----
+{
+  const R = require('./era.js'), L = require('./lab.js'), names = new Set();
+  for (const x of R.ITEMS) {
+    assert(x.t && x.t.length <= 24 && !names.has(x.t), x.t); names.add(x.t); assert(D.CATS[x.c], x.t); assert(/^[a-z]*$/.test(x.tags) && x.tags, x.t); assert(!/[<>"「」、,，]/.test(x.t), x.t);
+    for (const [a, b] of [...(x.w || [])]) assert(a >= 1900 && a <= now.y && b >= a, `${x.t} ${a}-${b}`); for (const [a, b] of x.ages) assert(a >= 0 && b >= a && b <= 99, x.t);
+  }
+  // どの生まれ年、どの時期でも選択肢が出て、流行した年と年齢が合っている
+  for (let y = 1912; y <= now.y; y++) for (const s of E.stagesOf({ birth: { y, m: 1, d: 1 }, now })) {
+    const o = R.options(y, s.lo, s.hi), g = R.guess(o, 6); assert(o.length >= 6 && g.length === 6, `${y} ${s.name} ${o.length}`); assert(new Set(g.map(x => x.c)).size >= (s.hi < 2 ? 2 : 4), `${y} ${s.name}`);
+    for (const x of o) { const it = R.ITEMS.find(q => q.t === x.t), hit = Array.from({ length: s.hi - s.lo + 1 }, (_, i) => s.lo + i).some(a => it.ages.some(([p, q]) => Math.min(a, 95) >= p && Math.min(a, 95) <= q) && (!it.w || it.w.some(([p, q]) => y + a >= p && y + a <= q))); assert(hit, `${y} ${s.name} ${x.t}`); if (x.y) assert(x.y <= y + s.hi && !it.dim); }
+  }
+  const has = (b, lo, hi, t) => R.options(b, lo, hi).some(x => x.t === t);
+  assert(has(1988, 7, 12, 'たまごっち') && has(1975, 7, 12, 'ファミコン') && has(1960, 7, 12, 'ウルトラマン') && has(1960, 11, 12, '仮面ライダー') && !has(1960, 7, 12, 'ファミコン') && !has(1988, 7, 12, 'だっこちゃん'));
+  // えらんだものに近いものが上がる
+  const at = (chosen, t) => R.options(1977, 7, 12, { chosen }).findIndex(x => x.t === t); assert(at([{ t: 'キン消し', cat: 'game' }, { t: 'チョロQ', cat: 'game' }], 'ビックリマンチョコ') <= at([], 'ビックリマンチョコ')); assert(R.options(1977, 7, 12, { chosen: [{ t: 'キン消し', cat: 'game' }] }).some(x => x.kin && x.kin.t === 'キン消し' && x.kin.same));
+  for (let a = 0; a < 100; a++) assert(R.work(a).length >= 3);
+  // 流行の検索に、月日・年齢の数字・家族・生まれた年を入れない
+  const life = { birth: { y: 1987, m: 7, d: 14 }, now, round: 0, past: [], likes: [], custom: '', future: [], me: { place: '青森県弘前市', work: '看護師', with: '祖母、犬', kids: [{ age: 8, likes: 'スクイーズ、謎のもの' }] }, items: [{ id: 'a1', kind: 'like', t: 'ミニ四駆', cat: 'game', st: 's1' }] };
+  for (const s of E.stagesOf(life)) { const p = L.guessPrompt(life, s.id, { max: 5 }); assert(p.includes('ミニ四駆') && p.includes('青森県') && !/undefined|NaN/.test(p)); for (const ng of ['1987', '7月14日', '39歳', '8歳', '祖母', '犬', '看護師', '弘前']) assert(!p.includes(ng), `${s.id} に ${ng}`); }
+  const g = L.cleanGuess({ items: [{ name: 'ミニ四駆', cat: 'game' }, { name: 'たまごっち', cat: '変', year: 1996, why: 'w', url: 'https://a.example/' }, { name: 'x'.repeat(40), cat: 'food', year: 3000, url: 'javascript:1' }, null, { name: 'たまごっち' }] }, [{ url: 'https://a.example', title: '' }], life);
+  assert.deepEqual(g.list.map(x => [x.c, x.y, x.u]), [['game', 1996, 'https://a.example/'], ['food', null, '']]); assert.throws(() => L.cleanGuess({ items: [] }, [], life));
+  assert.deepEqual(L.buildItems(life).filter(i => i.kind === 'kid').map(i => i.cat), ['game', 'other']);
+  console.log(`OK 流行と予想 ${R.ITEMS.length}件`);
+}
