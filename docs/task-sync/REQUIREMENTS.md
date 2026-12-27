@@ -4,6 +4,7 @@
 
 PC（ローカルの Claude Code / Claude デスクトップアプリ）とスマホ（Claude アプリの Code タブ・Dispatch）の
 どちらで始めたタスクも、もう一方から **状態確認・続行・完了** できるようにする。
+同じ台帳とルールを Codex と Antigravity からも使えるようにし、ツールをまたぐ受け渡しを短い 1 行で済ませる。
 
 ## 2. 全体構成（3層）
 
@@ -36,9 +37,11 @@ PC（ローカルの Claude Code / Claude デスクトップアプリ）とス�
 | FR3 | スマホで始めたクラウド作業を PC に引き取れる | GitHub 連携済みクラウドセッション＋`claude --teleport` |
 | FR4 | 全タスクを 1 つの台帳で管理する | `TASKS.md`（ID / タイトル / 状態 / 実行場所 / 最終更新 / 次の一手） |
 | FR5 | セッション開始時に台帳を最新化して要約表示する | SessionStart フック（`.claude/hooks/task-sync-start.sh`） |
-| FR6 | 作業開始・中断・完了時に台帳を更新して commit / push する | `CLAUDE.md` の運用ルール＋ `/task-add` `/task-status` `/task-done` |
-| FR7 | クラウドセッションのブランチ上で更新された台帳も PC から見える | SessionStart フックが `origin/claude/*` ブランチの TASKS.md も走査して表示 |
+| FR6 | 作業開始・中断・完了時に台帳を更新して commit / push する | `AGENTS.md` の運用ルール＋ Skill `task-add` `task-status` `task-done` |
+| FR7 | 未マージのブランチ上で更新された台帳も PC から見える | フックが `origin` の全ブランチの TASKS.md を走査し、同じタスクは最終更新がいちばん新しい行だけを表示 |
 | FR8 | 長時間タスクの完了時・判断待ち時にスマホへ通知する | Claude アプリのプッシュ通知（Remote Control / クラウドセッション標準機能） |
+| FR9 | Claude Code・Codex・Antigravity が同じルールとスキルを使う | ルールは `AGENTS.md`（`CLAUDE.md` から読み込む）、スキルは `.agents/skills/`（`.claude/skills/` からリンク） |
+| FR10 | 仕事を別のツールに渡し、結果を受け取れる | Skill `task-handoff` と `docs/handoff/<タスクID>.md` |
 
 ## 5. 非機能要件
 
@@ -61,16 +64,18 @@ PC（ローカルの Claude Code / Claude デスクトップアプリ）とス�
 | 最終更新 | JST `YYYY-MM-DD HH:MM` | `2026-09-27 14:30` |
 | 次の一手 | 次に誰が何をするか | 返金案内メールの下書き確認（本人） |
 
-- `done` になったタスクは月ごとに `## Archive YYYY-MM` へ移動する
+- `done` の行は、月が変わったら `## Archive` の下の `### YYYY-MM` へ移動する
 - `waiting` は「ユーザーの判断・返信待ち」。スマホで最初に見るべき行
 
 ## 7. 運用フロー
 
 1. **セッション開始**: フックが `git pull` → 台帳の `doing` / `waiting` とクラウドブランチ上の進行中タスクを要約表示
+   （Codex と Antigravity は、`AGENTS.md` の指示に従って同じスクリプトを手動で実行する）
 2. **作業開始**: 該当タスクを `doing` にし、実行場所を記録（新規なら `/task-add`）
 3. **中断・終了**: 状態と「次の一手」を更新して commit & push
 4. **完了**: `/task-done <ID>` で `done` にして commit & push
-5. **スマホから確認**: Claude アプリの Code タブで任意のセッションを開き `/task-status`、
+5. **別のツールに渡す**: `task-handoff` で引き継ぎファイルを作り、渡す先には「どのブランチのどのファイルを読むか」の 1 行だけを伝える
+6. **スマホから確認**: Claude アプリの Code タブで任意のセッションを開き `/task-status`、
    または GitHub アプリで `TASKS.md` を直接見る
 
 ## 8. 完了条件（受け入れ基準）
@@ -85,5 +90,7 @@ PC（ローカルの Claude Code / Claude デスクトップアプリ）とス�
 
 - 既存のローカルセッションをクラウドへ「押し出す」ことはできない（引き取りはクラウド → PC の一方向）
 - PC がスリープ・シャットダウン中は Remote Control 経由の作業はできない（クラウドセッションは動く）
+- Codex と Antigravity を、このリポジトリから自動で起動することはできない。渡すときは本人が 1 行を送る
+- 引き継ぎファイルに書けない内容（顧客名・社内の数字など）は、この仕組みでは渡さない
 - クラウドセッションは作業ブランチ（`claude/*`）に push するため、台帳の変更が `main` に入るのは PR マージ後。
   それまでは FR7 のブランチ走査で可視化する
