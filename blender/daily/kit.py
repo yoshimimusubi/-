@@ -177,6 +177,38 @@ class K(Part):
         for i in range(n2 - 2): k = i / (n2 - 1); a = math.radians(8 + (fan - 8) * k); q = e + (t - e) * (.03 + .85 * k) + nr * .06; s.blade(q, q + F(a) * L2 * .36, w * .95, nr, wmat, th)
 
 
+    # ---- 追加部品（12/27）
+    def pad(s, cx, cz, w, h, y0, th, mat, taper=.84, **k):
+        """肩・腿の八角装甲"""
+        s.slab([(cx - w / 2, cz + h * .22), (cx - w * .26, cz + h / 2), (cx + w * .28, cz + h / 2), (cx + w / 2, cz + h * .2), (cx + w * .42, cz - h * .32), (cx + w * .08, cz - h / 2), (cx - w * .36, cz - h * .34)], y0, th, mat, taper, **k)
+    def foil(s, a, b, ca, cb, mat, th=.14, nrm=(0, 0, 1), f=.25, bev=.03, taper=.97):
+        """平たい翼。a→b が翼の向き、ca/cb = 根本と先の幅、f = 前側の割合"""
+        a, b = A(*a), A(*b); d = unit(b - a); n = A(*nrm); n = unit(n - d * n.dot(d)); L = np.linalg.norm(b - a); M = frame(a - n * th / 2, n, d); g = 1 if M[0, 1] < 0 else -1
+        s.prism([(0, g * ca * f), (L, g * cb * f), (L, -g * cb * (1 - f)), (0, -g * ca * (1 - f))], th, M, mat, bev, taper)
+    def auger(s, o, d, L, r, turns=5, mat="steel", core=.55, tip=.12, thick=.12, tooth=0):
+        """らせんの刃が付いたドリル"""
+        o, d = A(*o), unit(A(*d)); M = frame(o, d); R = lambda h: r * (1 - (1 - tip) * h ** 1.15); s.lathe([(R(0) * core, 0)] + [(R(h) * core, L * h) for h in (.25, .5, .75, .95)] + [(1e-3, L * 1.08)], o, d, mat, 16)
+        n = int(turns * 20); h = np.linspace(0, .97, n + 1); a = h * turns * 2 * math.pi; V = []
+        for h_, a_ in zip(h, a):
+            u = A(math.cos(a_), math.sin(a_), 0); t = thick * r * (.4 + .6 * R(h_) / r); ro = R(h_) * (1 if not tooth or int(a_ / 2 / math.pi * tooth * 2) % 2 else .88)
+            for rr, dz in ((R(h_) * core * .8, -t), (ro, -t * .35), (ro, t * .35), (R(h_) * core * .8, t)): V.append(u * rr + A(0, 0, L * h_ + dz))
+        F = [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for i in range(n) for j in range(4)] + [(3, 2, 1, 0), (4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3)]; V = np.array(V)
+        c = np.cross(V[F[41][1]] - V[F[41][0]], V[F[41][2]] - V[F[41][0]]); q = V[list(F[41])].mean(0); q[2] = 0
+        if c.dot(q) < 0: F = [f[::-1] for f in F]
+        s.add(V @ M[:3, :3].T + o, F, mat, .15, wr=.4)
+    def track(s, x0, x1, z0, z1, y, w, mat="gun", n=26):
+        """キャタピラ（横から見て小判形）"""
+        r = (z1 - z0) / 2; zc = (z0 + z1) / 2; a, b = x0 + r, x1 - r; per = 2 * (b - a) + 2 * math.pi * r
+        for i in range(n):
+            t = per * i / n
+            if t < b - a: q, m = A(a + t, 0, z0), A(0, 0, -1)
+            elif t < b - a + math.pi * r: k = (t - (b - a)) / r - math.pi / 2; m = A(math.cos(k), 0, math.sin(k)); q = A(b, 0, zc) + m * r
+            elif t < 2 * (b - a) + math.pi * r: q, m = A(b - (t - (b - a) - math.pi * r), 0, z1), A(0, 0, 1)
+            else: k = (t - 2 * (b - a) - math.pi * r) / r + math.pi / 2; m = A(math.cos(k), 0, math.sin(k)); q = A(a, 0, zc) + m * r
+            s.box(q + A(0, y, 0) - m * .04, (per / n * .88, w, .09), mat, frame((0, 0, 0), m, np.cross(Y_, m)), .015); s.box(q + A(0, y, 0) + m * .02, (per / n * .3, w * .94, .07), mat, frame((0, 0, 0), m, np.cross(Y_, m)), .01)
+        for i in range(4): x = a + (b - a) * i / 3; s.cyl((x, y - w * .4, zc), (x, y + w * .46, zc), r * .74, "gun", 20); s.lathe([(r * .4, 0), (r * .4, .05), (r * .2, .07)], (x, y + w * .46, zc), Y_, "p1", 12)
+
+
 # ------------------------------------------------------------------ 材質
 def hazmat(name="haz", a="c99512", b="17171a", k=3.2):
     t = newmat(name); co = t.n("ShaderNodeTexCoord").outputs["Object"]; s = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs; v = t.math("FRACT", t.math("MULTIPLY", t.math("ADD", t.math("ADD", s[0], s[1]), s[2]), k)); n = noise(t, co, 9.0, 6.0, .7)
@@ -229,5 +261,5 @@ def shoot(out, name, title, stand=None, az0=-35, el=11, lens=50, frames=72, fit=
         a = math.radians(az0 + 360 * (f - 1) / frames); look(cam, f, C + DS[(f - 1) % frames] * A(math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)), C)
     for pn, ax, turns in spin:                                       # プロペラなどの回転
         for f in range(1, frames + 2): key(PARTS[pn].obj, f, trans(PARTS[pn].o) @ rot(ax, 360 * turns * (f - 1) / frames))
-    s["title"] = title; finish(os.path.join(os.path.abspath(out), name + ".blend"), [(1, cam)], frames, 6); s.render.use_motion_blur = bool(spin); s.render.resolution_x, s.render.resolution_y = 1280, 720; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.abspath(out), name + ".blend"), compress=True)
+    s["title"] = title; finish(os.path.join(os.path.abspath(out), name + ".blend"), [(1, cam)], frames, 6); s.render.use_motion_blur = False; s.render.resolution_x, s.render.resolution_y = 1280, 720; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.path.abspath(out), name + ".blend"), compress=True)
     b1 = os.path.join(os.path.abspath(out), name + ".blend1"); os.path.exists(b1) and os.remove(b1); print(name, "size", np.round(hi - lo, 1), "dist %.1f" % dist, "faces", sum(len(p.F) for p in PARTS.values()))
