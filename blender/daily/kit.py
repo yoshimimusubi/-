@@ -208,6 +208,38 @@ class K(Part):
             s.box(q + A(0, y, 0) - m * .04, (per / n * .88, w, .09), mat, frame((0, 0, 0), m, np.cross(Y_, m)), .015); s.box(q + A(0, y, 0) + m * .02, (per / n * .3, w * .94, .07), mat, frame((0, 0, 0), m, np.cross(Y_, m)), .01)
         for i in range(4): x = a + (b - a) * i / 3; s.cyl((x, y - w * .4, zc), (x, y + w * .46, zc), r * .74, "gun", 20); s.lathe([(r * .4, 0), (r * .4, .05), (r * .2, .07)], (x, y + w * .46, zc), Y_, "p1", 12)
 
+    # ---- 追加部品（12/28）
+    def bugleg(s, h, deg, out=1.3, up=.8, down=.7, w=.5, d=.42, mat="p1", mat2=None, L=1.0, toes=3, claw="bone", zf=.34):
+        """虫・カニの脚。h = 付け根、deg = 真横(+Y)から後ろへの角度。太ももは黒い機械、すねは装甲"""
+        a = math.radians(deg); e = A(math.sin(a), math.cos(a), 0); q = np.cross(e, Z_); h = A(*h); k = h + e * out + A(0, 0, up); f = k + e * down; f[2] = zf; g = unit(f - k); n = np.cross(q, g); n = n if n.dot(e) > 0 else -n
+        s.cyl(h - A(0, 0, .3), h + A(0, 0, .3), .3, "gun", 20); s.bone(h, k, .4, .34, "gun", .85, xd=Z_); s.piston(h + e * .15 + A(0, 0, .34), k - e * .1 + A(0, 0, .24), .1); [s.knob(h + (k - h) * t + q * o * .16, q * o, .13, .06, "steel") for t in (.35, .65) for o in (-1, 1)]
+        s.cyl(k - q * d * .72, k + q * d * .72, .3, "gun", 22); [s.knob(k + q * d * .72 * o, q * o, .2, .08, "steel") for o in (-1, 1)]; s.bone(k, f, .26, d * .6, "gun", .9, xd=n); s.piston(k - n * .22 + g * .2, f - n * .2 - g * .15, .08)
+        s.bone(k, f, w, d * 1.25, mat, .8, .05, xd=n, t0=-.16, t1=.5, off=n * w * .3); s.bone(k, f, w * .8, d * 1.15, mat2 or mat, .72, .05, xd=n, t0=.48, t1=.88, off=n * w * .3); s.bone(k, f, .1, d * .5, mat, .8, .02, xd=n, t0=.05, t1=.4, off=n * w * .58)
+        s.cyl(f - q * d * .6, f + q * d * .6, .2, "gun", 18); M = frame((0, 0, 0), Z_, q); s.box(f - A(0, 0, zf * .55), (d * 1.5, .6 * L, zf * .7), claw, M, .05)
+        for i in range(toes): t = (i - (toes - 1) / 2) * .42; v = e * math.cos(t) + q * math.sin(t); b = f - A(0, 0, zf * .5) + v * .2 * L; s.bone(b, b + v * .5 * L - A(0, 0, zf * .22), zf * .7, d * 1.25 / toes, claw, .7, xd=Z_)
+        s.bone(f - A(0, 0, zf * .5) - e * .2 * L, f - A(0, 0, zf * .68) - e * .6 * L, zf * .5, d * .8, claw, .7, xd=Z_)
+    def shell(s, rings, mat, th=.12, skip=(), gap=.012, bolts=True, ctr=(0, 0, 0)):
+        """輪切りの多角形 [(N×2 の点, z)] を下から順につないだ甲羅。skip = 作らない (段, 番号)。mat は色か (段, 番号)→色"""
+        n = len(rings[0][0]); O = []; ctr = A(*ctr)
+        for j in range(len(rings) - 1):
+            (a, z0), (b, z1) = rings[j], rings[j + 1]
+            for i in range(n):
+                k = (i + 1) % n; P = [np.append(a[i], z0), np.append(a[k], z0), np.append(b[k], z1), np.append(b[i], z1)]; m = np.cross(P[1] - P[0], P[2] - P[0]) + np.cross(P[2] - P[0], P[3] - P[0]); m = unit(m); o = sum(P) / 4; m = m if m @ (o - ctr) > 0 else -m; O.append((j, i, o, m))
+                if (j, i) in skip: continue
+                u = unit(P[1] - P[0]); u = unit(u - m * u.dot(m)); M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, np.cross(m, u), m, o - m * th * .4; pl = ccw(np.array([((x - o) @ u, (x - o) @ M[:3, 1]) for x in P])); s.prism(offset(pl, gap), th, M, mat if isinstance(mat, str) else mat(j, i), .025)
+                if bolts: [s.bolt(M[:3, :3] @ A(x, y, th) + M[:3, 3], m, .035, "p1") for x, y in offset(pl, .13)]
+        return O
+    def ladder(s, a, b, wd, w=.4, n=6, r=.03, m="gun"):
+        a, b, wd = A(*a), A(*b), unit(A(*wd)); [s.cyl(a + wd * o * w / 2, b + wd * o * w / 2, r, m, 7) for o in (-1, 1)]; [s.cyl(a + (b - a) * (i + .5) / n - wd * w / 2, a + (b - a) * (i + .5) / n + wd * w / 2, r * .8, m, 6) for i in range(n)]
+    def fan(s, o, ax, r, L=.5, m="p1", n=8, hub="gun"):
+        """筒つきプロペラ（筒の前後が開いている）"""
+        o, ax = A(*o), unit(A(*ax)); M = frame(o, ax); C = lambda R, z: [o + ax * z + (M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t)) * R for t in np.linspace(0, 2 * math.pi, 25)]
+        k = max(2, int(L / .12)); [s.tube(C(r, L * (i / k - .5)), .09, m, 7, 1) for i in range(k + 1)]; s.lathe([(.01, -L * .5), (r * .16, -L * .3), (r * .2, L * .1), (.01, L * .5)], o, ax, hub, 14)
+        for i in range(n): t = 2 * math.pi * i / n; e = M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t); s.bone(o + e * r * .1, o + e * r * .93, r * .42, .03, "steel", 1.1, .008, xd=unit(np.cross(ax, e) + ax * .6))
+
+
+def extra(name, hexc): paint(name, hexc, rough=.55, wear=.8, wearc="6b6258", dirt=1.0, tile=1.5, shade=.42, decal=.1)
+
 
 # ------------------------------------------------------------------ 材質
 def hazmat(name="haz", a="c99512", b="17171a", k=3.2):
