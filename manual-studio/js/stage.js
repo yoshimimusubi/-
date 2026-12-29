@@ -37,8 +37,10 @@ const Stage = (() => {
     if ('popover' in cv) cv.popover = 'manual'; document.body.append(cv); try { cv.showPopover(); } catch { /* 上に出せない端末では、ふつうに重ねる */ }
     mount(cv, (t, w, h) => { if (t < 2.6) PEN.confetti(0, w, -30, h, t + .6, Math.min(40, w / 14)); pick.forEach((n, i) => { const e = t - i * .12, a = back(seg(e, 0, .4)) * (1 - seg(e, 2.3, 2.7)), k = Math.min(.5, h / 520); if (a > 0) PEN.man(n, w / 2 + (i - 1) * Math.min(150, w * .29), h + 30 + (1 - a) * 260, k * 1.2, { mood: 'joy', hop: abs(sin(e * 5)) * 60, hl: [-96, -158], hr: [96, -158] }); }); }); setTimeout(() => cv.remove(), 3000);
   }
+  /** 耳をすます人。音声入力のあいだ、横で聞いている */
+  const ear = cv => mount(cv, (t, w, h) => { const k = h / 200; PEN.man('mio', w * .65, h + 118 * k, k * .92, { look: -.8, tilt: -.08, nod: 1, mood: 'smile', awake: 1, hl: [-62, -150 + sin(t * 3) * 3] }); for (let i = 0; i < 3; i++) { const q = (t * .9 + i / 3) % 1, r = (12 + q * 34) * k; PEN.at(w * .02, h * .4, () => { PEN.ctx.globalAlpha *= sin(q * Math.PI); PEN.line(PEN.P().M(r * .7, -r).q(r * 1.5, 0, r * .7, r), 4, C.lime); }); } }, 1.4);
   /** 案内する人の顔や、歩いている姿 */
   const face = (cv, who) => { const d = 2, c = cv.getContext('2d'); cv.width = cv.height = 64 * d; c.scale(d, d); PEN.begin(c, 1); PEN.man(who, 32, 32 + 238 * .34 + 2, .34, { mood: 'open', awake: 1 }); };
   const walker = (cv, who) => mount(cv, (t, w, h) => { const k = (h - 14) / 340; PEN.man(who(), w / 2, h - 6, k, { walk: 2.4, dir: 1, look: .5, mood: 'open' }); });
-  return { mount, parade, desk, cheer, face, walker };
+  return { mount, parade, desk, cheer, ear, face, walker };
 })();

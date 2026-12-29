@@ -74,7 +74,7 @@ function bindMovie() {
     drawMovie(); $('#m-form').scrollTop = top; const again = b.id ? '#' + b.id : (([k, v]) => `[data-${k}="${v}"]`)(Object.entries(b.dataset)[0]); $(again, $('#m-form')).focus({ preventScroll: true }); G ? guideChanged() : filmChanged();
   };
   $('#m-seek').oninput = e => { movie.set(false); movie.seek(+e.target.value); };
-  $('#m-back').onclick = closeMovie; $('#h-use').onclick = () => openMovie();
+  $('#m-back').onclick = async () => { await Voice.stop(); closeMovie(); }; $('#h-use').onclick = () => openMovie();
   $('#m-save').onclick = saveMenu;
 }
 

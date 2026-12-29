@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>手順書アトリエ</title>
-<meta name="claude:search" content="メモや写真を入れると、見た目のよい手順書・マニュアルになる作成ツール。AIが手順に分け、6種類の見た目（丸くやさしい・雑誌・くっきり・ノート・レトロ喫茶・黒板）と色を選び、A4のPDFやスマホ用の縦長画像で保存できる。写真のぼかし・矢印、翻訳、文章のコピーつき。作った手順書は、町の人が手順を1つずつ案内する「動く手順書」の動画にもなる。有償ボランティアと地域の助け合いを伝える手描きアニメと切り紙アニメが入っていて、言葉と色を変えて動画で保存したり、手順書のページにしたりできる。緑のカッティングマットの上にアニメと見本の紙が並ぶ画面。マニュアルメーカー、作業手順書テンプレート。">
+<meta name="claude:search" content="話した言葉やメモ、写真を入れると、見た目のよい手順書・マニュアルになる作成ツール。AIが手順に分け、6種類の見た目（丸くやさしい・雑誌・くっきり・ノート・レトロ喫茶・黒板）と色を選び、A4のPDFやスマホ用の縦長画像で保存できる。写真のぼかし・矢印、翻訳、文章のコピーつき。作った手順書は、町の人が手順を1つずつ案内する「動く手順書」の動画にもなる。有償ボランティアと地域の助け合いを伝える手描きアニメと切り紙アニメが入っていて、言葉と色を変えて動画で保存したり、手順書のページにしたりできる。緑のカッティングマットの上にアニメと見本の紙が並ぶ画面。マニュアルメーカー、作業手順書テンプレート。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Yusei+Magic&display=swap">
@@ -19,7 +19,7 @@
       <div class="lead">
         <h1 aria-label="手順書アトリエ"><span aria-hidden="true">手</span><span aria-hidden="true">順</span><span aria-hidden="true">書</span><span aria-hidden="true">ア</span><span aria-hidden="true">ト</span><span aria-hidden="true">リ</span><span aria-hidden="true">エ</span></h1>
         <p class="catch"><span>3回教えるより、</span><span>1枚渡そう。</span></p>
-        <p>メモや写真を入れて、見た目を選ぶ。<br>PDFにも、画像にも、動画にもなります。</p>
+        <p>声・メモ・写真を入れて、見た目を選ぶ。<br>PDFにも、画像にも、動画にもなります。</p>
         <button class="go" id="new">手順書を作る</button>
         <figure id="hero">
           <div class="screen"><canvas id="h-cv" width="1280" height="720" role="img"></canvas><button class="ic" id="h-play"></button></div>
@@ -73,7 +73,7 @@
 </main>
 
 <dialog id="dlg"></dialog>
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
 
 <script src="js/icons.js"></script>
 <script src="js/engine.js"></script>
@@ -88,5 +88,6 @@
 <script src="js/ai.js"></script>
 <script src="js/movie.js"></script>
 <script src="js/app.js"></script>
+<script src="js/voice.js"></script>
 </body>
 </html>

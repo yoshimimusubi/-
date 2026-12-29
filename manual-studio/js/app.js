@@ -4,7 +4,7 @@ const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'ab
 const I = {
   back: 'M15 18l-6-6 6-6', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3', x: 'M18 6L6 18M6 6l12 12', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
   dots: 'M5 12h.01M12 12h.01M19 12h.01', ok: 'M4 12.5l5 5L20 6.5', bang: 'M12 4v10M12 19h.01', pdf: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', dl: 'M12 4v11M7 11l5 5 5-5M5 20h14', dup: 'M8 8h12v12H8zM4 16V4h12M14 11v6M11 14h6', bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
-  play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
+  mic: 'M12 19v3M19 10v2a7 7 0 0 1-14 0v-2M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z', stop: 'M7 7h10v10H7z', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   aim: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 12h.01', blur: 'M5 5h4v4H5zM11 5h4M11 9h4M5 11h4M5 15h4M11 11h4v4h-4zM17 5h2M17 9h2M17 13h2M5 19h4M11 19h4M17 19h2', ring: 'M12 4a8 8 0 1 0 .01 0', arrow: 'M4 20L19 5M9 5h10v10', phone: 'M8 3h8v18H8zM11 18h2',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -13,7 +13,7 @@ const photos = {}; // 写真の番号 → 画像
 const PH = { steps: '例：タオルを台の上に広げる' };
 
 /* ---- 小さな道具 ---- */
-let tToast; const toast = m => { $('#toast').textContent = m; clearTimeout(tToast); tToast = setTimeout(() => $('#toast').textContent = '', 3600); };
+let tToast; const toast = m => { const t = $('#toast'); t.textContent = m; try { t.hidePopover(); t.showPopover(); } catch { /* 上に出せない端末では、ふつうに重ねる */ } clearTimeout(tToast); tToast = setTimeout(() => { t.textContent = ''; try { t.hidePopover(); } catch { /* 出ていない */ } }, 3600); };
 const dlg = $('#dlg');
 function show(html, cls = '') { dlg.innerHTML = `<div class="d ${cls}"><button class="ic x" aria-label="閉じる" data-close>${ic('x')}</button>${html}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; dlg.onclick = e => { if (e.target === dlg || e.target.closest('[data-close]')) hide(); }; dlg.oncancel = null; }
 const hide = () => { dlg.close(); dlg.innerHTML = ''; };
@@ -61,26 +61,27 @@ const newPhotos = () => picked.map((p, i) => `<div><img src="${p.u}" alt="写真
 function startNew() {
   const ph = Store.canPhoto;
   show(`<h2>何の手順書を作りますか</h2>
-<p>走り書きのままで大丈夫です。作業の順に並んでいれば、手順に分けます。</p>
+<p>走り書きでも、話した言葉のままでも大丈夫です。作業の順に並んでいれば、手順に分けます。</p>
 <label for="memo" class="lab" hidden>メモ</label>
 <textarea class="memo" id="memo" placeholder="例：
 タオルのたたみ方
 まず手を洗う。乾いたタオルを台に広げて、三つ折りにする。はしをそろえるのがこつ。
 10枚ずつ重ねて、棚の2段目へ。湿っているのは別のかご。">${esc(memo)}</textarea>
+<button type="button" class="line talk" id="talk"${Voice.can ? '' : ' hidden'}>${ic('mic')}話して入れる</button><div id="v-slot"></div>
 ${ph ? `<div class="ph" id="picked">${newPhotos()}<button class="add" id="addph">写真を<br>足す</button></div><input type="file" id="files" accept="image/*" multiple hidden>
 <p class="sm">作業の順に選んでください。人の顔や名札が写っていない写真が安心です（あとで、ぼかすこともできます）。</p>` : ''}
 <div class="acts">${AI.on ? `<button class="go" id="ai">AIで手順にまとめる</button><p class="sm">メモ${AI.images && ph ? 'と写真' : ''}を Claude に渡して、下書きを作ります。</p>` : ''}
 <button class="${AI.on ? 'line' : 'go'}" id="split">${AI.on ? 'AIを使わず、1行を1つの手順にする' : 'メモの1行を、1つの手順にする'}</button><button class="line" id="blank">何も入れずに始める</button></div>`);
-  $('#memo').oninput = e => memo = e.target.value;
+  $('#memo').oninput = e => memo = e.target.value; $('#talk').onclick = () => Voice.start($('#memo'), true);
   if (ph) { $('#addph').onclick = () => $('#files').click(); $('#files').onchange = async e => { const fs = [...e.target.files].slice(0, 12 - picked.length); for (const f of fs) try { const b = await shrink(f); picked.push({ b, u: URL.createObjectURL(b) }); } catch { toast('読めない写真がありました。'); } if ($('#addph')) { $('#addph').insertAdjacentHTML('beforebegin', ''); [...$('#picked').querySelectorAll('div')].forEach(n => n.remove()); $('#addph').insertAdjacentHTML('beforebegin', newPhotos()); } }; }
   const need = () => { if (memo.trim() || picked.length) return true; toast('メモを書くか、写真を足してください。'); $('#memo').focus(); };
-  if ($('#ai')) $('#ai').onclick = () => need() && draft();
-  $('#split').onclick = async () => { if (!need()) return; const d = splitMemo(memo), n = Math.max(d.steps.length, picked.length, 1), b = $('#split'); let ids = []; if (picked.length) { b.disabled = true; b.textContent = '写真を保存しています'; ids = await store(picked); if (!b.isConnected) return Store.dropPhotos(ids.filter(Boolean)); } hide(); openDoc(newDoc({ ...d, date: today(), steps: Array.from({ length: n }, (_, i) => ({ ...(d.steps[i] || {}), icon: guessIcon((d.steps[i] || {}).title + ((d.steps[i] || {}).body || '')), photo: ids[i] ? { id: ids[i] } : null })) }), 'text', true); done(); };
+  if ($('#ai')) $('#ai').onclick = async () => { await Voice.stop(); if (need()) draft(); };
+  $('#split').onclick = async () => { await Voice.stop(); if (!need()) return; const d = splitMemo(memo), n = Math.max(d.steps.length, picked.length, 1), b = $('#split'); let ids = []; if (picked.length) { b.disabled = true; b.textContent = '写真を保存しています'; ids = await store(picked); if (!b.isConnected) return Store.dropPhotos(ids.filter(Boolean)); } hide(); openDoc(newDoc({ ...d, date: today(), steps: Array.from({ length: n }, (_, i) => ({ ...(d.steps[i] || {}), icon: guessIcon((d.steps[i] || {}).title + ((d.steps[i] || {}).body || '')), photo: ids[i] ? { id: ids[i] } : null })) }), 'text', true); done(); };
   $('#blank').onclick = () => { hide(); openDoc(newDoc({ date: today(), steps: [{}, {}, {}] }), 'text'); };
 }
 const done = () => { memo = ''; picked = []; };
 async function store(ps) { const out = []; for (const p of ps) try { out.push(await addPhoto(p.b)); } catch { out.push(null); toast('保存できない写真がありました。'); } return out; }
-function waiting(title, stop) { show(`<div class="wait"><canvas class="ani" aria-hidden="true"></canvas><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">1分ほどかかることがあります。このままお待ちください。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); Stage.desk($('.ani', dlg)); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
+function waiting(title, stop) { Voice.cancel(); show(`<div class="wait"><canvas class="ani" aria-hidden="true"></canvas><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">1分ほどかかることがあります。このままお待ちください。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); Stage.desk($('.ani', dlg)); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
 const progress = ({ text }) => { const n = (text.match(/"body"\s*:/g) || []).length; if (n && $('#prog')) $('#prog').textContent = `手順を書いています（${n}つめ）`; };
 async function draft() {
   const c = new AbortController(), use = AI.images ? picked.slice(0, AI.images) : []; waiting('手順にまとめています', () => c.abort());
@@ -102,7 +103,7 @@ function openDoc(d, tab, isNew) {
   D = d; hist = []; fut = []; mark = JSON.stringify(D); unsaved = false; $('#home').hidden = true; $('#work').hidden = false; $('#state').textContent = ''; document.body.dataset.view = 'work';
   setTab(tab); drawForm(); drawLook(); refresh(0); buttons(); if (isNew) save();
 }
-async function closeDoc() { commit(); clearTimeout(tSave); if (unsaved) save(true); D = null; cmp = null; tick++; $('#pages').innerHTML = ''; $('#work').hidden = true; $('#home').hidden = false; document.body.dataset.view = 'home'; scrollTo(0, 0); }
+async function closeDoc() { await Voice.stop(); commit(); clearTimeout(tSave); if (unsaved) save(true); D = null; cmp = null; tick++; $('#pages').innerHTML = ''; $('#work').hidden = true; $('#home').hidden = false; document.body.dataset.view = 'home'; scrollTo(0, 0); }
 function setTab(t) { $('#work').dataset.tab = t; for (const b of document.querySelectorAll('.tabs button')) b.dataset.tab === t ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); if (t !== 'text') $('#view').scrollTo(0, 0); }
 $('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { setTab(b.dataset.tab); $('#side').scrollTop = 0; } };
 const buttons = () => { $('#undo').disabled = !hist.length; $('#redo').disabled = !fut.length; $('#barname').textContent = D.title || '名前のない手順書'; };
@@ -286,3 +287,4 @@ $('#restorefile').onchange = async e => { const f = e.target.files[0]; e.target.
   if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab, movie: !$('#movie').hidden && (G ? 'guide' : true) }));
   hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
 }
+dlg.addEventListener('close', () => Voice.cancel());
