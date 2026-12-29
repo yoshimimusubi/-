@@ -47,7 +47,7 @@ function shelf(rows, mode) {
   const msg = { slow: '棚を読みこんでいます。通信に時間がかかっています。', error: '棚を読みこめませんでした。ページを開きなおしてください。', none: 'このブラウザでは保存できません。プライベートモードを切って開いてください。' }[mode] || '';
   $('#mine').hidden = !has && !msg; $('#shelfmsg').hidden = !msg; $('#shelfmsg').textContent = msg;
   $('#shelf').innerHTML = rows.map(r => paper(/^data:image\/jpeg;base64,/.test(r.thumb) ? r.thumb : '', r.title || '名前のない手順書', new Date(r.updated).toLocaleDateString('ja-JP', { month: 'long', day: 'numeric' }), `data-open="${esc(r.id)}"`)).join('');
-  $('#where').textContent = mode === 'local' ? '作った手順書は、このブラウザの中だけに保存されます。別の機械へ移すときは、控えのファイルを使ってください。' : mode === 'cloud' ? '作った手順書は自動で保存され、スマホでも PC でも同じ棚が開きます。このページを人と共有すると、棚の手順書も相手に見えます。' : '';
+  $('#where').textContent = mode === 'local' ? '作った手順書は、このブラウザの中だけに保存されます。別の端末へ移すときは、控えのファイルを使ってください。' : mode === 'cloud' ? '作った手順書は自動で保存され、スマホでも PC でも同じ棚が開きます。このページを人と共有すると、棚の手順書も相手に見えます。' : '';
 }
 $('#home').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -61,7 +61,7 @@ const newPhotos = () => picked.map((p, i) => `<div><img src="${p.u}" alt="写真
 function startNew() {
   const ph = Store.canPhoto;
   show(`<h2>何の手順書を作りますか</h2>
-<p>走り書きや、話し言葉のままで大丈夫です。順番に並んでいれば、手順に分けます。</p>
+<p>走り書きのままで大丈夫です。作業の順に並んでいれば、手順に分けます。</p>
 <label for="memo" class="lab" hidden>メモ</label>
 <textarea class="memo" id="memo" placeholder="例：
 タオルのたたみ方
@@ -80,7 +80,7 @@ ${ph ? `<div class="ph" id="picked">${newPhotos()}<button class="add" id="addph"
 }
 const done = () => { memo = ''; picked = []; };
 async function store(ps) { const out = []; for (const p of ps) try { out.push(await addPhoto(p.b)); } catch { out.push(null); toast('保存できない写真がありました。'); } return out; }
-function waiting(title, stop) { show(`<div class="wait"><canvas class="ani" aria-hidden="true"></canvas><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">考えています。1分ほどかかることがあります。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); Stage.desk($('.ani', dlg)); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
+function waiting(title, stop) { show(`<div class="wait"><canvas class="ani" aria-hidden="true"></canvas><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">1分ほどかかることがあります。このままお待ちください。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); Stage.desk($('.ani', dlg)); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
 const progress = ({ text }) => { const n = (text.match(/"body"\s*:/g) || []).length; if (n && $('#prog')) $('#prog').textContent = `手順を書いています（${n}つめ）`; };
 async function draft() {
   const c = new AbortController(), use = AI.images ? picked.slice(0, AI.images) : []; waiting('手順にまとめています', () => c.abort());
@@ -147,7 +147,7 @@ const thumb = (p, icon, word) => p ? (photos[p.id] ? `<img src="${photos[p.id].s
 function drawForm() {
   const L = D.steps.length;
   $('#text').innerHTML = `${D.questions.length ? `<div class="ask"><b>メモに書いていなかった点です。分かるものは足してください。</b><ul>${D.questions.map((q, i) => `<li><span>${esc(q)}</span><button type="button" class="ic" data-act="q" data-i="${i}" aria-label="この質問を消す">${ic('x')}</button></li>`).join('')}</ul></div>` : ''}
-${inp('title', '題', '例：タオルのたたみ方', true)}${area('lead', 'ひとこと説明', '例：次に使う人が、取りやすい形にそろえます。')}
+${inp('title', '題', '例：タオルのたたみ方', true)}${area('lead', 'ひとこと説明', '例：次の人が、片手でさっと取れる形にそろえます。')}
 <div class="two">${inp('who', '見る人', '例：初めての人')}${inp('time', 'かかる時間', '例：15分')}${inp('place', '場所', '例：1階の洗濯室')}${inp('org', '会社・お店の名前', '例：ひだまりの家')}</div>
 <div class="f"><span class="lab">表紙の写真・絵</span><button type="button" class="th" data-act="cover" aria-label="表紙の写真や絵を選ぶ">${thumb(D.cover, coverIcon(D), '選ぶ')}</button></div>
 <div class="f"><label for="f-items">使う物（「、」で区切る）</label><textarea id="f-items" data-k="items" rows="1" placeholder="例：乾いたタオル、かご">${esc(D.items.join('、'))}</textarea></div>
@@ -187,7 +187,7 @@ $('#text').addEventListener('click', e => {
 /* AIで直す */
 const LANGS = [['英語', 'English', 'en'], ['ベトナム語', 'Tiếng Việt', 'vi'], ['インドネシア語', 'Bahasa Indonesia', 'id'], ['中国語（簡体字）', '简体中文', 'zh']];
 function rewrite(k) {
-  if (k === 'lang') { show(`<h2>どの言葉に訳しますか</h2><p>今の手順書は残したまま、訳した手順書を棚に足します。</p><div class="acts">${LANGS.map(([j, n], i) => `<button class="line" data-lang="${i}">${j}　<span lang="mul">${n}</span></button>`).join('')}</div><p class="sm">現場で使う前に、その言葉が分かる人に見てもらってください。</p>`); dlg.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => run({ lang: LANGS[b.dataset.lang][0], code: LANGS[b.dataset.lang][2], ask: `${LANGS[b.dataset.lang][0]}に訳す。labels の値も訳す。初めてその作業をする人に伝わる、短い言い方にする。` })); return; }
+  if (k === 'lang') { show(`<h2>どの言葉に訳しますか</h2><p>今の手順書は残したまま、訳した手順書を棚に足します。</p><div class="acts">${LANGS.map(([j, n], i) => `<button class="line" data-lang="${i}">${j}　<span lang="mul">${n}</span></button>`).join('')}</div><p class="sm">現場で使う前に、その言葉が分かる人に見てもらってください。</p>`); dlg.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => run({ lang: LANGS[b.dataset.lang][0], code: LANGS[b.dataset.lang][2], ask: `${LANGS[b.dataset.lang][0]}に訳す。labels の値も訳す。初めてその作業をする人に伝わる、短い言い方にする。film の caps は、町のアニメに出る続きもののせりふ。慣用句やしゃれは直訳せず、その国の人に同じ気持ちが伝わる短い言葉にする。badge の「有償ボランティア」は、謝礼のあるボランティア活動のこと。` })); return; }
   run({ ask: { easy: '日本語を学んでいる人や、初めての人にも分かる「やさしい日本語」にする。むずかしい漢字の言葉や業界の言葉を言いかえ、1文を短くする。', short: '意味を変えずに短くする。body は40字くらいまで。くり返しを消す。', polite: 'お客さまに渡せる、ていねいで落ちついた文にする。まわりくどくしない。' }[k] });
 }
 async function run(how) {
@@ -209,7 +209,7 @@ function drawLook() {
 <h2>使い道</h2><div class="opt b"><button data-l="size" data-v="a4" ${on(D.size, 'a4')}>印刷する<br>（A4）</button><button data-l="size" data-v="phone" ${on(D.size, 'phone')}>スマホに送る<br>（縦長の画像）</button></div>
 <h2>並べ方</h2><div class="opt"><button data-l="lay" data-v="cards" ${on(D.lay, 'cards')}>${D.size === 'phone' ? box([8, 6, 32, 14], [8, 26, 32, 14]) : box([4, 6, 18, 12], [26, 6, 18, 12], [4, 28, 18, 12], [26, 28, 18, 12])}カード</button><button data-l="lay" data-v="side" ${on(D.lay, 'side')}>${box([4, 5, 14, 10], [22, 6, 22, 3], [22, 11, 16, 3], [4, 19, 14, 10], [22, 20, 22, 3], [22, 25, 16, 3], [4, 33, 14, 10], [22, 34, 22, 3], [22, 39, 16, 3])}写真は横</button><button data-l="lay" data-v="big" ${on(D.lay, 'big')}>${box([4, 5, 40, 28], [4, 37, 28, 4])}写真を大きく</button></div>
 ${D.size === 'a4' ? `<h2>紙</h2><label class="sw"><input type="checkbox" id="l-one" data-c="one" ${D.one ? 'checked' : ''}>できるだけ1枚にまとめる</label><label class="sw"><input type="checkbox" id="l-memo" data-c="memo" ${D.memo ? 'checked' : ''}>あいた所をメモ欄にする</label>` : ''}
-<h2>付けるページ</h2><label class="sw"><input type="checkbox" id="l-film" data-c="film" ${D.film ? 'checked' : ''}>「助け合い」のページを最後に付ける</label><p class="sm">有償ボランティアと地域の助け合いを伝える、アニメの5場面が入ります。</p><button class="text" id="l-movie">アニメの言葉や色を変える</button>`;
+<h2>付けるページ</h2><label class="sw"><input type="checkbox" id="l-film" data-c="film" ${D.film ? 'checked' : ''}>「助け合い」のページを最後に付ける</label><p class="sm">有償ボランティアが町をどう支えているかを、アニメの5場面で伝えます。</p><button class="text" id="l-movie">アニメの言葉や色を変える</button>`;
 }
 $('#look').onclick = e => { if (e.target.id === 'l-movie') return openMovie(); const b = e.target.closest('[data-l]'); if (!b) return; const { l, v } = b.dataset, s = $('#look').scrollTop, s2 = $('#side').scrollTop; commit(); D[l] = l === 'pal' ? +v : v; if (l === 'theme') D.pal = 0; drawLook(); $('#look').scrollTop = s; $('#side').scrollTop = s2; $(`[data-l="${l}"][data-v="${v}"]`).focus({ preventScroll: true }); changed(true); };
 $('#look').onchange = e => { const c = e.target.dataset.c; if (c) { commit(); D[c] = e.target.checked; changed(true); } };
@@ -262,7 +262,7 @@ function plain() { // Notion などに貼れる文章
 }
 $('#out').onclick = () => {
   commit(); const ph = D.size === 'phone';
-  show(`<h2>保存・送る</h2>${D.questions.length ? '<p>「書いていなかった点」が残っています。渡す前に、内容を確かめてください。</p>' : ''}<div class="menu" style="margin-top:16px"><button id="o-pdf">${ic('pdf')}<b>PDFで保存</b><small>${ph ? 'スマホの画面に合う縦長の PDF' : 'A4で印刷できます'}</small></button><button id="o-guide">${ic('film')}<b>動く手順書にする</b><small>町の人が手順を1つずつ案内する動画になります</small></button><button id="o-img">${ic('img')}<b>画像で保存</b><small>1枚ずつ保存します</small></button>${ph ? '' : `<button id="o-phone">${ic('phone')}<b>スマホ用の画像に組みなおす</b><small>LINE などで送ると、拡大しなくても読めます</small></button>`}<button id="o-copy">${ic('copy')}<b>文章をコピー</b><small>Notion やメールに貼れます</small></button><button id="o-back">${ic('dl')}<b>控えのファイルを保存</b><small>写真ごと1つにまとめます。棚の下から戻せます</small></button><button id="o-dup">${ic('dup')}<b>複製する</b><small>似た手順書を作るとき</small></button><button id="o-del" class="bad">${ic('bin')}<b>この手順書を捨てる</b></button></div>`);
+  show(`<h2>保存・送る</h2>${D.questions.length ? '<p>「書いていなかった点」が残っています。渡す前に、内容を確かめてください。</p>' : ''}<div class="menu" style="margin-top:16px"><button id="o-pdf">${ic('pdf')}<b>PDFで保存</b><small>${ph ? 'スマホの画面に合う縦長の PDF' : 'A4で印刷できます'}</small></button><button id="o-guide">${ic('film')}<b>動く手順書にする</b><small>町の人が歩きながら教える動画です</small></button><button id="o-img">${ic('img')}<b>画像で保存</b><small>1枚ずつ保存します</small></button>${ph ? '' : `<button id="o-phone">${ic('phone')}<b>スマホ用の画像に組みなおす</b><small>LINE などで送ると、拡大しなくても読めます</small></button>`}<button id="o-copy">${ic('copy')}<b>文章をコピー</b><small>Notion やメールに貼れます</small></button><button id="o-back">${ic('dl')}<b>控えのファイルを保存</b><small>写真ごと1つにまとめます。棚の下から戻せます</small></button><button id="o-dup">${ic('dup')}<b>複製する</b><small>似た手順書を作るとき</small></button><button id="o-del" class="bad">${ic('bin')}<b>この手順書を捨てる</b></button></div>`);
   $('#o-pdf').onclick = async () => { const c = $('#o-pdf small'); $('#o-pdf').disabled = true; try { await prepare(D); await needPhotos(D); const m = compose(D, photos), b = await makePdf(m, D.title || '手順書', (i, n) => c.textContent = `作っています（${i} / ${n}枚）`); hide(); await saveFile(`${fname()}.pdf`, b); } catch (e) { hide(); toast('PDF を作れませんでした。もう一度押してください。'); } };
   $('#o-guide').onclick = () => { hide(); openGuide(); };
   $('#o-img').onclick = () => { if (cmp && cmp.n === 1) { hide(); return pageImage(0); } show(`<h2>何枚目を保存しますか</h2><div class="acts">${Array.from({ length: cmp.n }, (_, i) => `<button class="line" data-p="${i}">${i + 1}枚目</button>`).join('')}</div>`); dlg.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { b.textContent = `${+b.dataset.p + 1}枚目（保存ずみ）`; pageImage(+b.dataset.p); }); };

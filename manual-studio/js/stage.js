@@ -12,14 +12,14 @@ const Stage = (() => {
   }
 
   /* ---- ホームを歩く人たち。さわると、はねて返事をする ---- */
-  const carry = n => ({ hl: [-42, -34, 1], hr: [42, -34, -1], hold: h => PEN.thing(n, 0, h - 46, .72) }), WALK = [['sato', 'tray'], ['nao', 'broom'], ['rin', 'cake'], ['gen', ''], ['mio', 'letter'], ['joe', 'drum'], ['haru', ''], ['ken', 'laptop']], SAY = ['はい！', 'いいよ！', 'おまかせ！', 'どうぞ！', 'ありがとう！', 'よいしょ！', 'こんにちは！', 'てつだうよ！'];
+  const carry = n => ({ hl: [-42, -34, 1], hr: [42, -34, -1], hold: h => PEN.thing(n, 0, h - 46, .72) }), WALK = [['sato', 'tray'], ['nao', 'broom'], ['rin', 'cake'], ['gen', ''], ['mio', 'letter'], ['joe', 'drum'], ['haru', ''], ['ken', 'laptop']], SAY = ['どうぞ！', 'おまかせ！', 'お祝いだ！', 'いい天気！', 'お便りです', 'ドンドン！', 'おはよう！', '手、貸すよ！'];
   function parade(cv) {
-    const gap = 138, speed = 40, hop = {}, place = (t, w) => { const n = Math.max(3, Math.ceil((w + 200) / gap)), span = n * gap; return Array.from({ length: n }, (_, i) => [i, ((i * gap + t * speed) % span) - 100]); };
+    let last = -1; const gap = 138, speed = 40, hop = {}, place = (t, w) => { const n = Math.max(3, Math.ceil((w + 200) / gap)), span = n * gap; return Array.from({ length: n }, (_, i) => [i, ((i * gap + t * speed) % span) - 100]); };
     const s = mount(cv, (t, w, h, c) => {
       const y = h - 18, k = (h - 62) / 330; c.fillStyle = '#ffffff14'; c.fillRect(0, y, w, 40); c.save(); c.scale(.5, .5); PEN.ground(-40, w * 2 + 40, y * 2, 1, 2); c.restore();
-      for (const [i, x] of place(t, w)) { const [who, th] = WALK[i % 8], e = t - (hop[i] ?? -9), on = e >= 0 && e < 1.4; PEN.man(who, x, y + 2, k, { ...(who === 'gen' ? { sit: 1, roll: 4 } : { walk: 2 }), dir: 1, look: .7, mood: on ? 'joy' : i % 3 ? 'smile' : 'open', hop: on && who !== 'gen' ? abs(sin(e * 4.5)) * 90 * (1 - e / 1.6) : 0, ...(on && !th ? { hl: [-96, -158], hr: [96, -158] } : th ? carry(th) : {}) }); if (on) PEN.word(SAY[i % 8], Math.max(60, Math.min(w - 60, x)), 18 + sin(t * 6) * 2, 24, { p: seg(e, 0, .35), hw: 7 }); }
+      for (const [i, x] of place(t, w)) { const [who, th] = WALK[i % 8], e = t - (hop[i] ?? -9), on = e >= 0 && e < 1.4; PEN.man(who, x, y + 2, k, { ...(who === 'gen' ? { sit: 1, roll: 4 } : { walk: 2 }), dir: 1, look: .7, mood: on ? 'joy' : i % 3 ? 'smile' : 'open', hop: on && who !== 'gen' ? abs(sin(e * 4.5)) * 90 * (1 - e / 1.6) : 0, ...(on && !th ? { hl: [-96, -158], hr: [96, -158] } : th ? carry(th) : {}) }); if (who === 'gen') PEN.neko(x, y + 2 - 62 * k, k * .74, { paw: on }); if (on && i === last) PEN.word(SAY[i % 8], Math.max(60, Math.min(w - 60, x)), 18 + sin(t * 6) * 2, 24, { p: seg(e, 0, .35), hw: 7 }); }
     }, 6);
-    cv.onpointerdown = e => { if (calm.matches) return; const t = (performance.now() - s.t0) / 1000, x = e.clientX - cv.getBoundingClientRect().left, near = place(t, cv.clientWidth).sort((a, b) => abs(a[1] - x) - abs(b[1] - x))[0]; if (near && abs(near[1] - x) < 80) hop[near[0]] = t; };
+    cv.onpointerdown = e => { if (calm.matches) return; const t = (performance.now() - s.t0) / 1000, x = e.clientX - cv.getBoundingClientRect().left, near = place(t, cv.clientWidth).sort((a, b) => abs(a[1] - x) - abs(b[1] - x))[0]; if (near && abs(near[1] - x) < 80) hop[last = near[0]] = t; };
     PEN.ready(SAY.join('')); return s;
   }
 

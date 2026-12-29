@@ -1,8 +1,8 @@
-// 切り紙アニメ「まちの毛糸」。手をかりたい人と手をかせる人を1本の毛糸がつなぎ、町じゅうに明かりがともるまで。
+// 切り紙アニメ「まちの毛糸」。手を借りたい人と手を貸す人を1本の毛糸がつなぎ、町じゅうに明かりがともるまで。
 // 絵はすべてここで描く。FILM.draw(ctx, 幅, 高さ, 秒, 設定) は同じ秒なら同じ絵になる（画面・動画・紙面で共通）。
 const CUT = (() => {
   const DUR = 31, AT = [0, 5, 10, 16.5, 21.5, DUR];
-  const CAPS = ['ちょっと、手をかりたい。', 'ちょっとなら、手をかせる。', '資格がなくても、空いた時間だけでも。', 'お礼は、「ありがとう」と謝礼。', '電気や水道のように、', '助け合いも、まちのインフラ。'], BADGE = '有償ボランティア';
+  const CAPS = ['猫の手も借りたい。', 'この手でよければ。', '資格はなくても、得意はある。', '「ありがとう」に、謝礼をそえて。', '電気、水道、となりの手。', '助け合いは、まちのインフラ。'], BADGE = '有償ボランティア'; // 初めの言葉。手描きのアニメでも使う
   const PALS = [
     { name: 'えほん', sky: '#bfe5ee', sun: '#ffc531', hill: ['#8fcfa6', '#5fb58b'], land: '#3f9a78', wall: '#ffc94d', wall2: '#ffb52e', mid: '#78c6b4', mid2: '#64b5a3', thanks: ['#ffd8d2', '#ffc7bf'], night: ['#2c3d74', '#24325f', '#1c2750'], yarn: '#e8452c', house: ['#fff3dc', '#ff9f80', '#8ed1d8', '#ffd35c', '#f6a9bd', '#a9d99b'], roof: ['#d94f3a', '#2f6f8f', '#e58a2b', '#4b7f5c', '#8a5aa8'] },
     { name: 'さくら', sky: '#fbdbe4', sun: '#ff8f7a', hill: ['#f3a9bd', '#e2809d'], land: '#b95479', wall: '#ffd9b0', wall2: '#ffc68c', mid: '#c9b6e6', mid2: '#b7a0dc', thanks: ['#fff0c9', '#ffe3a1'], night: ['#5a3a72', '#4a2f61', '#38234c'], yarn: '#d3315c', house: ['#fff5ec', '#ffb9a3', '#c6d8f5', '#ffe08f', '#f5b7cf', '#d9c7ef'], roof: ['#c9446a', '#7d5ba6', '#ef8a62', '#5a78b0', '#a34b83'] },
@@ -243,5 +243,5 @@ const CUT = (() => {
     if (!cv) { const f = document.createElement('canvas'); f.width = 1600; f.height = 900; draw(f.getContext('2d'), 1600, 900, STILL[i], { ...o, art: true }); cv = document.createElement('canvas'); cv.width = 1600; cv.height = 790; cv.getContext('2d').drawImage(f, 0, 0); f.width = 0; if (kept.size > 14) kept.clear(); kept.set(key, cv); }
     return cv;
   }
-  return { name: '切り紙', DUR, STILL, CAP_AT: [3.2, 9.4, 15.6, 20.9, 24.4, 29.4], PALS: PALS.map(p => ({ name: p.name, sw: [p.wall, p.yarn, p.sky, p.land] })), draw, ready, stamp, still, lines };
+  return { CAPS, BADGE, name: '切り紙', DUR, STILL, CAP_AT: [3.2, 9.4, 15.6, 20.9, 24.4, 29.4], PALS: PALS.map(p => ({ name: p.name, sw: [p.wall, p.yarn, p.sky, p.land] })), draw, ready, stamp, still, lines };
 })();

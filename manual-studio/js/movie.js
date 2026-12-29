@@ -1,7 +1,7 @@
 // アニメの再生と保存。助け合いのアニメ（js/film.js, js/cut.js）と、動く手順書（js/guide.js）の両方で使う。
 // 名前は app.js の道具（$, esc, ic, show, toast, saveFile など）を使う。呼ばれるのは app.js を読み終えたあと。
 const FPS = 24, still = matchMedia('(prefers-reduced-motion: reduce)');
-const FILM_ALT = 'アニメ。お皿を抱えて困っている施設の職員と、朝の1時間や昼休みに手をかせる町の人たち。レク、おしゃべり、イベント、お仕事を手伝い、お礼の封筒が開く。最後は、電気や水道と並んで助け合いのハートが町をつなぎ、みんなで手をあげる。';
+const FILM_ALT = 'アニメ。猫の手も借りたいほど忙しい施設に、朝の1時間や昼休みに手を貸せる町の人が集まる。レク、おしゃべり、イベント、裏方を手伝い、ありがとうの手紙と謝礼の入った封筒を受け取る。最後は、電気や水道と並んで助け合いのハートが町をつなぎ、みんなで手をあげる。';
 
 /** canvas に流す。画面の外や、ほかの画面を見ているあいだは止まる */
 function player(cv, btn, get, tell = () => {}) {
@@ -50,15 +50,15 @@ async function saveFilm() { filmDirty = false; try { await Store.film(FILM.set);
 function filmChanged() { filmDirty = true; $('#m-state').textContent = '保存しています'; clearTimeout(tFilm); tFilm = setTimeout(saveFilm, 900); movie.redraw(); }
 function guideChanged() { D.guide = { who: G.who, pal: G.pal, tall: G.tall }; mark = JSON.stringify(D); unsaved = true; clearTimeout(tSave); tSave = setTimeout(save, 1300); movie.redraw(); }
 
-const CAP_NAMES = ['手をかりたい人', '手をかせる人', 'できることから', 'お礼', '町の明かり', '結び'];
+const CAP_NAMES = ['施設の声', '町の人の返事', '手伝えること', 'お礼', 'まちを支えるもの', '結び'];
 function drawMovie() {
   const s = G || FILM.set, on = b => `aria-pressed="${!!b}"`, f = (id, name, v, n, ph = '') => `<div class="f"><label for="${id}">${name}</label><input type="text" id="${id}" value="${esc(v)}" maxlength="${n}" placeholder="${esc(ph)}"></div>`;
   $('#movie').toggleAttribute('data-tall', s.tall); $('#m-seek').max = FILM.dur(movieSet()) - .1;
   const shape = `<h2>形</h2><div class="opt b"><button type="button" data-tall="" ${on(!s.tall)}>横長<br>（画面・テレビ）</button><button type="button" data-tall="1" ${on(s.tall)}>縦長<br>（スマホ・ストーリー）</button></div>`, color = `<h2>色</h2><div class="pal">${(G ? SKETCH : FILM.by(s)).PALS.map((p, i) => `<button type="button" data-pal="${i}" ${on(i === s.pal)}><span>${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('')}</div>`;
-  if (G) { $('#m-form').innerHTML = `${shape}<h2>案内する人</h2><div class="who">${Object.entries(GUIDE.WHO).map(([k, n]) => `<button type="button" data-who="${k}" ${on(k === s.who)} aria-label="${n}"><canvas></canvas></button>`).join('')}</div>${color}<p class="sm">題・手順・写真・絵は、「内容」に入れたものがそのまま動きます。直すときは、左上の矢印で戻ってください。</p>`; document.querySelectorAll('#m-form [data-who]').forEach(b => Stage.face($('canvas', b), b.dataset.who)); return; }
+  if (G) { $('#m-form').innerHTML = `${shape}<h2>案内する人</h2><div class="who">${Object.entries(GUIDE.WHO).map(([k, n]) => `<button type="button" data-who="${k}" ${on(k === s.who)} aria-label="${n}"><canvas></canvas></button>`).join('')}</div>${color}<p class="sm">「内容」に入れた文と写真が、そのまま動きます。直すときは、左上の矢印で戻ってください。</p>`; document.querySelectorAll('#m-form [data-who]').forEach(b => Stage.face($('canvas', b), b.dataset.who)); return; }
   $('#m-form').innerHTML = `${shape}<h2>絵</h2><div class="opt b">${Object.entries(FILM.LOOKS).map(([k, f]) => `<button type="button" data-look="${k}" ${on(k === s.look)}>${f.name}</button>`).join('')}</div>${color}
 <h2>言葉</h2>${s.caps.map((x, i) => f('c-' + i, CAP_NAMES[i], x, 40)).join('')}${f('c-badge', 'お礼の場面の赤い札', s.badge, 20)}${f('c-org', '団体の名前（結びに入ります）', s.org, 30, '例：ひだまりの家')}
-<button type="button" class="text" id="m-reset">元の言葉に戻す</button>`;
+<button type="button" class="text" id="m-reset">はじめの言葉に戻す</button>`;
 }
 const where = id => { const f = FILM.by(FILM.set); return id === 'c-badge' ? f.STILL[3] : id === 'c-org' ? f.STILL[4] : f.CAP_AT[+id.slice(2)]; };
 
@@ -69,7 +69,7 @@ function bindMovie() {
   $('#m-form').oninput = e => { const id = e.target.id, v = e.target.value; if (!/^c-/.test(id)) return; if (id === 'c-badge') FILM.set.badge = v; else if (id === 'c-org') FILM.set.org = v; else FILM.set.caps[+id.slice(2)] = v; filmChanged(); };
   $('#m-form').onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; const top = $('#m-form').scrollTop;
-    if (b.id === 'm-reset') { if (!await ask('元の言葉に戻しますか', '変えた言葉と団体の名前が消えます。', '戻す')) return; const { look, pal, tall } = FILM.set; FILM.set = { ...FILM.fresh(), look, pal, tall }; }
+    if (b.id === 'm-reset') { if (!await ask('はじめの言葉に戻しますか', '書きかえた言葉と、団体の名前が消えます。', '戻す')) return; const { look, pal, tall } = FILM.set; FILM.set = { ...FILM.fresh(), look, pal, tall }; }
     else { const s = G || FILM.set, d = b.dataset; if (d.pal) s.pal = +d.pal; else if ('tall' in d) s.tall = !!d.tall; else if (d.who) s.who = d.who; else if (d.look) { if (d.look !== s.look) { s.look = d.look; s.pal = 0; movie.seek(0); movie.set(!still.matches); } } else return; }
     drawMovie(); $('#m-form').scrollTop = top; const again = b.id ? '#' + b.id : (([k, v]) => `[data-${k}="${v}"]`)(Object.entries(b.dataset)[0]); $(again, $('#m-form')).focus({ preventScroll: true }); G ? guideChanged() : filmChanged();
   };
@@ -81,7 +81,7 @@ function bindMovie() {
 /* ---- 保存 ---- */
 function saveMenu() {
   movie.set(false); const o = { ...movieSet(), loop: false }, name = G ? fname() : '助け合いのアニメ';
-  show(`<h2>アニメを保存</h2><div class="menu" style="margin-top:16px"><button id="v-mp4">${ic('film')}<b>動画で保存</b><small>${Math.round(FILM.dur(o))}秒・${o.tall ? '縦長' : '横長'}・音なし。作るのに少し時間がかかります</small></button><button id="v-jpg">${ic('img')}<b>いまの場面を画像で保存</b><small>投稿やチラシの絵に使えます</small></button></div>`);
+  show(`<h2>アニメを保存</h2><div class="menu" style="margin-top:16px"><button id="v-mp4">${ic('film')}<b>動画で保存</b><small>${Math.round(FILM.dur(o))}秒・${o.tall ? '縦長' : '横長'}・音なし。できるまで少し待ちます</small></button><button id="v-jpg">${ic('img')}<b>いまの場面を画像で保存</b><small>投稿やチラシに使えます</small></button></div>`);
   $('#v-jpg').onclick = async () => { hide(); const cv = document.createElement('canvas'); cv.width = o.tall ? 1080 : 1920; cv.height = o.tall ? 1920 : 1080; await FILM.ready(o); FILM.draw(cv.getContext('2d'), cv.width, cv.height, movie.t, o); await saveFile(`${name}_${Math.floor(movie.t)}秒.jpg`, await toBlob(cv, .93)); };
   $('#v-mp4').onclick = async () => {
     const stop = new AbortController(); waiting('動画を作っています', () => stop.abort()); $('#prog').textContent = 'この画面を開いたまま、お待ちください。';

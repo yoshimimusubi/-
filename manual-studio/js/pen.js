@@ -58,6 +58,14 @@ const PEN = (() => {
     nao: { hair: 'short', hc: C.blk, top: C.slate, leg: C.navy }, haru: { hair: 'puff', hc: '#e6e6e6', top: C.pink, leg: '#a9a6b8', old: 1 }, gen: { hair: 'side', hc: '#dfe0df', top: C.per, leg: '#8d8577', old: 1, glass: 1 }, sato: { hair: 'bun', hc: C.bro, top: C.yel, apron: C.lime, leg: C.navy },
     mio: { hair: 'long', hc: '#6b4b3e', top: C.gray, leg: '#7c93c9' }, ken: { hair: 'part', hc: C.blk, top: C.navy, suit: 1, leg: '#4a5565' }, rin: { hair: 'pony', hc: '#b8683d', top: C.lime, leg: '#7c93c9' }, joe: { hair: 'curl', hc: '#5a4236', top: C.red, leg: '#6d7c8d', skin: '#e7b086' },
   };
+  /** 手を貸しに来る猫。足もとが (x, y)。paw で片手をあげる */
+  const neko = (x, y, s, o = {}) => at(x, y - (o.hop || 0) * s, () => keyed(640, () => edged(() => {
+    const col = '#f3b168', dk = '#cf8436', w = o.paw ? sin(T * 7) * 7 : 0; limb(P().M(28, -14).q(80, -4, 66 + sin(T * 3) * 6, -54), 10, col); ink(el(0, -38, 38, 40), col); ink(el(0, -32, 19, 24), C.wht, { w: 0 });
+    ink(el(-18, -4, 15, 9), C.wht); ink(el(18, -4, 15, 9), C.wht); limb(ln(-24, -50, -25, -20), 12, col); if (!o.paw) limb(ln(24, -50, 25, -20), 12, col);
+    ink(P().M(-40, -96).L(-38, -146).L(-15, -128).L(15, -128).L(38, -146).L(40, -96).q(40, -62, 0, -62).q(-40, -62, -40, -96).z(), col); for (const k of [-10, 0, 10]) line(ln(k, -124, k * .8, -112), 4.5, dk);
+    for (const m of [-1, 1]) { if (o.paw) line(ln(m * 16 - 7, -92, m * 16, -99, m * 16 + 7, -92), 4, C.blk); else dot(m * 16, -94, 4.6, C.blk); ink(el(m * 27, -81, 6, 4), C.pink, { w: 0 }); line(ln(-m * 1, -80, m * 5, -74, m * 10, -79), 3.5, C.blk); } ink(poly(-5, -88, 5, -88, 0, -82), C.red, { w: 0 });
+    if (o.paw) { limb(ln(26, -56, 56, -112 + w), 13, col); ink(el(58, -118 + w, 13, 12), C.wht); }
+  })), s);
   /** 2本の骨で手足をつなぐ。(x,y) から (hx,hy) まで。bend は曲がる向き */
   const bone = (x, y, hx, hy, L, bend) => { let dx = hx - x, dy = hy - y, d = Math.hypot(dx, dy) || 1; if (d > L * 2 - 1) { const k = (L * 2 - 1) / d; dx *= k; dy *= k; d = L * 2 - 1; } const h = Math.sqrt(Math.max(0, L * L - d * d / 4)) * bend, mx = x + dx / 2 - dy / d * h, my = y + dy / 2 + dx / d * h; return [mx, my, x + dx, y + dy]; };
   /**
@@ -109,7 +117,7 @@ const PEN = (() => {
     notes() { for (let i = 0; i < 2; i++) { const u = (T * .8 + i * .5) % 1; at(44 + i * 8 + sin(u * 7) * 6, -34 - u * 26 + i * 40, () => { c.globalAlpha *= sin(u * Math.PI); line(ln(0, 0, 0, -26, 16, -30, 16, -4), 4); dot(-5, 1, 6, INK); dot(11, -3, 6, INK); }); } },
     crane() { const f = sin(T * 9) * 16; ink(poly(-10, 6, -50, -26, -28, 18), '#8fbf45'); ink(poly(10, 6, 56, -30, 26, 20), C.lime); ink(poly(56, -30, 40, -36, 44, -22), C.lime, { w: 4 }); ink(poly(-26, 16, 26, 16, 10, -46 - f, -6, -2), C.lime); line(ln(10, -46 - f, 4, 14), 3.5); },
     cards() { for (let i = 0; i < 3; i++) at((i - 1) * 24, Math.abs(i - 1) * 8, () => { ink(rr(-20, -34, 40, 62, 6), C.wht); [() => ink(heartQ(0, -2, 12), C.red, { w: 0 }), () => ink(starQ(0, -2, 15), C.yel, { w: 0 }), () => ink(el(0, -2, 11), C.slate, { w: 0 })][i](); }, 1, (i - 1) * .24 + sin(T * 3 + i) * .06); },
-    /* 手鏡 */ brush() { at(0, 0, () => { ink(rr(-9, 20, 18, 44, 9), C.pink); ink(el(0, -14, 40, 42), C.pink); ink(el(0, -14, 28, 30), '#dff1fb', { w: 4 }); line(ln(-13, -10, -2, -30), 5, C.wht); line(ln(-2, -4, 6, -18), 4, C.wht); }, 1, .22 + sin(T * 4) * .1); for (const [x, y, k] of [[-46, -34, 0], [48, 26, 2]]) ink(starQ(x, y, 10 + 5 * sin(T * 5 + k), 4, .3), C.yel, { w: 3 }); },
+    nail() { at(0, 0, () => { ink(rr(-13, -62, 26, 56, 8), C.navy); ink(rr(-34, -8, 68, 62, 16), C.pink); line(ln(-18, 12, -18, 34), 6, C.wht); }, 1, .16 + sin(T * 4) * .08); for (const [x, y, k] of [[-44, -30, 0], [48, -14, 2]]) ink(starQ(x, y, 10 + 5 * sin(T * 5 + k), 4, .3), C.yel, { w: 3 }); },
     talk() { const b = Math.floor(T * 2) % 2; at(-14, -12, () => { ink(P().e(0, 0, 40, 28), C.lime); ink(poly(-20, 22, -4, 27, -26, 44), C.lime, { w: 5 }); }, b ? 1 : 1.12); at(20, 18, () => { ink(P().e(0, 0, 38, 26), C.yel); for (const d of [-14, 0, 14]) dot(d, 0, 4, C.wht); }, b ? 1.12 : 1); },
     walk() { ink(el(0, 44, 56, 9), '#dcebb0', { w: 0 }); at(-20, 44, () => man('gen', 0, 0, .3, { walk: 2.2, dir: 1, look: 1, halo: 0, hr: [34, -4] })); at(22, 44, () => man('mio', 0, 0, .3, { walk: 2.2, dir: 1, look: -.6, halo: 0, mood: 'open' })); },
     cake() { ink(el(0, 42, 58, 11), C.gray); ink(P().M(-44, -4).L(-44, 34).q(0, 50, 44, 34).L(44, -4).z(), C.wht); ink(el(0, -4, 44, 13), C.wht); ink(P().M(-44, 6).q(-36, 24, -26, 10).q(-14, 28, -2, 12).q(12, 30, 22, 12).q(34, 26, 44, 6).q(0, 22, -44, 6).z(), C.pink, { w: 4 }); for (const x of [-22, 0, 22]) { line(ln(x, -8, x, -32), 7, C.slate); ink(P().M(x, -36).q(x + 9, -44, x + sin(T * 11 + x) * 4, -58).q(x - 9, -44, x, -36).z(), C.yel, { w: 3.5 }); } },
@@ -162,7 +170,7 @@ const PEN = (() => {
   const blob = (x, y, r, col, k) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, m = r * (1 + .07 * sin(a * 2 + k) + .05 * sin(a * 3 + k * 2)); i ? c.lineTo(x + Math.cos(a) * m, y + sin(a) * m * .9) : c.moveTo(x + Math.cos(a) * m, y); } c.fill(); };
 
   function begin(ctx, t, o = {}) { c = ctx; T = t; boil = Math.floor(t * 6 + 1e-6) % 97; const p = o.pal || {}; C.ink = p.ink || '#3d7a32'; C.lime = p.lime || '#b4d44f'; C.deep = p.deep || '#2f5f27'; seed = 0; pr = 1; halo = null; INK = C.ink; LW = o.lw || 6; font = (ALT[o.lang] || {})[F.yusei] || F.yusei; c.lineCap = c.lineJoin = 'round'; }
-  const TEXT = '朝の分昼休み放課後日曜だけレクおしゃべりイベント業務サポート音楽ゲーム美容折り紙茶出散歩見守誕生会夏祭写真配膳清掃洗い物事務電気水道助け合い話相手食器そうじ0123456789できました！手順';
+  const TEXT = '0123456789できました！手順';
   const ready = text => loadFonts('pen', 'Yusei+Magic', ['400 20px "Yusei Magic"'], TEXT + (text || ''));
-  return { C, PALS, blob, CAST, THING, Q, P, el, ln, rr, poly, heartQ, starQ, ink, line, dot, limb, at, pop, drawn, edged, keyed, word, marker, man, thing, ring, home, tree, cloud, sun, ground, confetti, spark, begin, ready, bone, seg, io, back, mix, out, R, c01, get ctx() { return c; }, get T() { return T; }, get font() { return font; } };
+  return { C, PALS, blob, CAST, THING, Q, P, el, ln, rr, poly, heartQ, starQ, ink, line, dot, limb, at, pop, drawn, edged, keyed, word, marker, man, neko, thing, ring, home, tree, cloud, sun, ground, confetti, spark, begin, ready, bone, seg, io, back, mix, out, R, c01, get ctx() { return c; }, get T() { return T; }, get font() { return font; } };
 })();
