@@ -9,13 +9,13 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-os.environ.update(MM_DATA=tempfile.mkdtemp(), MM_ENGINE="api", MM_ADMIN_PASSWORD="pw", ANTHROPIC_API_KEY="test")
+os.environ.update(MM_DATA=tempfile.mkdtemp(), MM_ENGINE="api", MM_VOICE="off", MM_ADMIN_PASSWORD="pw", ANTHROPIC_API_KEY="test")
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import draft, media, movie, people, pipeline, store, transcribe
+from app import config, draft, media, movie, people, pipeline, sound, store, transcribe, voice
 from app.main import app
 
 AI = {
@@ -75,7 +75,7 @@ def made(client, video):
 
 
 def wait(client, url):
-    for _ in range(200):
+    for _ in range(600):  # 1 分まで待つ。ほかの処理と重なると遅くなる
         s = client.get(url + "/status").json()
         if s["status"] == "failed":
             raise AssertionError(s["error"])
@@ -127,7 +127,7 @@ def test_checkpoints_reach_page_and_movie(client, made):
     assert s["digest"] != first and s["media"] == clips  # 作り直すのは解説動画だけ
     out = store.folder(mid) / "out"
     info = media.probe(out / s["digest"])
-    assert (info["w"], info["h"], info["audio"]) == (1280, 720, False) and 10 < info["duration"] < 40
+    assert (info["w"], info["h"], info["audio"]) == (1280, 720, True) and 10 < info["duration"] < 40
     assert (out / s["digest"]).with_suffix(".jpg").exists() and not (out / first).exists()
     d["steps"][0]["checks"] = ["a", "b", "c"]
     assert client.put(url + "/draft", json=d).status_code == 422
@@ -151,6 +151,73 @@ def test_movie_text_is_never_cut():
             solid = np.argwhere(s.a[:, :, 0] > .5)
             (y0, x0), (y1, x1) = solid.min(0), solid.max(0)
             assert s.x + x0 >= 0 and s.x + x1 <= st.w and s.y + y0 >= 0 and s.y + y1 <= st.h
+
+
+def test_voice_follows_the_captions(client, made, monkeypatch):
+    """読み上げは字幕と同じ順で、重ならず、動画の終わりまでに読み切る。読み方の決まりも効く。声と音楽は別々に切れる。"""
+    url, mid = made
+    d, said = store.load(mid)["draft"], []
+
+    def say(text):  # 声の代わりに、文の長さぶんの音を返す
+        said.append(text)
+        return np.sin(np.arange(int(len(text) * .13 * voice.RATE)) * .06).astype(np.float32) * .3
+
+    monkeypatch.setattr(voice, "say", say)
+    d["steps"][0]["checks"] = ["しずくが落ちていない", "たたんである"]
+    d["yomi"] = [{"word": "布巾", "read": "ふきん"}, {"word": "机", "read": "つくえ"}]
+    m = store.load(mid)
+    snd = sound.Track(True, True, d["yomi"])
+    dst = store.folder(mid) / "test.mp4"
+    movie.make(d, store.folder(mid) / "out", m["media"], (320, 180), dst, snd)
+    assert said == [voice.spoken(x, d["yomi"]) for x in movie.narration(d)]
+    assert "ふきんを水でぬらします。" in said and "たたんであれば、大丈夫です。" in said and not any("机" in x or "布巾" in x for x in said)
+    ends = [a + len(x) / voice.RATE for a, x in snd.lines]
+    assert all(b >= a + .2 for a, (b, _) in zip(ends, snd.lines[1:]))
+    info = media.probe(dst)
+    assert info["audio"] and ends[-1] + 1 < info["duration"] < ends[-1] + 3 and len(snd.chimes) == 1
+    level = lambda t: np.sqrt(np.mean(mix[int(t * sound.RATE):int((t + .2) * sound.RATE)] ** 2))
+    mix = snd.mix(info["duration"])
+    assert abs(mix).max() < 1 and level(ends[0] - .4) > 5 * level(ends[-1] + .6) > 0  # 声は音楽よりはっきり大きい
+    assert not list(dst.parent.glob("test.*.mp4")) and not dst.with_suffix(".wav").exists()
+
+    # 画面での切りかえ。声の部品がないときは、音楽だけで作ってそう知らせる
+    d = store.load(mid)["draft"]
+    first = client.get(url + "/status").json()
+    assert first["made"] == {"voice": False, "bgm": True}
+    assert client.put(url + "/draft?voice=false&bgm=false", json=d).status_code == 200
+    s = wait(client, url)
+    assert s["digest"] != first["digest"] and s["made"] == {"voice": False, "bgm": False}
+    assert not media.probe(store.folder(mid) / "out" / s["digest"])["audio"] and "音が出ます" not in client.get(url + "/preview").text
+    client.put(url + "/draft", json=d)
+    assert wait(client, url)["digest"] == first["digest"] and "音が出ます" in client.get(url + "/preview").text
+
+
+def test_voice_wording():
+    assert movie._fine(["棚に入っている", "札がある", "はみ出していない"]) == ["棚に入っていて、", "札があって、", "はみ出していなければ、大丈夫です。"]
+    assert movie._fine(["向きがそろっている"]) == ["向きがそろっていれば、大丈夫です。"] and movie._fine(["10枚まで"]) == ["10枚まで。これで、大丈夫です。"]
+    yomi = [{"word": "柄", "read": "がら"}, {"word": "人柄", "read": "ひとがら"}, {"word": "", "read": "x"}]
+    assert voice.spoken("赤い柄（ハート）と人柄", yomi) == "赤いがらとひとがら"
+
+
+def test_reading_check(monkeypatch):
+    """AI の答えのうち、文に出てくる言葉だけを読み方に足す。失敗しても手順書づくりは止めない。"""
+    known = [{"word": "柄", "read": "がら"}]
+    assert voice.check(["赤い柄"], known) == known  # 声を使わない設定では AI に聞かない
+    monkeypatch.setattr(voice, "ready", lambda: True)
+    monkeypatch.setattr(voice, "kana", lambda t: "カナ")
+    fixes = [{"word": "地に", "read": "ジに"}, {"word": "ない言葉", "read": "ナイ"}, {"word": "柄", "read": "エ"}, {"word": " ", "read": "x"}]
+    monkeypatch.setattr(draft, "ask", lambda *a: {"fixes": fixes})
+    assert voice.check(["白い地に赤い柄"], known) == known + [{"word": "地に", "read": "ジに"}]
+    monkeypatch.setattr(draft, "ask", lambda *a: (_ for _ in ()).throw(draft.DraftError("x")))
+    assert voice.check(["白い地"], known) == known
+
+
+@pytest.mark.skipif(not (config.VOICE_DIR / "voice.vvm").exists(), reason="声の部品をまだ取得していない")
+def test_real_voice(monkeypatch):
+    monkeypatch.setattr(config, "VOICE", True)
+    assert voice.ready() and voice.kana("棚に入れます。") == "タナニイレマス"
+    x = voice.say("棚に入れます。")
+    assert .7 < len(x) / voice.RATE < 2.5 and np.abs(x).max() > .05
 
 
 def test_mask_is_applied(made):

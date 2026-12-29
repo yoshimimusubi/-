@@ -6,7 +6,7 @@
 <header class="hero"><div class="in">
 <div class="lead"><p class="who">{{ name }}</p><h1>{{ d.title }}</h1><p>{{ d.lead }}</p>
 <ul class="facts">{% if d.minutes %}<li><b>約{{ d.minutes }}分</b>目安の時間</li>{% endif %}<li><b>{{ d.steps | length }}つ</b>手順</li></ul></div>
-<video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ digest[:-3] }}jpg" controls playsinline muted preload="metadata" aria-label="お手伝いの解説動画（音声なし・字幕つき）"></video>
+<div class="film"><video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ digest[:-3] }}jpg" controls playsinline preload="metadata" aria-label="お手伝いの解説動画（{% if sound.voice %}読み上げの声・{% endif %}字幕つき）"></video>{% if sound.voice or sound.bgm %}<p class="note">音が出ます。音を消しても、文字で分かります。</p>{% endif %}</div>
 <img class="qr" src="{{ qr }}" alt="この手順書を開く二次元コード">
 </div></header>
 <p class="calm"><span class="smile" aria-hidden="true"></span><span><b>覚えてこなくて大丈夫です。</b>当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</span></p>
@@ -22,7 +22,7 @@
 {% if d.ask %}<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>{{ d.ask }}</p></div>{% endif %}
 {% if d.staff_only %}<div class="staff"><h2>職員にまかせること</h2><ul>{% for x in d.staff_only %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
 </section>
-<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。</p><button type="button" class="btn" id="print">印刷する</button></footer>
+<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。{% if sound.voice %}<br>解説動画の声　{{ credit }}{% endif %}</p><button type="button" class="btn" id="print">印刷する</button></footer>
 </main>
 <script src="/static/manual.js"></script>
 {% endblock %}

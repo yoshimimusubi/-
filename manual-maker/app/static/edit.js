@@ -16,7 +16,7 @@ const flush = () => {
   if (!dirty) return saving;
   dirty = false;
   $("saved").textContent = "保存しています…";
-  saving = saving.catch(() => {}).then(() => api("PUT", `/draft?blur=${S.blur}`, D)).then((r) => { $("saved").textContent = "保存しました"; warn(r.warnings); poll(); },
+  saving = saving.catch(() => {}).then(() => api("PUT", `/draft?blur=${S.blur}&voice=${S.sound.voice}&bgm=${S.sound.bgm}`, D)).then((r) => { $("saved").textContent = "保存しました"; warn(r.warnings); poll(); },
     (e) => { dirty = true; $("saved").textContent = e.message; throw e; });
   return saving;
 };
@@ -32,7 +32,7 @@ const poll = async () => {
     for (;;) {
       const s = await api("GET", "/status");
       if (s.status === "failed") return location.reload();
-      S.media = s.media; S.busy = s.busy; if (!s.busy) S.redo = false; thumbs(); state();
+      S.media = s.media; S.made = s.made; S.busy = s.busy; if (!s.busy) S.redo = false; thumbs(); state();
       if (!s.busy) break;
       await new Promise((r) => setTimeout(r, 1500));
     }
@@ -116,7 +116,7 @@ const questions = () => {
 };
 $("answer").onclick = async () => {
   const b = $("answer"), m = $("amsg");
-  b.disabled = true; m.textContent = "書き入れています…（30秒ほどかかります）";
+  b.disabled = true; m.textContent = "書き入れています…（1分ほどかかります）";
   try {
     dirty = true; await flush();
     const r = await api("POST", "/answers");
@@ -168,6 +168,7 @@ const state = () => {
   $("pub").disabled = !ok || !!S.busy;
   $("pub").textContent = S.busy ? "動画を作り直しています…" : S.published ? "直した内容で公開しなおす" : "公開する";
   $("done").hidden = !S.published;
+  $("novoice").hidden = !(S.sound.voice && S.made && !S.made.voice && !S.busy);
 };
 document.querySelectorAll(".pc").forEach((c) => (c.onchange = state));
 $("pub").onclick = async () => {
@@ -183,11 +184,22 @@ $("preview").onclick = async (e) => { if (dirty) { e.preventDefault(); const w =
 $("blur").checked = S.blur;
 $("blur").onchange = () => { S.blur = $("blur").checked; S.busy = S.redo = true; thumbs(); save(); };
 
+for (const k of ["voice", "bgm"]) { $(k).checked = S.sound[k]; $(k).onchange = () => { S.sound[k] = $(k).checked; S.busy = true; state(); save(); }; }
+const yomi = () => {
+  const o = { v: (D.yomi ||= []).map((y) => `${y.word}＝${y.read}`).join("\n") };
+  const f = field("読み方", o, "v", { rows: Math.max(3, D.yomi.length + 1), hint: "読み間違いがあれば「柄＝がら」のように、1行に1つ" });
+  f.querySelector("textarea").addEventListener("input", () => {
+    D.yomi = o.v.split("\n").map((x) => x.split(/[＝=]/).map((y) => y.trim())).filter((x) => x.length === 2 && x[0] && x[1]).map(([word, read]) => ({ word: word.slice(0, 30), read: read.slice(0, 60) })).slice(0, 40);
+  });
+  return f;
+};
+
 const draw = () => {
   questions();
   $("head").replaceChildren(field("仕事の名前", D, "title"), field("ひとこと", D, "lead"), field("お願いする範囲", D, "scope", { rows: 2 }), field("目安の時間（分）", D, "minutes", { num: true, hint: "分からなければ空欄" }), items());
   $("steps").replaceChildren(...D.steps.map(step));
   $("foot").replaceChildren(field("終わりの目安・報告先", D, "done_when", { rows: 2 }), field("困ったときに声をかける人・場所", D, "ask", { rows: 2 }), lines("職員が行うこと", D, "staff_only", "1行に1つ", 20));
+  $("yomi").replaceChildren(yomi());
   $("cuts").replaceChildren(...(D.cuts.length ? D.cuts.map((c) => el("li", {}, el("span", { textContent: mmss(c.at) }), el("span", { textContent: c.what }))) : [el("li", { textContent: "ありません" })]));
   thumbs(); state();
 };

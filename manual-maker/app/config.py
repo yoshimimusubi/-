@@ -24,6 +24,8 @@ DATA = Path(os.environ.get("MM_DATA", ROOT / "data"))
 ENGINE = os.environ.get("MM_ENGINE", "api")
 CLAUDE_MODEL = os.environ.get("MM_CLAUDE_MODEL", "")
 WHISPER_MODEL = os.environ.get("MM_WHISPER_MODEL", "large-v3-turbo")
+VOICE = os.environ.get("MM_VOICE", "on") != "off"  # 読み上げの声を使うか
+VOICE_DIR = Path(os.environ.get("MM_VOICE_DIR", ROOT / "voice"))
 KEEP_DAYS = int(os.environ.get("MM_KEEP_DAYS", "30"))
 MAX_BYTES = int(os.environ.get("MM_MAX_MB", "3000")) * 1024 * 1024
 MAX_MINUTES = int(os.environ.get("MM_MAX_MINUTES", "30"))

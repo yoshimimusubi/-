@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from . import draft, media, movie, people, store, transcribe
+from . import draft, media, movie, people, sound, store, transcribe, voice
 from .config import DATA, KEEP_DAYS, MAX_MINUTES
 
 log = logging.getLogger("manual-maker")
@@ -23,6 +23,7 @@ def start():
             jobs.put(("render", m["id"]))
     threading.Thread(target=_loop, daemon=True).start()
     threading.Thread(target=_sweep, daemon=True).start()
+    threading.Thread(target=voice.ready, daemon=True).start()  # 声の部品がなければ、いまのうちに取得しておく
 
 
 def _loop():
@@ -75,6 +76,7 @@ def make(mid: str):
     result = draft.make(m["transcript"], frames, m["form"], info["duration"])
     if not result["steps"]:
         raise draft.DraftError("動画から作業の手順を見つけられませんでした。作業しながら声で説明した動画で試してください。")
+    result["yomi"] = voice.check(movie.narration(result), [])
     store.update(mid, draft=result)
     render(mid)
 
@@ -129,14 +131,16 @@ def render(mid: str):
             keep |= {f"{k}.jpg", f"{k}.mp4"}
             if first:
                 store.update(mid, progress=round((i + 1) / (len(dr["steps"]) + 1), 2))
-        label = [movie.VERSION, movie.script(dr), [media_map[s["id"]] for s in dr["steps"]]]
+        want = {"voice": True, "bgm": True} | m.get("sound", {})
+        has = {"voice": want["voice"] and voice.ready(), "bgm": want["bgm"]}
+        label = [movie.VERSION, sound.VERSION, movie.script(dr), [media_map[s["id"]] for s in dr["steps"]], has, voice.CREDIT if has["voice"] else ""]
         name = "digest-" + hashlib.sha1(json.dumps(label).encode()).hexdigest()[:10] + ".mp4"
         if not (out / name).exists():
-            movie.make(dr, out, media_map, size, out / "digest.tmp.mp4")
+            movie.make(dr, out, media_map, size, out / "digest.tmp.mp4", sound.Track(has["voice"], has["bgm"], dr.get("yomi", [])))
             (out / "digest.tmp.jpg").replace((out / name).with_suffix(".jpg"))
             (out / "digest.tmp.mp4").replace(out / name)
         keep |= {name, name[:-3] + "jpg"}
-        store.update(mid, status="ready", progress=1, media=media_map, digest=name)
+        store.update(mid, status="ready", progress=1, media=media_map, digest=name, digest_sound=has)
         if not store.load(mid).get("render_wanted"):
             for f in out.iterdir():
                 if f.is_file() and f.name not in keep:

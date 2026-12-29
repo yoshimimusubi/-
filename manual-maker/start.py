@@ -32,6 +32,9 @@ def main():
         subprocess.run([str(python), "-m", "pip", "install", "-q", "-r", str(HERE / "requirements.txt")], check=True)
         mark.write_bytes(need)
 
+    if not (HERE / "voice" / "voice.vvm").exists():
+        print("読み上げの声（VOICEVOX・約95MB）を、起動したあと自動で取得します。使うときの決まりは voice/TERMS.txt", flush=True)
+
     lan = "--lan" in sys.argv
     url = f"http://localhost:{PORT}/admin"
     print(f"\n  管理画面: {url}\n  止めるとき: この画面で Ctrl+C", flush=True)

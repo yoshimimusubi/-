@@ -1,7 +1,8 @@
 """やわらかい解説動画を作る。
 
 表紙 → 使う物 → 手順ごとに「やること」と「チェックポイント」 → おわり、の順。
-使うのは、顔や名札をぼかしたあとの写真と短い動画だけ。音は入れない。
+使うのは、顔や名札をぼかしたあとの写真と短い動画だけ。読み上げの声と BGM を重ねる（sound.py）。
+場面の長さは、声があれば読み上げに、なければ文字を読む速さに合わせる。
 """
 import re
 import subprocess
@@ -13,14 +14,15 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from . import media
+from . import media, sound, voice
 
 FPS = media.FPS
 FONTS = Path(__file__).parent / "fonts"
 INK, SUB, GREEN, SUN, CORAL, WHITE = "#4a3f35", "#75685b", "#2f7d5b", "#ffd86b", "#f6a48c", "#ffffff"
 READ = 8.0  # 1 秒に読む文字数の目安
 FADE = 8    # 場面の変わり目を重ねるコマ数
-VERSION = "soft2"  # 見た目を変えたら上げる（前に作った動画も、次に開いて直したときに作り直される）
+VERSION = "soft3"  # 見た目を変えたら上げる（前に作った動画も、次に開いて直したときに作り直される）
+CALM, ASK = "覚えてこなくて大丈夫。気楽に見てくださいね", "分からないことは、当日いつでも職員に聞いてくださいね"
 _phrases = budoux.load_default_japanese_parser()
 
 
@@ -317,25 +319,89 @@ class Stage:
         return out
 
 
+# --- 読み上げる文 ---
+def _stop(x):
+    x = x.strip()
+    return x if not x or x[-1] in "。！？" else x + "。"
+
+
+def _sentences(s):
+    return [x for x in re.findall(r"[^。]+。?", s["text"].strip()) if x.strip("。 ")] or [s["title"]]
+
+
+def _fine(checks) -> list[str]:
+    """「〜ている」という目印を、「〜ていれば、大丈夫です」と声をかける形にする。"""
+    out = []
+    for i, x in enumerate(checks):
+        if i < len(checks) - 1 and x.endswith(("いる", "ある")):
+            out.append(x[:-1] + ("て、" if x.endswith("いる") else "って、"))
+        elif x.endswith("る"):
+            out.append(x[:-1] + "れば、大丈夫です。")
+        elif x.endswith("ない"):
+            out.append(x[:-1] + "ければ、大丈夫です。")
+        else:
+            out.append(_stop(x) + "これで、大丈夫です。")
+    return out
+
+
+def _cover_says(d):
+    return [_stop(x) for x in (d["title"], d["lead"], CALM) if x.strip()]
+
+
+def _things_says(items):
+    return ["使う物は、" + "、".join(i["name"].strip() for i in items) + "です。"]
+
+
+def _check_says(s):
+    return _fine(s.get("checks", [])) + [_stop(s["caution"])] * bool(s["caution"].strip())
+
+
+def _end_says(d):
+    return [_stop(x) for x in ("これで、ひととおりです", d["done_when"], ASK.replace("当日", "当日、")) if x.strip()]
+
+
+def _items(d):
+    return [i for i in d["items"] if i["name"].strip()][:5]
+
+
+def narration(d: dict) -> list[str]:
+    """動画で読み上げる文の全部。"""
+    out = _cover_says(d) + (_things_says(_items(d)) if _items(d) else [])
+    for s in d["steps"]:
+        out += [_stop(x) for x in _sentences(s)] + _check_says(s)
+    return out + _end_says(d)
+
+
+def beats(snd, says, silent, total, first=.4, gap=.28, tail=.7):
+    """順に読み上げて、(それぞれを画面に出す時刻, 場面の長さ) を返す。声がなければ、決めてある時刻のまま。"""
+    if not snd.voiced:
+        return silent, total
+    starts, t = [], first
+    for x in says:
+        starts.append(t)
+        t = snd.put(t, x) + gap
+    return starts, max(2.6, t - gap + tail)
+
+
 # --- 場面。どれも (コマを順に返すもの) ---
-def _cover(st: Stage, d: dict):
+def _cover(st: Stage, d: dict, snd):
     y = st.h * (.27 if st.tall else .13)
     face = st.face(st.cx, y + 66, 66)
     title, y2 = st.words(y + 168, d["title"], (68, 62, 56, 50, 44, 38), 3 if st.tall else 2)
     lead, y3 = st.words(y2 + 14, d["lead"], (34, 32, 30, 27), 3, bold=False, fill=SUB) if d["lead"] else (None, y2)
-    calm = st.pill(max(y3 + 44, st.h * (.74 if st.tall else .8)), "覚えてこなくて大丈夫。気楽に見てくださいね", 27)
-    for i in range(int(3.6 * FPS)):
+    calm = st.pill(max(y3 + 44, st.h * (.74 if st.tall else .8)), CALM, 27)
+    at, total = beats(snd, _cover_says(d), [.25, .6, 1.1] if lead else [.25, 1.1], 3.6)
+    for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
         face.put(img, ease(t / .3), -7 * np.sin(t * 3.2), pop(t / .5))
-        rise(title, img, t, .25)
+        rise(title, img, t, min(at[0], .25))
         if lead:
-            rise(lead, img, t, .6)
-        rise(calm, img, t, 1.1)
+            rise(lead, img, t, at[1])
+        rise(calm, img, t, at[-1])
         yield img
 
 
-def _things(st: Stage, items: list[dict]):
-    items = [i for i in items if i["name"].strip()][:5]
+def _things(st: Stage, items: list[dict], snd):
     w = 620 if st.tall else 820
     y, rows = 0, []
     for it in items:
@@ -361,7 +427,8 @@ def _things(st: Stage, items: list[dict]):
         p.lines(92, c + s * 1.4 * len(a) + z * .72, b, g, z * 1.45, SUB, "lm")
         parts.append(Sprite(st.cx - w / 2, y0 + 18 + ry, p))
     n = sum(len(i["name"]) + len(i["place"]) for i in items)
-    for i in range(int(min(7, max(3, 1.6 + n / READ * .8)) * FPS)):
+    _, total = beats(snd, _things_says(items), [], min(7, max(3, 1.6 + n / READ * .8)))
+    for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
         rise(panel, img, t, 0)
         head.put(img, ease(t / .3), 0, pop(t / .45))
@@ -370,14 +437,19 @@ def _things(st: Stage, items: list[dict]):
         yield img
 
 
-def _explain(st: Stage, clip: Path, no, total, s):
+def _explain(st: Stage, clip: Path, no, total, s, snd):
     """動きを見せながら、やることを 1 文ずつ出す。短い動画は最後のコマで止め、長い動画は少し早回しにする。"""
-    says = [x for x in re.findall(r"[^。]+。?", s["text"].strip()) if x.strip("。 ")] or [s["title"]]
-    need = [max(1.8, len(x) / READ + .8) for x in says]
+    says = _sentences(s)
     length = media.probe(clip)["duration"]
-    total_t = max(sum(need), min(6.0, length))
+    if snd.voiced:
+        at, t = beats(snd, map(_stop, says), [], 0, .45, .4, .5)
+        total_t = max(t, min(6.0, length))
+        ends = np.array([x - .1 for x in at[1:]] + [total_t])
+    else:
+        need = [max(1.8, len(x) / READ + .8) for x in says]
+        total_t = max(sum(need), min(6.0, length))
+        ends = np.cumsum(need) * total_t / sum(need)
     speed = min(2.0, max(.8, length / total_t))
-    ends = np.cumsum(need) * total_t / sum(need)
     head, bubbles = st.head(no, total, s["title"]), [st.bubble(x) for x in says]
     frames, pos, cur = media._reader(clip, 0, min(length, total_t * speed) + .1, st.cw, st.ch), -1, None
     for i in range(int(total_t * FPS)):
@@ -398,21 +470,23 @@ def _explain(st: Stage, clip: Path, no, total, s):
         pass
 
 
-def _check(st: Stage, photo: Path, no, total, s):
+def _check(st: Stage, photo: Path, no, total, s, snd):
     img0 = cv2.resize(np.array(Image.open(photo).convert("RGB")), (st.cw, st.ch), interpolation=cv2.INTER_AREA)
     base = st.picture(img0, .22)
     st.head(no, total, s["title"]).put(base)
     parts = st.check(s.get("checks", []), s["caution"].strip())
     n = sum(map(len, s.get("checks", []))) + len(s["caution"])
-    for i in range(int(max(2.8, 1.3 + n / READ) * FPS)):
+    at, total_t = beats(snd, _check_says(s), [x for _, x in parts[1:]], max(2.8, 1.3 + n / READ), .85, .3, .7)
+    snd.chime(.12)
+    for i in range(int(total_t * FPS)):
         t, img = i / FPS, base.copy()
         parts[0][0].put(img, ease((t - .1) / .25), 0, .9 + .1 * pop((t - .1) / .45))
-        for p, at in parts[1:]:
-            rise(p, img, t, at, 14)
+        for (p, _), t0 in zip(parts[1:], at):
+            rise(p, img, t, t0 - .1, 14)
         yield img
 
 
-def _end(st: Stage, d: dict):
+def _end(st: Stage, d: dict, snd):
     done = d["done_when"].strip()
     y = st.h * (.24 if done else .3) if st.tall else 60 if done else 130
     face = st.face(st.cx, y + 58, 58)
@@ -431,48 +505,55 @@ def _end(st: Stage, d: dict):
         p.lines(w / 2, 74 + s * .75, rows, f, s * 1.5)
         parts.append(Sprite(st.cx - w / 2, y + 26, p, 10))
         y += 26 + h
-    parts.append(st.words(y + 34, "分からないことは、当日いつでも職員に聞いてくださいね", (34, 32, 30), 2, 600 if st.tall else 1000, False, SUB)[0])
-    for i in range(int((3.4 + len(done) / READ) * FPS)):
+    parts.append(st.words(y + 34, ASK, (34, 32, 30), 2, 600 if st.tall else 1000, False, SUB)[0])
+    at, total = beats(snd, _end_says(d), [.2, .6, 1.1] if done else [.2, .6], 3.4 + len(done) / READ, tail=1.8)
+    credit = st.words(st.h - (64 if st.tall else 44), f"声　{voice.CREDIT}", (22,), 1, bold=False, fill=SUB)[0] if snd.voiced else None
+    for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
         face.put(img, ease(t / .3), -7 * np.sin(t * 3.2), pop(t / .5))
-        rise(title, img, t, .2)
-        for k, p in enumerate(parts):
-            rise(p, img, t, .6 + k * .5)
+        rise(title, img, t, min(at[0], .2))
+        for p, t0 in zip(parts, at[1:]):
+            rise(p, img, t, t0)
+        if credit:
+            rise(credit, img, t, at[-1])
         yield img
 
 
 def script(d: dict) -> list:
     """動画に出る文。これが変わったら作り直す。"""
-    return [d["title"], d["lead"], d["done_when"], [[i["name"], i["place"]] for i in d["items"]],
+    return [d["title"], d["lead"], d["done_when"], [[i["name"], i["place"]] for i in d["items"]], d.get("yomi", []),
             [[s["id"], s["title"], s["text"], s["caution"], s.get("checks", [])] for s in d["steps"]]]
 
 
-def scenes(d: dict, folder: Path, files: dict, size):
+def scenes(d: dict, folder: Path, files: dict, size, snd):
     st, n = Stage(*size), len(d["steps"])
-    yield st, _cover(st, d)
-    if any(i["name"].strip() for i in d["items"]):
-        yield st, _things(st, d["items"])
+    yield st, _cover(st, d, snd)
+    if _items(d):
+        yield st, _things(st, _items(d), snd)
     for i, s in enumerate(d["steps"], 1):
-        yield st, _explain(st, folder / f"{files[s['id']]}.mp4", i, n, s)
+        yield st, _explain(st, folder / f"{files[s['id']]}.mp4", i, n, s, snd)
         if s.get("checks") or s["caution"].strip():
-            yield st, _check(st, folder / f"{files[s['id']]}.jpg", i, n, s)
-    yield st, _end(st, d)
+            yield st, _check(st, folder / f"{files[s['id']]}.jpg", i, n, s, snd)
+    yield st, _end(st, d, snd)
 
 
-def make(d: dict, folder: Path, files: dict, size, dst: Path):
-    """d は手順書の中身、files は手順ごとの写真・動画の名前、size は元の動画の大きさ。"""
-    enc, last = None, None
+def make(d: dict, folder: Path, files: dict, size, dst: Path, snd: sound.Track):
+    """d は手順書の中身、files は手順ごとの写真・動画の名前、size は元の動画の大きさ、snd は音の入れ物。"""
+    enc, last, count = None, None, 0
+    mute, wav = dst.with_suffix(".mute.mp4"), dst.with_suffix(".wav")
     try:
-        for st, frames in scenes(d, folder, files, size):
+        for st, frames in scenes(d, folder, files, size, snd):
+            snd.now = count / FPS
             if enc is None:
                 enc = subprocess.Popen([media.ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{st.w}x{st.h}",
-                                        "-r", str(FPS), "-i", "-", *media.ENC, "-an", "-f", "mp4", str(dst)], stdin=subprocess.PIPE)
+                                        "-r", str(FPS), "-i", "-", *media.ENC, "-an", str(mute)], stdin=subprocess.PIPE)
             before, img = last, None
             for i, img in enumerate(frames):
                 if before is not None and i < FADE:
                     k = (i + 1) / (FADE + 1)
                     img = cv2.addWeighted(img, k, before, 1 - k, 0)
                 enc.stdin.write(img.tobytes())
+                count += 1
             if last is None:  # 表紙を、再生前に見える絵にする
                 Image.fromarray(img).save(dst.with_suffix(".jpg"), quality=88)
             last = img
@@ -482,3 +563,10 @@ def make(d: dict, folder: Path, files: dict, size, dst: Path):
             code = enc.wait()
     if code:
         raise media.MediaError("movie encode failed")
+    if not (snd.voiced or snd.music):
+        mute.replace(dst)
+        return
+    snd.save(count / FPS, wav)
+    media.run(["-i", str(mute), "-i", str(wav), "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dst)])
+    mute.unlink()
+    wav.unlink()

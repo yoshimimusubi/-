@@ -103,7 +103,7 @@ def publish(mid: str):
         shutil.rmtree(new, ignore_errors=True)
         shutil.copytree(d / "out", new)
         _write(new / "draft.json", {
-            "draft": m["draft"], "media": m["media"], "digest": m["digest"], "facility": facilities().get(m["facility"], {}).get("name", ""),
+            "draft": m["draft"], "media": m["media"], "digest": m["digest"], "digest_sound": m.get("digest_sound"), "facility": facilities().get(m["facility"], {}).get("name", ""),
             "tall": m["video"]["h"] > m["video"]["w"], "published_at": time.time()})
         shutil.rmtree(old, ignore_errors=True)
         new.rename(old)

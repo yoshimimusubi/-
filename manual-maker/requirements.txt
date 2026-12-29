@@ -12,3 +12,8 @@ deface==1.5.0
 onnx==1.24.0
 onnxruntime==1.32.0
 imageio-ffmpeg==0.8.2
+voicevox_core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-win_amd64.whl#sha256=a3737bf3fceedabc09054dec81df1060dd675893f59883294688b67692cfa73e ; sys_platform == 'win32' and platform_machine == 'AMD64'
+voicevox_core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-macosx_11_0_arm64.whl#sha256=2849809b62374de46c93844ac57dfb5852b9b8dcb6bb0445dccdc48ea96f397a ; sys_platform == 'darwin' and platform_machine == 'arm64'
+voicevox_core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-macosx_10_12_x86_64.whl#sha256=1c439f01182ca86e8951ee31e03f1ba6f7fe18a6bab4f7aca3ba0e0ff73dc5bc ; sys_platform == 'darwin' and platform_machine == 'x86_64'
+voicevox_core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-manylinux_2_34_x86_64.whl#sha256=5b0572eee618879a5f9783415e164e27fa7ba76754b6dd008c247644c9b4cb12 ; sys_platform == 'linux' and platform_machine == 'x86_64'
+voicevox_core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.2/voicevox_core-0.17.2-cp310-abi3-manylinux_2_34_aarch64.whl#sha256=2cced1a61152b7c43c13007ba201adc8f4070dd8ffc93c90ca2752b9bff8fcc5 ; sys_platform == 'linux' and platform_machine == 'aarch64'

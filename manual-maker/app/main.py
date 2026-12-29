@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, movie, people, pipeline, store
+from . import config, draft, media, movie, people, pipeline, store, voice
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -171,7 +171,7 @@ def retry(token: str, mid: str):
 @app.get("/f/{token}/manuals/{mid}/status")
 def status(token: str, mid: str):
     m = own(token, mid)
-    return {k: m.get(k) for k in ("status", "progress", "error", "media", "digest")} | {
+    return {k: m.get(k) for k in ("status", "progress", "error", "media", "digest")} | {"made": m.get("digest_sound"),
         "busy": bool(m.get("render_busy") or m.get("render_wanted")), "warnings": draft.warnings(m["draft"]) if m["draft"] else []}
 
 
@@ -181,13 +181,13 @@ def manual_page(req: Request, token: str, mid: str):
     if m["status"] != "ready":
         return T.TemplateResponse(req, "progress.html", {"m": m, "token": token, "f": facility(token)})
     url = f"{base(req)}/m/{m['public_id']}"
-    data = {"draft": m["draft"], "media": m["media"], "digest": m["digest"], "blur": m["blur_faces"], "video": m["video"],
+    data = {"draft": m["draft"], "media": m["media"], "digest": m["digest"], "blur": m["blur_faces"], "sound": sound_of(m), "made": m.get("digest_sound"), "video": m["video"],
             "videoDeleted": m["video_deleted"], "published": m["published_at"], "url": url, "warnings": draft.warnings(m["draft"])}
     return T.TemplateResponse(req, "edit.html", {"m": m, "token": token, "f": facility(token), "data": data, "url": url})
 
 
 @app.put("/f/{token}/manuals/{mid}/draft")
-def save(token: str, mid: str, d: draft.Draft, blur: bool = True):
+def save(token: str, mid: str, d: draft.Draft, blur: bool = True, voice: bool = True, bgm: bool = True):
     with store.LOCK:
         m = own(token, mid)
         if m["status"] != "ready":
@@ -201,17 +201,22 @@ def save(token: str, mid: str, d: draft.Draft, blur: bool = True):
             s["end"] = min(max(s["end"], s["start"] + 1), s["start"] + 30, dur)
             s["photo"] = min(s["photo"], max(0, dur - .2))
             s["masks"] = [x for x in map(draft.clean_mask, s["masks"]) if x]
-        _apply(m, new, blur)
+        _apply(m, new, blur, {"voice": voice, "bgm": bgm})
     return {"warnings": draft.warnings(new)}
 
 
-def _apply(m, new, blur):
+def sound_of(m) -> dict:
+    """解説動画に入れる音。"""
+    return {"voice": True, "bgm": True} | m.get("sound", {})
+
+
+def _apply(m, new, blur, sound):
     look = lambda d: [(s["start"], s["end"], s["photo"], s["masks"]) for s in d["steps"]]
     cut = look(new) != look(m["draft"])
-    changed = cut or movie.script(new) != movie.script(m["draft"]) or blur != m["blur_faces"]
+    changed = cut or movie.script(new) != movie.script(m["draft"]) or blur != m["blur_faces"] or sound != sound_of(m)
     if cut and m["video_deleted"]:
         raise HTTPException(409, "保存期間が過ぎて動画が消えているため、写真と動画は変更できません。")
-    store.update(m["id"], draft=new, blur_faces=blur, **({"render_wanted": True} if changed else {}))
+    store.update(m["id"], draft=new, blur_faces=blur, sound=sound, **({"render_wanted": True} if changed else {}))
     if changed:
         pipeline.jobs.put(("render", m["id"]))
 
@@ -230,11 +235,12 @@ def answers(token: str, mid: str):
             new = draft.apply_answers(m["draft"])
         except draft.DraftError as e:
             raise HTTPException(502, str(e)) from e
+        new["yomi"] = voice.check(movie.narration(new), new.get("yomi", []))
     with store.LOCK:
         now = own(token, mid)
         if now["draft"] != m["draft"]:
             raise HTTPException(409, "反映している間に内容が変わりました。もう一度押してください。")
-        _apply(now, new, now["blur_faces"])
+        _apply(now, new, now["blur_faces"], sound_of(now))
     return {"draft": new, "warnings": draft.warnings(new)}
 
 
@@ -294,7 +300,7 @@ def text(req: Request, token: str, mid: str):
 @app.get("/f/{token}/manuals/{mid}/preview", response_class=HTMLResponse)
 def preview(req: Request, token: str, mid: str):
     m = own(token, mid)
-    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], tall(m), True)
+    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], tall(m), True, m.get("digest_sound"))
 
 
 # --- 来る方が見る手順書 ---
@@ -309,16 +315,16 @@ def tall(m) -> bool:
     return m["video"]["h"] > m["video"]["w"]
 
 
-def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False):
+def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False, sound=None):
     url = f"{base(req)}/m/{pid}"
-    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall,
+    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall, "sound": sound or {}, "credit": voice.CREDIT,
                                                    "preview": is_preview, "qr": segno.make(url, error="m").svg_data_uri(border=1)})
 
 
 @app.get("/m/{pid}", response_class=HTMLResponse)
 def manual(req: Request, pid: str):
     p, folder = store.public(pid)
-    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid, p.get("tall", False))
+    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid, p.get("tall", False), False, p.get("digest_sound"))
 
 
 @app.get("/m/{pid}/media/{name}")

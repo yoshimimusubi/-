@@ -112,7 +112,7 @@ checks は「こうなっていれば大丈夫」という目印です。来た�
 
 # 質問の数
 questions は、来た人が当日困ること・安全・個人情報に関わるものから大事な順に、全部で6個までにする。忙しい職員が答えるので、似た質問はまとめ、答えがなくても困らないものは聞かない。
-公開する動画は音なしなので、音声に名前が入っていることは知らせなくてよい。
+撮ったときの音声は公開しないので、音声に名前が入っていることは知らせなくてよい。
 
 # 場面の選び方
 - 話している時刻と、その動作が映っている時刻はずれることがある。写真を見て、動作が実際に映っている区間を選ぶ
@@ -280,6 +280,11 @@ class SavedQuestion(M):
     answer: str = Field("", max_length=400)
 
 
+class Yomi(M):
+    word: str = Field(max_length=30)
+    read: str = Field(max_length=60)
+
+
 class Draft(M):
     title: str = Field(min_length=1, max_length=60)
     lead: str = Field(max_length=120)
@@ -292,6 +297,7 @@ class Draft(M):
     ask: str = Field(max_length=120)
     questions: list[SavedQuestion]
     cuts: list[Cut]
+    yomi: list[Yomi] = Field(default_factory=list, max_length=40)  # 読み上げの読み方
 
 
 CARE = re.compile(r"着替え|更衣|入浴|排泄|排せつ|トイレ(?:介助|誘導)|おむつ|オムツ|食事介助|移乗|車いす(?:介助|へ移)|服薬|投薬|お薬|血圧|体位")
@@ -307,7 +313,7 @@ def warnings(d: dict) -> list[str]:
             out.append(f"手順{i}に「{w[0]}」とあります。体に触れる介助や服薬に関わる仕事はお願いできません。")
     if w := CARE.search(d["scope"]):
         out.append(f"お願いする範囲に「{w[0]}」とあります。体に触れる介助や服薬に関わる仕事はお願いできません。")
-    body = json.dumps({k: v for k, v in d.items() if k not in ("questions", "cuts")}, ensure_ascii=False)
+    body = json.dumps({k: v for k, v in d.items() if k not in ("questions", "cuts", "yomi")}, ensure_ascii=False)
     for w in sorted({m[0] for m in NAME.finditer(body) if not any(m[1].endswith(n) for n in NOT_NAME)}):
         out.append(f"「{w}」は個人の名前ではありませんか。名前なら役割（職員など）に直してください。")
     if not d["ask"].strip():

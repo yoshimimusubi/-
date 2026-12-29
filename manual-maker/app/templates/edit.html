@@ -12,13 +12,17 @@
 <section><h2>はじめに</h2><div class="fields" id="head"></div></section>
 <section><h2>手順</h2><p>文は直接なおせます。写真を押すと、別の瞬間に変えたり、見せたくない所をぼかしたりできます。</p><ol id="steps"></ol><button class="btn" id="add">手順を足す</button></section>
 <section><h2>おわりに</h2><div class="fields" id="foot"></div></section>
+<section><h2>解説動画の声と音楽</h2><p>手順書の文を、合成の声が読み上げます。撮ったときの声は使いません。</p>
+<label class="check"><input type="checkbox" id="voice">読み上げの声を入れる</label><label class="check"><input type="checkbox" id="bgm">音楽を入れる</label>
+<p class="hint" id="novoice" hidden>読み上げの部品が用意できていないため、いまの動画には声が入っていません。インターネットにつないで、手順書メーカーを起動しなおしてください。</p>
+<div class="fields" id="yomi"></div></section>
 <section><h2>手順書に入れなかった部分</h2><p>動画にあったけれど、外したものです。必要なら手順に足してください。</p><ul class="rows" id="cuts"></ul>
 <label class="check"><input type="checkbox" id="blur">顔と名札を自動でぼかす</label></section>
 
 <section class="publish" id="publish"><h2>公開する</h2>
 <div id="warn"></div>
 <label class="check"><input type="checkbox" class="pc">手順と注意が、実際のやり方と合っている</label>
-<label class="check"><input type="checkbox" class="pc">写真と動画に、顔や名前が映っていない（「見え方を確かめる」で最後まで見た）</label>
+<label class="check"><input type="checkbox" class="pc">写真と動画に、顔や名前が映っていない（「見え方を確かめる」で最後まで見て、読み上げも聞いた）</label>
 <label class="check"><input type="checkbox" class="pc">体に触れる介助や、服薬に関わる仕事が入っていない</label>
 <button class="primary" id="pub">公開する</button><p id="pmsg" role="status"></p>
 <div id="done" hidden><p>この手順書は公開中です。リンクを知っている人だけが見られます。</p><p><a class="url" href="{{ url }}" target="_blank">{{ url }}</a></p>
