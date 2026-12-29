@@ -1,252 +1,119 @@
-// 切り紙アニメ「まちの毛糸」。手をかりたい人と手をかせる人を1本の毛糸がつなぎ、町じゅうに明かりがともるまで。
-// 絵はすべてここで描く。FILM.draw(ctx, 幅, 高さ, 秒, 設定) は同じ秒なら同じ絵になる（画面・動画・紙面で共通）。
-const FILM = (() => {
-  const DUR = 31, AT = [0, 5, 10, 16.5, 21.5, DUR];
-  const CAPS = ['ちょっと、手をかりたい。', 'ちょっとなら、手をかせる。', '資格がなくても、空いた時間だけでも。', 'お礼は、「ありがとう」と謝礼。', '電気や水道のように、', '助け合いも、まちのインフラ。'], BADGE = '有償ボランティア';
-  const PALS = [
-    { name: 'えほん', sky: '#bfe5ee', sun: '#ffc531', hill: ['#8fcfa6', '#5fb58b'], land: '#3f9a78', wall: '#ffc94d', wall2: '#ffb52e', mid: '#78c6b4', mid2: '#64b5a3', thanks: ['#ffd8d2', '#ffc7bf'], night: ['#2c3d74', '#24325f', '#1c2750'], yarn: '#e8452c', house: ['#fff3dc', '#ff9f80', '#8ed1d8', '#ffd35c', '#f6a9bd', '#a9d99b'], roof: ['#d94f3a', '#2f6f8f', '#e58a2b', '#4b7f5c', '#8a5aa8'] },
-    { name: 'さくら', sky: '#fbdbe4', sun: '#ff8f7a', hill: ['#f3a9bd', '#e2809d'], land: '#b95479', wall: '#ffd9b0', wall2: '#ffc68c', mid: '#c9b6e6', mid2: '#b7a0dc', thanks: ['#fff0c9', '#ffe3a1'], night: ['#5a3a72', '#4a2f61', '#38234c'], yarn: '#d3315c', house: ['#fff5ec', '#ffb9a3', '#c6d8f5', '#ffe08f', '#f5b7cf', '#d9c7ef'], roof: ['#c9446a', '#7d5ba6', '#ef8a62', '#5a78b0', '#a34b83'] },
-    { name: 'ソーダ', sky: '#cdeef7', sun: '#ffe14d', hill: ['#7fc6e8', '#4aa3d6'], land: '#2a78b0', wall: '#9fe0dc', wall2: '#7bd0cb', mid: '#ffd66b', mid2: '#fcc53f', thanks: ['#d9f3e4', '#bfe9d1'], night: ['#1f4f86', '#184172', '#11325b'], yarn: '#ff5a3c', house: ['#f7fbff', '#ffb38a', '#a8e0ea', '#ffe27a', '#ffb7c5', '#b4e3b8'], roof: ['#1f77b4', '#ff7f50', '#2a9d8f', '#e9b22e', '#5d6fc4'] },
-    { name: 'もり', sky: '#e6edc9', sun: '#f2a53a', hill: ['#a9c77b', '#7faa58'], land: '#4f7d45', wall: '#e9c48d', wall2: '#ddb071', mid: '#8fb996', mid2: '#7aa883', thanks: ['#fbe3c0', '#f6d3a0'], night: ['#29473f', '#213b34', '#182d28'], yarn: '#c8452a', house: ['#fbf4e2', '#e8a27c', '#a7c9c0', '#edc965', '#dfa99b', '#b9cf9a'], roof: ['#8c4a32', '#3f6b57', '#c9782f', '#5d6b3a', '#7a5a45'] },
-  ];
-  const TAU = Math.PI * 2, c01 = x => x < 0 ? 0 : x > 1 ? 1 : x, seg = (t, a, b) => c01((t - a) / (b - a)), io = x => x * x * (3 - 2 * x), back = x => { x = c01(x) - 1; return x * x * (2.4 * x + 1.4) + 1; }, mix = (a, b, x) => a + (b - a) * x;
-  const R = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-  let c, Z, tq, T, P, V; // 描画先 / 1単位の画素数 / コマ撮りの秒 / なめらかな秒 / 色 / 画面
-  const jit = (n, a = .012) => (R(n + Math.floor(tq * 4) * 3.7) - .5) * 2 * a; // 紙がこまかく動く
-  const pool = []; let used = 0;
+// 助け合いのアニメ（手描き）。黄緑の線が、人と町をつないでいく40秒。絵の部品は js/pen.js、切り紙のほうは js/cut.js。
+const SKETCH = (() => {
+  const DUR = 40, AT = [0, 5.5, 11, 23, 29.5, DUR], TR = .6, STILL = [4.7, 10.3, 12.9, 28.7, 38.4], CAP_AT = [4.7, 10.3, 12.9, 28.7, 33.6, 38.4];
+  const { seg, io, back, mix, out, R, C, PALS } = PEN, blob = (...a) => PEN.blob(...a), sin = Math.sin, abs = Math.abs; let c, V, T, pal;
+  const words = (s, ...a) => V.words && PEN.word(s, ...a); // 絵の中の小さな言葉。訳した手順書では出さない
+  const paper = () => { c.fillStyle = pal.paper; c.fillRect(-50, -50, V.W + 100, V.H + 100); };
+  const land = (y, p = 1, x0 = -40, x1 = V.W + 40) => { c.fillStyle = pal.wash; c.fillRect(x0, y, (x1 - x0) * p, V.H - y + 60); PEN.ground(x0, x1, y, p, Math.round(y)); };
+  const up = (m = 1) => [m * 96, -158]; // 上げた手
+  const bubble = (s, x, y, z, p) => { if (!V.words || p <= 0) return; const w = tw(s, `400 ${z}px ${PEN.font}`) + 64; PEN.pop(x, y, seg(p, 0, .3), () => PEN.edged(() => PEN.ink(PEN.P().M(-w / 2 + 30, -40).L(w / 2 - 30, -40).q(w / 2, -40, w / 2, 0).q(w / 2, 40, w / 2 - 30, 40).L(24, 40).L(8, 70).L(-14, 40).L(-w / 2 + 30, 40).q(-w / 2, 40, -w / 2, 0).q(-w / 2, -40, -w / 2 + 30, -40).z(), C.wht, { w: 5 }))); PEN.word(s, x, y, z, { p: seg(p, .2, 1), halo: 0 }); };
 
-  /* ---- 紙 ---- */
-  const shade = (d = 1, a = .26) => { c.shadowColor = `rgba(38,22,24,${a})`; c.shadowBlur = 9 * Z * d; c.shadowOffsetX = 3 * Z * d; c.shadowOffsetY = 6 * Z * d; }, flat = () => { c.shadowColor = '#0000'; };
-  const poly = (pts, seed = 0, j = 0) => { const p = new Path2D(); pts.forEach(([x, y], i) => { const X = x + (R(seed + i) - .5) * j, Y = y + (R(seed + i + 50) - .5) * j; i ? p.lineTo(X, Y) : p.moveTo(X, Y); }); p.closePath(); return p; };
-  const rr = (x, y, w, h, r) => { const p = new Path2D(); p.roundRect(x, y, w, h, r); return p; }, el = (x, y, a, b = a, q = 0) => { const p = new Path2D(); p.ellipse(x, y, a, b, q, 0, TAU); return p; }, ln = (...a) => { const p = new Path2D(); p.moveTo(a[0], a[1]); if (a.length === 4) p.lineTo(a[2], a[3]); else p.quadraticCurveTo(a[2], a[3], a[4], a[5]); return p; };
-  const heart = (x, y, s) => { const p = new Path2D(); p.moveTo(x, y + s * .82); p.bezierCurveTo(x - s * 1.35, y - s * .1, x - s * .82, y - s * .98, x, y - s * .38); p.bezierCurveTo(x + s * .82, y - s * .98, x + s * 1.35, y - s * .1, x, y + s * .82); p.closePath(); return p; };
-  const star = (x, y, r, n, k = .5, a = 0) => { const p = new Path2D(); for (let i = 0; i < n * 2; i++) { const q = a + i * Math.PI / n, m = i % 2 ? r * k : r; p[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * m, y + Math.sin(q) * m); } p.closePath(); return p; };
-  const cut = (p, f, d = 1, a) => { shade(d, a); c.fillStyle = f; c.fill(p); flat(); c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.6; c.stroke(p); }; // 切り口が白く光る
-  const at = (x, y, fn, s = 1, r = 0) => { c.save(); c.translate(x, y); if (r) c.rotate(r); if (s !== 1) { c.scale(s, s); } const z = Z; Z *= Math.abs(s); fn(); Z = z; c.restore(); };
-  const pop = (x, y, p, fn, r = 0, s = 1) => { if (p <= 0) return; at(x, y, fn, Math.max(.001, back(p)) * s, r + (1 - c01(p)) * .5); };
-  /** 白いふちを残して切りぬいた人や物。1枚の紙として影を落とす */
-  function sticker(x, y, s, box, fn, o = {}) {
-    if (s <= 0) return;
-    const [bx, by, bw, bh] = box, k = Math.min(3, Z * s), cv = pool[used] ||= document.createElement('canvas'); used++;
-    const w = Math.ceil(bw * k), h = Math.ceil(bh * k); if (w < 2 || h < 2) return; if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
-    const g = cv.getContext('2d'), L = []; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, -bx * k, -by * k); g.lineJoin = g.lineCap = 'round';
-    fn({ f: (p, col) => L.push([p, col, 0, 1]), s: (p, col, lw) => L.push([p, col, lw, 1]), in: (p, col, lw = 0, a = 1) => L.push([p, col, lw, 0, a]) });
-    const e = o.edge ?? 9; g.strokeStyle = g.fillStyle = o.ec || '#fffdf6';
-    if (e) for (const [p, , lw, out] of L) if (out) { g.lineWidth = lw + e * 2; g.stroke(p); if (!lw) g.fill(p); }
-    for (const [p, col, lw, , a] of L) { g.globalAlpha = a ?? 1; if (lw) { g.strokeStyle = col; g.lineWidth = lw; g.stroke(p); } else { g.fillStyle = col; g.fill(p); } } g.globalAlpha = 1;
-    c.save(); c.translate(x, y); c.rotate((o.rot || 0) + jit(o.seed || 1, .01)); if (o.flip) c.scale(-1, 1); shade(o.depth || 1.1, .3); c.drawImage(cv, 0, 0, w, h, bx * s, by * s, bw * s, bh * s); c.restore();
-  }
-
-  /* ---- 人 ---- */
-  const CAST = {
-    staff: { hair: 'bun', hc: '#6b4230', top: '#2f9f8a', apron: '#fff0c2', leg: '#3a4a6b' }, gran: { hair: 'puff', hc: '#ece8f2', top: '#b497e0', glasses: 1, leg: '#7a6aa0', old: 1 }, gramp: { hair: 'side', hc: '#e3e3e6', top: '#6c9ad1', brow: 1, leg: '#6b5a4a', old: 1 },
-    student: { hair: 'short', hc: '#30304a', top: '#ff7550', leg: '#33507d' }, mama: { hair: 'bob', hc: '#8a5436', top: '#f3bb2d', leg: '#5a7a5a' }, work: { hair: 'part', hc: '#3a3340', top: '#eef3fa', tie: '#d8483a', leg: '#39425c' }, pony: { hair: 'pony', hc: '#b35f34', top: '#f084a8', leg: '#4d6fa8' }, curl: { hair: 'curl', hc: '#4a3128', skin: '#e9b088', top: '#5fae6b', leg: '#5a4a6b' },
-  };
-  /** 足もとが (x, y)。armL / armR は、下向きが 0、横が 1.57、上が 3.1 */
-  function person(who, x, y, s, o = {}) {
-    const q = { ...CAST[who], ...o }, sk = q.skin || '#ffd8bb', sit = q.sit, bust = q.bust, step = q.walk ? Math.sin(q.walk * TAU) : 0, seed = q.seed || who.length * 7 + who.charCodeAt(0), bob = (q.walk ? Math.abs(step) * -9 : 0) + (q.hop || 0) * -1;
-    const blink = R(Math.floor(tq * 4) + seed) > .93, hy = -262 + (sit ? 34 : 0), by = sit ? 34 : 0, lx = q.look || 0;
-    sticker(x, y + bob * s, s, [-190, -430, 380, 460], K => {
-      if (q.chair) { for (const m of [-1, 1]) { K.s(el(m * 86, -58, 15, 58), '#4d5b78', 13); K.f(el(m * 86, -58, 6, 44), '#c9d3e6'); } K.f(rr(-74, -200, 148, 150, 26), '#5e79b5'); }
-      if (!bust) for (const m of [-1, 1]) { const a = sit ? 0 : step * m * 20, ly = sit ? -64 : -92; K.s(ln(m * 24, ly, m * 25 + a * .4, ly + 40, m * 26 + a, -16), q.leg, 30); K.f(el(m * 30 + a, -8, 24, 13), q.shoe || '#5a3d35'); }
-      if (q.hair === 'pony') K.s(ln(52, hy - 34, 108, hy - 20 + step * 8, 96 + jit(seed, 6), hy + 44), q.hc, 34);
-      if (q.hair === 'bob') K.f(rr(-86, hy - 66, 172, 142, 62), q.hc); if (q.hair === 'bun') K.f(el(0, hy - 86, 34, 30), q.hc);
-      if (q.hair === 'puff') for (let i = 0; i < 9; i++) { const a = Math.PI * (.93 + i * .143); K.f(el(Math.cos(a) * 74, hy - 8 + Math.sin(a) * 66, 29), q.hc); }
-      if (q.hair === 'curl') for (let i = 0; i < 11; i++) { const a = Math.PI * (.84 + i * .132); K.f(el(Math.cos(a) * 74, hy + Math.sin(a) * 62, 27), q.hc); }
-      const body = new Path2D(); body.moveTo(-44, -192 + by); body.quadraticCurveTo(0, -206 + by, 44, -192 + by); body.quadraticCurveTo(62, -130 + by, 64, -78 + by); body.quadraticCurveTo(0, -62 + by, -64, -78 + by); body.quadraticCurveTo(-62, -130 + by, -44, -192 + by); K.f(body, q.top);
-      if (q.apron) { K.in(rr(-36, -164 + by, 72, 88, 14), q.apron); K.in(heart(0, -124 + by, 13), '#ef6a55'); } if (q.tie) K.in(poly([[-9, -194 + by], [9, -194 + by], [13, -132 + by], [0, -116 + by], [-13, -132 + by]]), q.tie);
-      if (q.old) { K.in(ln(0, -190 + by, 0, -78 + by), '#ffffff', 5, .6); for (const d of [0, 1, 2]) K.in(el(12, -162 + by + d * 30, 4.5), '#fff'); }
-      const arm = (m, a, bend = .35) => { const X = m * 46, Y = -172 + by, L = q.len || 47, ex = X + m * Math.sin(a - bend) * L, ey = Y + Math.cos(a - bend) * L, hx = ex + m * Math.sin(a + bend) * L, hY = ey + Math.cos(a + bend) * L; const p = new Path2D(); p.moveTo(X, Y); p.quadraticCurveTo(ex, ey, hx, hY); K.s(p, q.top, 28); K.f(el(hx, hY, 16), sk); return [hx, hY]; };
-      const front = [() => arm(-1, q.armL ?? .3, q.bendL), () => arm(1, q.armR ?? .3, q.bendR)]; if (!q.hold) front.forEach(f => f());
-      for (const m of [-1, 1]) K.f(el(m * 77, hy + 8, 14, 17), sk); K.f(el(0, hy, 78, 72), sk);
-      const cap = new Path2D(), top = hy - 78; const H = q.hair;
-      if (H === 'side') { for (const m of [-1, 1]) K.f(el(m * 72, hy - 10, 18, 30), q.hc); }
-      else if (H !== 'puff') { cap.moveTo(-82, hy - 2); cap.bezierCurveTo(-86, top - 14, 86, top - 14, 82, hy - 2); if (H === 'part') cap.bezierCurveTo(70, hy - 30, 20, hy - 34, -30, hy - 52), cap.bezierCurveTo(-46, hy - 40, -68, hy - 30, -82, hy - 2); else if (H === 'short') { cap.lineTo(66, hy - 30); cap.lineTo(44, hy - 18); cap.lineTo(24, hy - 36); cap.lineTo(0, hy - 18); cap.lineTo(-22, hy - 36); cap.lineTo(-46, hy - 18); cap.lineTo(-66, hy - 32); } else if (H === 'curl') { for (let i = 0; i < 5; i++) cap.quadraticCurveTo(74 - i * 33, hy - 14, 60 - i * 33, hy - 32); } else { cap.bezierCurveTo(72, hy - 44, 20, hy - 42, 6, hy - 50); cap.bezierCurveTo(-10, hy - 34, -66, hy - 38, -82, hy - 2); } cap.closePath(); K.f(cap, q.hc); }
-      if (H === 'short') K.in(ln(-40, top + 18, 0, top + 2, 36, top + 14), '#fff', 6, .16); else if (H !== 'side') K.in(ln(-44, hy - 56, -10, hy - 72, 30, hy - 64), '#fff', 7, .25);
-      const E = '#3a2a2a'; for (const m of [-1, 1]) {
-        const ex = m * 28 + lx * 7, ey = hy + 6; if (blink || q.joy) K.in(ln(ex - 10, ey + (q.joy ? 4 : 0), ex, ey + (q.joy ? -9 : 5), ex + 10, ey + (q.joy ? 4 : 0)), E, 5.5); else { K.in(el(ex, ey, 7.5, 9.5), E); K.in(el(ex + 2.5, ey - 3.5, 2.8), '#fff'); }
-        K.in(el(m * 47 + lx * 4, hy + 27, 13, 9), '#ff8d7e', 0, .55); if (q.brow || q.worry) K.in(ln(ex - 11, ey - (q.worry && m > 0 ? 24 : 18) + (q.worry && m < 0 ? 2 : 0), ex + 11, ey - (q.worry && m > 0 ? 18 : 20) - (q.worry && m < 0 ? 4 : 0)), q.brow ? '#cfcfd4' : E, q.brow ? 7 : 4.5);
-        if (q.glasses) { K.in(el(ex, ey, 19, 18), '#6b5a7a', 4.5); K.in(ln(lx * 7 - 9, ey, lx * 7 + 9, ey), '#6b5a7a', 4.5); }
-      }
-      const mx = lx * 7, my = hy + 32; if (q.talk || q.joy) { const o2 = q.joy ? 1 : .35 + .65 * Math.abs(Math.sin(tq * 9 + seed)), m2 = new Path2D(); m2.moveTo(mx - 14, my - 3); m2.quadraticCurveTo(mx, my, mx + 14, my - 3); m2.quadraticCurveTo(mx + 10, my + 19 * o2, mx, my + 19 * o2); m2.quadraticCurveTo(mx - 10, my + 19 * o2, mx - 14, my - 3); K.in(m2, '#a8392f'); if (o2 > .6) K.in(el(mx, my + 12, 7, 4.5), '#ff9a8a'); } else if (q.worry) K.in(ln(mx - 9, my + 6, mx, my - 2, mx + 9, my + 6), E, 5); else K.in(ln(mx - 12, my - 1, mx, my + 11, mx + 12, my - 1), E, 5);
-      if (q.sweat) K.f((() => { const p = new Path2D(), X = 92, Y = hy - 36 + (tq * 2 % 1) * 16; p.moveTo(X, Y - 18); p.quadraticCurveTo(X + 16, Y + 6, X, Y + 10); p.quadraticCurveTo(X - 16, Y + 6, X, Y - 18); return p; })(), '#6cc4ee');
-      if (q.hold) { q.hold(K, by); front.forEach(f => f()); }
-    }, { seed, rot: (q.rot || 0) + step * .025, flip: q.flip, depth: q.depth });
-  }
-
-  /* ---- 小道具 ---- */
-  const towels = n => (K, by) => { for (let i = 0; i < n; i++) { const w = Math.sin(tq * 5 + i * .5) * i * .9; K.f(rr(-58 + w, -128 + by - i * 25, 116, 24, 11), ['#fff', '#ffb7a6', '#a9dbe6', '#ffe08a'][i % 4]); K.in(ln(-44 + w, -112 + by - i * 25, 44 + w, -112 + by - i * 25), '#000', 2.5, .1); } };
-  const tray = (K, by) => { K.f(rr(-78, -122 + by, 156, 15, 7), '#a8683c'); K.f(poly([[-60, -148 + by], [-8, -148 + by], [-18, -122 + by], [-50, -122 + by]]), '#e9543a'); K.in(el(-34, -148 + by, 26, 7), '#fff7e6'); K.f(rr(12, -152 + by, 40, 30, 7), '#7cc6d6'); for (const [x, p] of [[-34, 0], [32, .4]]) K.in(ln(x, -160 + by, x + 9 * Math.sin(tq * 6 + p * 9), -176 + by, x - 2, -192 + by), '#fff', 6, .85); };
-  const guitar = (K, by) => { K.f(rr(26, -162 + by, 112, 14, 6), '#7a4a2c'); K.f(rr(132, -170 + by, 26, 28, 6), '#5d3520'); K.f(el(-26, -138 + by, 46, 40), '#e59a42'); K.f(el(28, -146 + by, 34, 30), '#e59a42'); K.in(el(6, -142 + by, 13), '#7a4a2c'); K.in(ln(-44, -140 + by, 136, -155 + by), '#fff3d6', 3); };
-  const sheet = (K, by) => { K.f(poly([[-56, -150 + by], [56, -150 + by], [52, -96 + by], [-52, -96 + by]]), '#fff'); for (const d of [0, 1, 2]) K.in(ln(-36, -136 + by + d * 14, 36 - d * 16, -136 + by + d * 14), '#c5b7a5', 4); };
-  const sign = { // 紙のしるし。言葉を使わない
-    bolt: s => cut(poly([[.12, -.95], [-.62, .14], [-.08, .14], [-.2, .95], [.62, -.24], [.06, -.24]].map(([x, y]) => [x * s, y * s])), '#ffc21a', .5),
-    drop: s => { const p = new Path2D(); p.moveTo(0, -s); p.bezierCurveTo(s * .2, -s * .45, s * .72, -s * .05, s * .72, s * .3); p.arc(0, s * .3, s * .72, 0, Math.PI); p.bezierCurveTo(-s * .72, -s * .05, -s * .2, -s * .45, 0, -s); cut(p, '#3fa9e0', .5); c.strokeStyle = '#fff'; c.lineWidth = s * .13; c.lineCap = 'round'; c.globalAlpha = .7; c.stroke(ln(-s * .4, s * .38, -s * .34, s * .66, -s * .06, s * .74)); c.globalAlpha = 1; },
-    road: s => { cut(poly([[-.3, -.9], [.3, -.9], [.86, .9], [-.86, .9]].map(([x, y]) => [x * s, y * s])), '#5d6780', .5); c.fillStyle = '#fff'; for (const [y, h, w] of [[-.72, .22, .05], [-.28, .32, .075], [.3, .44, .11]]) c.fill(rr(-w * s, y * s, w * 2 * s, h * s, 2)); },
-    heart: s => { cut(heart(0, 0, s * .98), '#ef4f3f', .6); c.globalAlpha = .4; c.strokeStyle = '#fff'; c.lineWidth = s * .13; c.lineCap = 'round'; c.stroke(ln(-s * .6, -s * .16, -s * .56, -s * .5, -s * .28, -s * .52)); c.globalAlpha = 1; },
-    note: s => { c.strokeStyle = '#7b4fb0'; c.lineWidth = s * .2; c.lineCap = c.lineJoin = 'round'; c.stroke(poly([[-.3, .5], [-.3, -.7], [.6, -.9], [.6, .3], [.6, -.9], [-.3, -.7]].map(([x, y]) => [x * s, y * s]))); c.fillStyle = '#7b4fb0'; c.fill(el(-s * .52, s * .56, s * .3, s * .23, -.3)); c.fill(el(s * .38, s * .36, s * .3, s * .23, -.3)); },
-    clock: s => { c.fillStyle = '#fff'; c.strokeStyle = '#2f7f9f'; c.lineWidth = s * .2; c.fill(el(0, 0, s * .8)); c.stroke(el(0, 0, s * .8)); c.lineCap = 'round'; c.stroke(ln(0, 0, 0, -s * .46)); c.stroke(ln(0, 0, s * .34, s * .16)); },
-    broom: s => { c.strokeStyle = '#a8683c'; c.lineWidth = s * .18; c.lineCap = 'round'; c.stroke(ln(s * .7, -s * .9, -s * .1, s * .1)); c.fillStyle = '#f2b632'; c.fill(poly([[-.28, -.12], [.14, .26], [-.34, .95], [-.95, .5]].map(([x, y]) => [x * s, y * s]))); c.strokeStyle = '#e8452c'; c.lineWidth = s * .12; c.stroke(ln(-s * .34, 0, 0, s * .32)); },
-    talk: s => { c.fillStyle = '#ef6a55'; c.fill(rr(-s * .9, -s * .75, s * 1.3, s * .95, s * .35)); c.fill(poly([[-.6, .1], [-.2, .1], [-.7, .55]].map(([x, y]) => [x * s, y * s]))); c.fillStyle = '#3f9fbf'; c.fill(rr(-s * .3, -s * .1, s * 1.25, s * .85, s * .35)); c.fillStyle = '#fff'; for (const d of [-1, 0, 1]) c.fill(el(s * .32 + d * s * .32, s * .32, s * .09)); },
-    towel: s => [['#ffb7a6', .5], ['#a9dbe6', 0], ['#ffe08a', -.5]].forEach(([k, y]) => { c.fillStyle = k; c.fill(rr(-s * .85, (y - .2) * s, s * 1.7, s * .44, s * .18)); }),
-    cup: s => { c.fillStyle = '#7cc6d6'; c.fill(rr(-s * .6, -s * .2, s * 1.1, s, [s * .1, s * .1, s * .4, s * .4])); c.strokeStyle = '#7cc6d6'; c.lineWidth = s * .16; c.stroke(el(s * .6, s * .22, s * .26)); c.lineWidth = s * .13; c.lineCap = 'round'; c.strokeStyle = '#c9b7a6'; for (const x of [-.3, .15]) c.stroke(ln(x * s, -s * .4, (x + .18 * Math.sin(tq * 6 + x * 9)) * s, -s * .65, x * s, -s * .9)); },
-  };
-  const bubble = (x, y, w, h, tx, p, fn) => pop(x, y, p, () => { const b = new Path2D(); b.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * .42); b.addPath(poly([[tx - 26, h / 2 - 12], [tx + 26, h / 2 - 12], [tx * 1.25, h / 2 + 44]])); shade(1.1); c.fillStyle = '#fffdf6'; c.fill(b); flat(); fn(); }, jit(x, .012));
-  const tree = (x, y, s, p, k = 0) => { if (p > 0) at(x, y, () => { c.scale(1, Math.max(.01, back(p))); cut(rr(-9, -70, 18, 72, 4), '#8a5a3c', .7); if (k) cut(poly([[0, -210], [62, -60], [-62, -60]], x, 4), P.hill[1], .9); else { cut(el(0, -118, 58, 64), P.hill[1], .9); cut(el(-22, -136, 30, 32), P.hill[0], .3, .12); } }, s, jit(x, .012)); };
-  const cloud = (x, y, s, seed) => { const sw = Math.sin(T * .9 + seed) * .05; at(x, -20, () => { c.strokeStyle = 'rgba(90,80,90,.35)'; c.lineWidth = 2; c.stroke(ln(0, 0, 0, y)); at(0, y, () => { const p = new Path2D(); for (const [a, b, r] of [[-58, 8, 34], [-18, -14, 46], [34, -4, 38], [70, 14, 26]]) { p.moveTo(a + r, b); p.arc(a, b, r, 0, TAU); } p.roundRect(-86, 6, 176, 36, 18); shade(1.2, .2); c.fillStyle = '#fffdf6'; c.fill(p); flat(); }, s); }, 1, sw); };
-  const sun = (x, y, r) => { cut(star(x, y, r * 1.5, 14, .78, Math.floor(tq * 5) * .045), P.sun, 1, .18); cut(el(x, y, r), '#ffdf7a', .5, .14); c.strokeStyle = '#b06a12'; c.lineWidth = r * .07; c.lineCap = 'round'; for (const m of [-1, 1]) c.stroke(ln(x + m * r * .34 - 8, y - r * .02, x + m * r * .34, y - r * .16, x + m * r * .34 + 8, y - r * .02)); c.stroke(ln(x - r * .2, y + r * .26, x, y + r * .44, x + r * .2, y + r * .26)); };
-  const hills = (y, amp, col, seed, d = 1.4) => { const p = new Path2D(); p.moveTo(-40, y); for (let i = 0, n = 6; i < n; i++) { const w = (V.W + 80) / n, x = -40 + i * w; p.quadraticCurveTo(x + w / 2, y - amp * (.5 + R(seed + i)), x + w, y + (R(seed + i + 9) - .5) * amp * .3); } p.lineTo(V.W + 40, V.H + 40); p.lineTo(-40, V.H + 40); p.closePath(); cut(p, col, d); };
-
-  /** 家。lit は明かり（0〜1） */
-  function house(x, y, w, h, o, p, lit = 0, hop = 0) {
-    if (p <= 0) return; const s = o.seed || 1, n = o.cols || 2, m = o.rows || 2;
-    at(x, y - hop, () => {
-      c.scale(1, Math.max(.01, back(p))); const night = o.night, W2 = w / 2; cut(poly([[-W2, 0], [-W2, -h], [W2, -h], [W2, 0]], s, 5), o.col, 1.2);
-      if (o.stripe) { c.fillStyle = 'rgba(255,255,255,.3)'; for (let i = 0; i < 4; i++) c.fillRect(-W2 + 8 + i * w / 4, -h + 4, w / 8, h - 6); }
-      const rh = o.rh || h * .4, e = w * .1; if (o.roof === 'flat') cut(poly([[-W2 - e, -h + 6], [-W2 - e, -h - 26], [W2 + e, -h - 26], [W2 + e, -h + 6]], s, 4), o.rc, 1); else if (o.roof === 'dome') { const q = new Path2D(); q.ellipse(0, -h + 4, W2 + e * .4, rh, 0, Math.PI, TAU); q.closePath(); cut(q, o.rc, 1); } else { if (o.chim) cut(rr(W2 * .35, -h - rh * .95, 26, rh * .7, 3), '#b5654a', .7); cut(poly([[-W2 - e, -h + 8], [0, -h - rh], [W2 + e, -h + 8]], s, 5), o.rc, 1); }
-      const cw = w / (n + .4), ch = (h - (o.door === 0 ? 24 : 74)) / m; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const ww = Math.min(cw * .62, 62), wh = Math.min(ch * .68, 66), X = (i - (n - 1) / 2) * cw - ww / 2, Y = -h + 20 + j * ch, l = c01(lit * (n * m) - (R(s + i * 3 + j * 7) * n * m * .6)); if (l > 0 && night) { c.shadowColor = '#ffd75e'; c.shadowBlur = 26 * Z * l; } c.fillStyle = '#fffaf0'; c.fill(rr(X - 5, Y - 5, ww + 10, wh + 10, 7)); flat(); c.fillStyle = l > .5 ? '#ffd84f' : night ? '#45548a' : '#8cc9dc'; c.fill(rr(X, Y, ww, wh, 4)); c.strokeStyle = '#fffaf0'; c.lineWidth = 5; c.stroke(ln(X + ww / 2, Y, X + ww / 2, Y + wh)); c.stroke(ln(X, Y + wh / 2, X + ww, Y + wh / 2)); }
-      if (o.door !== 0) { cut(rr(-22, -58, 44, 58, [22, 22, 2, 2]), o.dc || '#a5583a', .4); c.fillStyle = '#ffe08a'; c.fill(el(11, -28, 4)); }
-      if (o.sign) at(0, -h - rh * .36, () => { cut(el(0, 0, 44), '#fffdf6', .6); sign.heart(27); }, o.signS || 1);
-      if (night) { c.globalAlpha = .2 * (1 - lit); c.fillStyle = '#16204a'; c.fill(poly([[-W2 - e, 0], [-W2 - e, -h - 20], [0, -h - rh], [W2 + e, -h - 20], [W2 + e, 0]])); c.globalAlpha = 1; }
-    }, 1, jit(s, .006));
-  }
-
-  /* ---- 毛糸 ---- */
-  function curve(pts, n = 18) { const o = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i - 1] || pts[i], b = pts[i], d = pts[i + 1], e = pts[i + 2] || d; for (let k = 0; k < n; k++) { const u = k / n, u2 = u * u, u3 = u2 * u; o.push([0, 1].map(q => .5 * (2 * b[q] + (d[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * d[q] - e[q]) * u2 + (3 * b[q] - a[q] - 3 * d[q] + e[q]) * u3))); } } o.push(pts[pts.length - 1]); return o; }
-  function yarn(pts, p, o = {}) {
-    if (p <= 0) return; const w = o.w || 12, q = o.raw ? pts : curve(pts); let L = 0; const acc = q.map((a, i) => i ? L += Math.hypot(a[0] - q[i - 1][0], a[1] - q[i - 1][1]) : 0), end = L * c01(p), path = new Path2D(); let x = q[0][0], y = q[0][1]; path.moveTo(x, y);
-    for (let i = 1; i < q.length; i++) { if (acc[i] <= end) { [x, y] = q[i]; path.lineTo(x, y); } else { const k = (end - acc[i - 1]) / (acc[i] - acc[i - 1] || 1); x = mix(q[i - 1][0], q[i][0], k); y = mix(q[i - 1][1], q[i][1], k); path.lineTo(x, y); break; } }
-    c.save(); c.lineCap = c.lineJoin = 'round'; if (o.glow) { c.shadowColor = '#ffd23f'; c.shadowBlur = 24 * Z; } else shade(.8, .3); c.strokeStyle = o.col || P.yarn; c.lineWidth = w; c.stroke(path); flat(); c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = w * .3; c.setLineDash([w * .5, w * .95]); c.stroke(path); c.restore();
-    if (o.ball && (p < 1 || o.keep)) ball(x, y - o.ball * .55, o.ball, end / o.ball, o.col); return [x, y];
-  }
-  const ball = (x, y, r, a, col) => at(x, y, () => { cut(el(0, 0, r), col || P.yarn, 1, .32); c.save(); c.clip(el(0, 0, r)); c.rotate(a); c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = r * .1; for (const q of [0, 1.05, 2.1]) for (const d of [-.5, 0, .5]) c.stroke(el(Math.cos(q) * d * r, Math.sin(q) * d * r, r * 1.05, r * .42, q)); c.restore(); });
-
-  /* ---- 場面 ---- */
-  const bg = col => { c.fillStyle = col; c.fillRect(-60, -60, V.W + 120, V.H + 120); };
   const S1 = t => { // 手をかりたい
-    const v = V.v, g = v ? 1320 : 690; bg(P.sky); sun(v ? 170 : 210, v ? 500 : 150, v ? 74 : 72); cloud(v ? 640 : 860, v ? 470 : 130, 1.1, 1); cloud(v ? 330 : 1420, v ? 610 : 190, .8, 3);
-    hills(v ? 1130 : g - 110, 150, P.hill[0], 3); hills(v ? 1200 : g - 20, 90, P.hill[1], 8); const X = v ? 450 : 520, p = seg(t, -.3, .4);
-    if (v) { tree(770, 1212, 1.25, seg(t, .1, .6)); tree(868, 1206, 1, seg(t, .25, .75), 1); } else { tree(X - 400, g - 10, 1.15, seg(t, .1, .6)); tree(X + 392, g - 14, 1, seg(t, .25, .75), 1); } house(v ? 372 : X, v ? 1216 : g + 6, 610, 250, { col: P.house[0], rc: P.roof[0], cols: 5, rows: 2, sign: 1, rh: 150, seed: 4, dc: P.roof[1], signS: 1.25 }, p, 0);
-    hills(v ? 1262 : g + 40, 26, P.land, 21, 1.6); const gx = v ? 270 : 1010, sx = v ? 640 : 1300, y = v ? 1500 : 716, k = v ? 1.12 : .98, u = seg(t, 1, 1.6);
-    if (u > 0) { person('gran', gx, y + (1 - back(u)) * 420, k, { chair: 1, sit: 1, armL: .5, armR: .5, look: .8 }); person('staff', sx, y + (1 - back(seg(t, 1.2, 1.8))) * 460, k, { hold: towels(4), armL: 1.05, armR: 1.05, bendL: -.75, bendR: -.75, worry: 1, sweat: 1, look: -.4, rot: Math.sin(tq * 5) * .03 }); }
-    const bx = v ? 610 : 1010, B = v ? 1.05 : 1; bubble(v ? 652 : bx, v ? 916 : 250, 380 * B, 170 * B, v ? 30 : 150, seg(t, 1.9, 2.4), () => [['towel', -112], ['cup', 0], ['broom', 112]].forEach(([n, x], i) => pop(x * B, 0, seg(t, 2.2 + i * .28, 2.55 + i * .28), () => sign[n](36 * B), jit(i, .06))));
-    const Y = v ? 1534 : 708; yarn([[v ? 300 : 1080, Y], [v ? 420 : 1180, Y + 14], [v ? 640 : 1400, Y - 8], [V.W + 60, Y + 6]], seg(t, 3.3, 4.7), { ball: 34 });
+    const v = V.v, y = v ? 1420 : 700, s = v ? 1.1 : 1.04, hy = v ? 1010 : 700, hx = v ? 450 : 350; paper(); blob(v ? 450 : 420, v ? 800 : 400, v ? 400 : 330, pal.blob, 1); if (v) { land(hy, seg(t, 0, .6)); }
+    PEN.sun(v ? 800 : 640, v ? 745 : 120, v ? .7 : .7, seg(t, .3, 1)); PEN.cloud(v ? 110 + sin(T * .4) * 20 : 130 + sin(T * .4) * 24, v ? 770 : 150, .8, seg(t, .2, .9));
+    if (!v) land(y, seg(t, 0, .6)); PEN.tree(v ? 120 : 90, hy, v ? .95 : .85, seg(t, .1, .8), 0); PEN.tree(v ? 790 : 620, hy, v ? .85 : .8, seg(t, .3, 1), 1);
+    PEN.home(hx, hy, v ? 400 : 370, v ? 200 : 210, { k: 3, n: 4, rows: 2, sign: 1, rh: 120, p: seg(t, .05, 1), col: '#fff7e6' }); if (v) land(y, seg(t, .1, .7));
+    const g = v ? [520, 742] : [1180, 1395], a = seg(t, .5, 1); if (a > 0) { PEN.man('haru', g[0], y + (1 - back(a)) * 60, s * back(a), { mood: t > 2.4 ? 'open' : 'smile', look: -.8, awake: 1, hl: t > 2.4 ? [-66, -86 + sin(T * 7) * 8] : null }); PEN.man('gen', g[1], y + (1 - back(a)) * 60, s * back(a), { sit: 1, look: -1 }); }
+    const u = seg(t, .9, 2.5), x = v ? mix(-140, 205, u) : mix(330, 810, u), w = sin(T * 13) * 5, run = u > 0 && u < 1; // お皿を山ほど抱えて走ってくる
+    if (u > 0) PEN.man('sato', x, y, s, { walk: run ? 5 : 0, run, dir: 1, look: run ? 1 : .2, mood: 'worry', sweat: 1, tilt: run ? .08 : sin(T * 6) * .05, lean: run ? .06 : 0, hl: [-34, -8, 1], hr: [34, -8, -1], hold: h => { for (let i = 0; i < 6; i++) PEN.ink(PEN.el(w * i * .5 * (run ? 1 : .55), h - 12 - i * 16, 44, 11), ['#fffef8', '#bfe4d2', '#fffef8', '#ffacce', '#fffef8', '#fbc244'][i], { w: 5 }); } });
+    const rs = v ? [[165, 520, 'tray', '配膳'], [450, 490, 'broom', 'そうじ'], [735, 520, 'guitar', '音楽']] : [[1000, 190, 'tray', '配膳'], [1230, 150, 'broom', 'そうじ'], [1460, 190, 'guitar', '音楽']];
+    rs.forEach(([X, Y, n, l], i) => PEN.ring(X, Y, 112, seg(t, 2.1 + i * .3, 3 + i * .3), () => PEN.thing(n, 0, 0), V.words && l)); bubble('だれか、いないかな', v ? 250 : 700, v ? 975 : 262, v ? 42 : 40, seg(t, 2.6, 3.5));
   };
-  const S2 = t => { // 手をかせる
-    const v = V.v; bg(P.wall); c.strokeStyle = P.wall2; c.lineWidth = 5; const bh = 58; c.beginPath(); for (let y = 0, r = 0; y < V.H; y += bh, r++) { c.moveTo(0, y); c.lineTo(V.W, y); for (let x = (r % 2) * 70; x < V.W; x += 140) { c.moveTo(x, y); c.lineTo(x, y + bh); } } c.globalAlpha = .55; c.stroke(); c.globalAlpha = 1;
-    const pos = v ? [[240, 650], [660, 650], [240, 1150], [660, 1150]] : [[230, 372], [610, 372], [990, 372], [1370, 372]], w = v ? 300 : 280, h = v ? 330 : 360, who = [['student', 'note', '#4d6fa8'], ['mama', 'clock', '#c9654a'], ['work', 'broom', '#4b8f7a'], ['curl', 'talk', '#8a68b0']];
-    pos.forEach(([x, y], i) => {
-      const t0 = .5 + i * .42, o = back(seg(t, t0, t0 + .45)), up = seg(t, t0 + .4, t0 + .8), wave = up >= 1 ? Math.sin(tq * 9 + i) * .16 : 0;
-      cut(rr(x - w / 2 - 20, y - h / 2 - 20, w + 40, h + 40, 14), '#fffaf0', 1.3); c.save(); c.clip(rr(x - w / 2, y - h / 2, w, h, 6)); c.fillStyle = who[i][2]; c.fillRect(x - w / 2, y - h / 2, w, h); c.fillStyle = 'rgba(255,255,255,.13)'; c.fill(el(x, y - 20, w * .46)); 
-      person(who[i][0], x + (i % 2 ? 26 : -26), y + h / 2 + 96 + (1 - back(seg(t, t0 + .1, t0 + .55))) * 190, .98, { bust: 1, len: 60, bendR: i % 2 ? .35 : .3 * up, bendL: i % 2 ? .3 * up : .35, armR: i % 2 ? .3 : .4 + back(up) * 1.95 + wave, armL: i % 2 ? .4 + back(up) * 1.95 + wave : .3, joy: up > .5, look: i % 2 ? -.4 : .4 });
-      c.restore();
-      for (const m of [-1, 1]) at(x + m * (w / 2 + 6), y, () => { const k = mix(1, -.24, o); c.scale(m * -(Math.abs(k) < .02 ? .02 : k), 1); cut(rr(0, -h / 2 - 6, w / 2 + 6, h + 12, 5), P.roof[i % 5], 1.2); c.fillStyle = 'rgba(0,0,0,.14)'; for (let q = 0; q < 6; q++) c.fill(rr(16, -h / 2 + 20 + q * (h - 30) / 6, w / 2 - 26, 16, 5)); });
-      cut(rr(x - w / 2 - 34, y + h / 2 + 4, w + 68, 40, 8), '#b06a45', 1); for (let q = 0; q < 5; q++) { const fx = x - w / 2 + 10 + q * (w - 20) / 4; c.strokeStyle = P.hill[1]; c.lineWidth = 8; c.stroke(ln(fx, y + h / 2 + 12, fx + jit(q + i * 5, 5), y + h / 2 - 16)); cut(star(fx, y + h / 2 - 22, 17, 6, .62, q), ['#fff', P.yarn, '#ffd35c'][(q + i) % 3], .4); }
-      pop(x + (i % 2 ? -1 : 1) * w * .36, y - h / 2 + 4, seg(t, t0 + .75, t0 + 1.1), () => { cut(el(0, 0, 46), '#fffdf6', 1); sign[who[i][1]](27); }, jit(i + 40, .05));
-    });
-    if (v) { hills(1500, 14, P.land, 51, 1.5); tree(110, 1512, .8, seg(t, .3, .8)); tree(800, 1514, .74, seg(t, .5, 1), 1); at(452, 1500, () => cat(t), 1.12); } else at(800, 640, () => cat(t), .82);
-    const L = v ? [[-50, 890], [240, 906], [660, 890], [846, 940], [872, 1150], [858, 1380], [700, 1452], [560, 1510], [640, 1560], [V.W + 60, 1546]] : [[-50, 660], [230, 640], [610, 668], [990, 640], [1370, 668], [V.W + 60, 640]]; yarn(L, seg(t, 1, 4.6), { ball: 34 });
-  };
-  const cat = () => { const w = Math.sin(tq * 3) * 18; sticker(0, 0, 1, [-120, -150, 240, 190], K => { K.s(ln(46, -8, 104, -14, 92 + w * .4, -70), '#f0a04b', 17); K.f(el(0, -24, 56, 36), '#f0a04b'); K.f(el(-34, -66, 38, 34), '#f0a04b'); for (const m of [-1, 1]) K.f(poly([[-34 + m * 32, -78], [-34 + m * 28, -116], [-34 + m * 4, -94]]), '#f0a04b'); for (const m of [-1, 1]) K.in(ln(-34 + m * 15 - 6, -66, -34 + m * 15, -60, -34 + m * 15 + 6, -66), '#4a3020', 4); K.in(poly([[-39, -56], [-29, -56], [-34, -50]]), '#e0604a'); for (const x of [-6, 14, 34]) K.in(ln(x, -56, x + 4, -40), '#c9772a', 7); for (const x of [-30, -4]) K.f(el(x, 6, 16, 10), '#fff3dc'); }, { seed: 77 }); };
-  const S3 = t => { // できることから
-    const v = V.v; bg(P.mid); c.fillStyle = P.mid2; for (let y = 0, r = 0; y < V.H + 40; y += 70, r++) for (let x = r % 2 * 60; x < V.W + 40; x += 120) c.fill(el(x, y, 9));
-    const pw = v ? 760 : 456, ph = v ? 330 : 500, pos = v ? [[450, 560], [450, 944], [450, 1328]] : [[278, 372], [800, 372], [1322, 372]], card = [P.house[3], P.house[4], P.house[2]], fl = [P.roof[2], P.roof[0], P.roof[1]];
-    const L = v ? [[-60, 470], [100, 740], [450, 752], [852, 780], [820, 1120], [450, 1136], [40, 1160], [70, 1500], [450, 1556], [V.W + 60, 1530]] : [[-60, 560], [278, 650], [540, 130], [800, 96], [1060, 640], [1322, 654], [1500, 120], [V.W + 60, 200]]; yarn(L, seg(t, .2, 5.4), { ball: 34, w: 13 });
-    pos.forEach(([x, y], i) => {
-      const t0 = .35 + i * 1.35, p = seg(t, t0, t0 + .6); if (p <= 0) return; const q = t - t0;
-      at(x, y - (1 - back(p)) * (v ? 0 : 640), () => {
-        c.strokeStyle = 'rgba(70,60,60,.35)'; c.lineWidth = 3; if (!v) for (const m of [-1, 1]) c.stroke(ln(m * pw * .3, -ph / 2, m * pw * .3, -ph * 1.6));
-        cut(rr(-pw / 2 - 16, -ph / 2 - 16, pw + 32, ph + 32, 30), '#fffaf0', 1.6); c.save(); c.clip(rr(-pw / 2, -ph / 2, pw, ph, 18)); c.fillStyle = card[i]; c.fillRect(-pw / 2, -ph / 2, pw, ph); const f = ph / 2 - (v ? 62 : 96);
-        c.fillStyle = 'rgba(255,255,255,.5)'; if (i === 0) { for (const m of [-1, 1]) at(m * pw * .27, -ph * .25, () => { c.fill(rr(-52, -46, 104, 84, 10)); c.fillStyle = P.sky; c.fill(rr(-43, -37, 86, 66, 6)); c.fillStyle = 'rgba(255,255,255,.5)'; }); } else if (i === 1) for (let k = 0; k < 7; k++) { const X = -pw / 2 + (k + .5) * pw / 7; cut(poly([[X - 24, -ph / 2 - 4], [X + 24, -ph / 2 - 4], [X, -ph / 2 + 44]]), [P.yarn, '#ffd35c', '#fff', P.roof[1]][k % 4], .5); } else for (let k = 0; k < 3; k++) at((k - 1) * pw * .28, -ph * .28 + (k % 2) * 26, () => { cut(rr(-34, -28, 68, 56, 5), '#fffaf0', .5); c.fillStyle = [P.yarn, P.hill[1], '#ffc531'][k]; c.fill(k === 1 ? star(0, 0, 18, 5, .5, -1.57) : k ? el(0, 0, 15) : heart(0, 0, 15)); });
-        cut(poly([[-pw / 2 - 20, f], [pw / 2 + 20, f - 6], [pw / 2 + 20, ph], [-pw / 2 - 20, ph]]), fl[i], 1.2); const s = v ? .98 : .92, gy = v ? ph / 2 + 44 : ph / 2 - 16, d = v ? 172 : 108;
-        if (i === 0) { const a = io(seg(q, .4, 1.7)); person('gran', d + 14, gy, s, { sit: 1, chair: 1, joy: a >= 1, look: -.8, armL: .5, armR: .4 }); person('student', mix(-pw * .72, -d + 24, a), gy, s, { walk: a < 1 ? q * 2.1 : 0, hold: tray, armL: .95, armR: .95, bendL: -.6, bendR: -.6, look: .6 }); }
-        if (i === 1) { person('gramp', -d, gy, s, { sit: 1, chair: 1, talk: Math.floor(q * 1.2) % 2 === 0, joy: 0, look: .8, armR: .9 + Math.sin(tq * 6) * .1, bendR: -.6 }); person('pony', d, gy, s, { hold: sheet, armL: .9, armR: .9, bendL: -.7, bendR: -.7, talk: Math.floor(q * 1.2) % 2 === 1, look: -.8 }); const b = Math.floor(q * 1.2) % 2; for (let k = 0; k < 3; k++) at((k - 1) * (v ? 74 : 66), v ? -40 - Math.abs(Math.sin(tq * 2.4 + k)) * 24 - (k === 1 ? 30 : 0) : -ph * .2 - Math.abs(Math.sin(tq * 2.4 + k)) * 20 - 34, () => crane(k), v ? .7 : .8); if (q > .7) pop(b ? d * .1 : -d * .1, v ? 40 : -ph * .02, .99, () => { cut(el(0, 0, 25), '#fffdf6', .8); c.fillStyle = b ? P.yarn : '#ffb52e'; c.fill(b ? heart(0, 1, 13) : star(0, 0, 16, 5, .5, -1.57)); }); }
-        if (i === 2) { person('mama', -d, gy, s, { joy: 1, look: .5, armL: 1.2 + Math.sin(tq * 12) * .22, armR: 1.2 + Math.sin(tq * 12) * .22, bendL: -.9, bendR: -.9, rot: Math.sin(tq * 6) * .05 }); person('work', d - 12, gy, s, { hold: guitar, joy: 1, armL: .75 + Math.sin(tq * 14) * .14, bendL: -.8, armR: 1.35, bendR: -.1, rot: -Math.sin(tq * 6) * .05, look: -.3 }); for (let k = 0; k < 3; k++) { const u = (q * .55 + k / 3) % 1; c.globalAlpha = Math.sin(u * Math.PI); at((k - 1) * 90 + Math.sin(u * 7) * 14, -ph * .1 - u * ph * .32, () => sign.note(20)); c.globalAlpha = 1; } }
-        c.restore();
-      }, v ? Math.max(.001, back(p)) : 1, jit(i + 60, .008) + (v ? 0 : Math.sin(T * 1.6 + i) * .008));
+
+  const S2 = t => { // 手をかせる。暮らしの中の、すきま時間
+    const v = V.v; paper(); const P4 = [['nao', 'sunup', '朝の1時間'], ['mio', 'bento', '昼休み'], ['rin', 'bag', '学校のあと'], ['joe', 'sofa', '日曜だけ']]; if (!v) { blob(800, 420, 620, pal.blob, 4); land(700); } else for (const y of [890, 1450]) { blob(450, y - 240, 340, pal.blob, y); land(y); if (y === 890) { c.fillStyle = pal.paper; c.fillRect(-50, 960, 1000, 700); } }
+    P4.forEach(([who, th, l], i) => {
+      const x = v ? [245, 655][i % 2] : 200 + i * 380, y = v ? [890, 1450][i >> 1] : 700, a = seg(t, .1 + i * .16, .6 + i * .16), h = 2.1 + i * .42, b = seg(t, h, h + .3), hop = b > 0 ? abs(sin((t - h) * 5.2)) * (t - h < 1.21 ? 46 : 0) : 0;
+      PEN.ring(x, y - (v ? 428 : 468), v ? 104 : 116, seg(t, .3 + i * .2, 1.2 + i * .2), () => PEN.thing(th, 0, 0), V.words && l);
+      if (a > 0) PEN.man(who, x, y, back(a) * (v ? .94 : 1.04), { hop, mood: b > 0 ? 'open' : 'smile', look: b > 0 ? 0 : sin(T * 1.4 + i) * .9, hr: b > 0 ? [mix(56, 98, b), mix(4, -160, back(b)), 1] : null, tilt: b > 0 ? .05 : 0 });
+      PEN.spark(x + 104, y - 256, 66, seg(t, h + .1, h + .6)); if (b > 0) words('はい！', x + (v ? 142 : 158), y - 318 + sin(T * 4 + i) * 5, 52, { p: seg(t, h + .05, h + .4), c: '#e4552f' });
     });
   };
-  const crane = k => { const f = Math.sin(tq * 7 + k) * 12, a = [P.yarn, '#3fa9e0', '#ffc531'][k]; cut(poly([[-8, 0], [44, -26], [22, 12]]), a, .5); cut(poly([[8, 0], [-44, -30], [-20, 10]]), a, .4); cut(poly([[-26, 8], [26, 8], [4, -44 - f], [-6, -10]]), a, .6); };
-  const S4 = t => { // お礼
-    const v = V.v, X = V.W / 2, Y = v ? 800 : 330, g = v ? 1550 : 728; bg(P.thanks[0]); c.fillStyle = P.thanks[1]; const a0 = Math.floor(tq * 6) * .02; for (let i = 0; i < 14; i++) { const a = a0 + i * TAU / 14; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(a) * 1900, Y + Math.sin(a) * 1900); c.lineTo(X + Math.cos(a + .22) * 1900, Y + Math.sin(a + .22) * 1900); c.fill(); }
-    const k = v ? 1.2 : 1.3, dx = v ? 200 : 372, u = back(seg(t, .15, .7)), joy = t > 2.2;
-    const W = Math.sin(tq * 9) * .1 * (joy ? 1 : 0), up = (a, b) => (1 - back(seg(t, a, b))) * 700, bk = v ? .98 : 1.12, bx = v ? 292 : 640, byy = v ? g - 236 : g - 4;
-    hills(v ? g - 262 : g - 46, 60, P.hill[0], 31); person('staff', X - bx, byy + up(.3, .85), bk, { joy, look: .7, armL: joy ? (v ? 2.62 : 2.3) + W : .3, armR: .3, len: joy ? 58 : 47, bendL: .2 }); person('pony', X + bx, byy + up(.45, 1), bk, { joy, look: -.7, armR: joy ? (v ? 2.62 : 2.3) + W : .3, armL: .3, len: joy ? 58 : 47, bendR: .2 });
-    if (v) hills(g - 40, 40, P.hill[1], 33);
-    if (t > 2.1) for (let i = 0; i < 26; i++) { const q = seg(t, 2.1 + R(i) * .3, 4.6 + R(i + 5) * 1.2); if (q <= 0 || q >= 1) continue; const a = -Math.PI / 2 + (R(i + 9) - .5) * 2.9, r = (300 + R(i + 3) * 460) * (1 - (1 - q) ** 3), x = X + Math.cos(a) * r * (v ? .72 : 1.25), y = Y + Math.sin(a) * r * .8 + q * q * 420; at(x, y, () => { const w = [P.yarn, '#ffc531', P.roof[1], '#fff', P.hill[1]][i % 5]; if (i % 3 === 0) cut(heart(0, 0, 17), w, .5); else if (i % 3 === 1) cut(star(0, 0, 18, 5, .5), w, .5); else cut(rr(-7, -15, 14, 30, 3), w, .5); }, 1, q * 8 * (R(i) - .5) + i); }
-    person('gran', X - dx, g + (1 - u) * 600, k, { joy, look: .9, armR: 1.75 + W, bendR: -.1, armL: .4 }); person('student', X + dx, g + up(.3, .85), k, { joy, look: -.9, armL: 1.75 + W, bendL: -.1, armR: .4 });
-    const e = seg(t, 1, 1.5), op = back(seg(t, 1.9, 2.4)), s = v ? 1.25 : 1.12, fl = Math.sin(T * 2.4) * 6;
-    pop(X, Y + 60 + fl, e, () => {
-      cut(poly([[-160, -96], [160, -96], [160, 100], [-160, 100]], 5, 3), '#f3c98c', 1.6); if (op > 0) { at(0, -96, () => { c.scale(1, -op); cut(poly([[-160, 0], [160, 0], [0, 118]]), '#e5b06a', .8); });
-        at(-62, -70 - op * 86, () => { cut(rr(-74, -76, 148, 176, 8), '#fffdf6', 1); at(0, -8, () => sign.heart(42 + Math.sin(tq * 8) * 3)); }, 1, -.1); [[52, 116], [104, 78], [88, 150]].forEach(([x, h], i) => at(x, -60 - back(seg(t, 2.1 + i * .16, 2.6 + i * .16)) * h, () => { cut(el(0, 0, 36), '#ffc531', .9); c.strokeStyle = '#d9920e'; c.lineWidth = 5; c.stroke(el(0, 0, 26)); c.fillStyle = '#d9920e'; c.fill(star(0, 0, 14, 5, .5, -1.57)); }, 1, jit(i + 90, .1))); }
-      cut(poly([[-160, -96], [0, 20], [160, -96], [160, 100], [-160, 100]], 5, 3), '#f7d7a3', 1); if (op <= 0) cut(poly([[-160, -96], [160, -96], [0, 26]]), '#eabb78', .8);
-      yarn([[-164, 58], [-60, 50], [60, 60], [164, 52]], 1, { w: 13 }); yarn([[0, 56], [-54, 18], [-66, 66], [0, 56], [54, 18], [66, 66], [0, 56]], 1, { w: 13 }); 
-    }, jit(3, .012), s);
-    const b = V.badge; if (b && t > 2.7) { const q = seg(t, 2.7, 2.95), z = mix(2.1, 1, q); at(X, v ? 505 : 640, () => { c.globalAlpha = q; const f = `900 ${v ? 62 : 54}px ${V.font}`; c.font = f; const w = Math.min(c.measureText(b).width, v ? 640 : 700), h = v ? 116 : 98; for (const m of [-1, 1]) cut(poly([[m * (w / 2 + 6), -h * .32], [m * (w / 2 + 104), -h * .32], [m * (w / 2 + 76), h * .14], [m * (w / 2 + 104), h * .6], [m * (w / 2 + 6), h * .6]]), '#b92f1c', .8); cut(rr(-w / 2 - 44, -h / 2, w + 88, h, 12), P.yarn, 1.3); c.setLineDash([12, 10]); c.strokeStyle = 'rgba(255,255,255,.65)'; c.lineWidth = 3; c.stroke(rr(-w / 2 - 34, -h / 2 + 10, w + 68, h - 20, 7)); c.setLineDash([]); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b, 0, 4, w); c.globalAlpha = 1; }, z, -.03 + jit(8, .006)); }
-  };
-  const TOWN = [[-.42, 0, 150, 130, 0, 0], [-.27, .02, 120, 190, 2, 1], [-.12, 0, 160, 120, 3, 2], [.05, .02, 130, 170, 4, 3], [.2, 0, 170, 126, 1, 4], [.37, .02, 128, 186, 5, 0], [-.35, 1, 170, 150, 4, 1], [-.17, 1.03, 140, 200, 1, 3], [.16, 1.03, 150, 176, 0, 1], [.35, 1, 176, 146, 2, 2]];
-  const S5 = t => { // まちのインフラ
-    const v = V.v, g = v ? 1120 : 446, X = V.W / 2, z = mix(v ? 1.35 : 1.4, 1, io(seg(T, 0, 3.6))), on = t > 5; bg(P.night[0]); for (let i = 0; i < 46; i++) { const x = R(i) * V.W, y = R(i + 70) * (v ? 1000 : 420), b = R(i + Math.floor(tq * 3)) > .25; c.fillStyle = b ? '#ffeeb0' : '#8fa0d8'; c.fill(i % 5 ? el(x, y, 3 + R(i) * 3) : star(x, y, 11, 4, .35)); }
-    at(v ? 742 : 1440, v ? 762 : 116, () => { cut(el(0, 0, 56), '#ffe9a6', 1.4); c.fillStyle = P.night[0]; c.fill(el(-24, -14, 47)); });
-    c.save(); c.translate(X, g + 200); c.scale(z, z); c.translate(-X, -g - 200); const Z0 = Z; Z *= z; const sp = v ? 1.02 * V.W * 1.0 : V.W, ry = v ? 250 : 168, k = v ? 1.04 : .92;
-    const H = TOWN.map(([x, r, w, h, a, b], i) => { const row = r >= 1 ? 1 : 0; return { x: X + x * sp * (v ? 1.02 : .98), y: g + 34 + r * ry + (row ? 0 : 0), w: w * k * (v ? .92 : 1.08), h: h * k, o: { col: P.house[a], rc: P.roof[b], roof: ['', 'flat', '', 'dome', ''][(i * 3 + 1) % 5], chim: i % 3 === 0, cols: w > 145 ? 3 : 2, rows: h > 160 ? 3 : 2, seed: i * 5 + 2, night: 1, stripe: i % 4 === 1 }, row }; });
-    const F = { x: X, y: g + 34 + ry * 1.12, w: v ? 250 : 270, h: 150 * k, o: { col: P.house[0], rc: P.roof[0], cols: 4, rows: 2, sign: 1, rh: 96, seed: 44, night: 1, signS: .92 }, row: 1 };
-    const order = [F, H[7], H[6], H[0], H[1], H[2], H[3], H[4], H[5], H[9], H[8]], n = order.length, t1 = .9, t2 = 5.1, lit = i => c01((t - (t1 + (t2 - t1) * i / n)) / .5), hop = i => { const q = (t - (t1 + (t2 - t1) * i / n)) / .4, w = on ? Math.max(0, Math.sin((t - 5) * 5 - i * .7)) * 9 : 0; return (q > 0 && q < 1 ? Math.sin(q * Math.PI) * 20 : 0) + w; }, dr = (h, i) => house(h.x, h.y, h.w, h.h, h.o, 1, lit(i), hop(i));
-    hills(g - 40, 130, P.night[1], 5); hills(g + 26, 40, P.night[2], 12); order.forEach((h, i) => h.row || dr(h, i)); hills(g + ry * .76, 46, mixc(P.land, P.night[1], .45), 17); order.forEach((h, i) => h.row && dr(h, i)); hills(g + ry * 1.28 + 14, 26, mixc(P.land, P.night[1], .18), 27);
-    const tip = (h, i) => [h.x, h.y - h.h - (h.o.roof === 'flat' ? 30 : h.o.roof === 'dome' ? h.h * .4 : (h.o.rh || h.h * .4)) - 4 - hop(i)], pts = order.map(tip), line = [[X, F.y + 10], pts[0]]; for (let i = 1; i < n; i++) { const a = pts[i - 1], b = pts[i]; line.push([(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + 14], b); } line.push([(pts[n - 1][0] + pts[0][0]) / 2, Math.max(pts[n - 1][1], pts[0][1]) + 10], pts[0]);
-    const p = seg(t, t1 - .3, t2 + .2); yarn(line, p, { w: 8, col: on ? '#ffd23f' : P.yarn, glow: on, ball: 22 }); for (let i = 0; i < n; i++) if (lit(i) > 0) pop(pts[i][0], pts[i][1], lit(i) * 1, () => cut(heart(0, 0, 15), on ? '#ffd23f' : '#fff', .5));
-    const team = ['pony', 'gramp', 'mama', 'staff', 'gran', 'student', 'curl', 'work'], fy = v ? 1568 : 730, sc = v ? .64 : .62, m = v ? 5 : 8, cast = v ? ['pony', 'gramp', 'staff', 'gran', 'student'] : team; Z = Z0; c.restore();
-    if (on) for (let i = 0; i < 26; i++) { const q = ((t - 5) * .22 + R(i)) % 1, x = R(i + 30) * V.W + Math.sin(q * 9 + i) * 30, y = q * V.H * 1.05 - 30; at(x, y, () => cut(i % 2 ? rr(-6, -11, 12, 22, 3) : heart(0, 0, 11), [P.yarn, '#ffd23f', P.house[2], '#fff', P.house[4]][i % 5], .4), 1, q * 10 + i); }
-    const G = (i) => [V.W * (.5 + (i - (m - 1) / 2) * (v ? .185 : .115)), fy]; cast.forEach((w, i) => { const u = back(seg(t, 2.6 + i * .16, 3.2 + i * .16)), [x, y] = G(i), old = CAST[w].old, j = on ? Math.max(0, Math.sin(tq * 6 - i * .8)) * 26 : 0; if (u > 0) person(w, x, y + (1 - u) * 380, sc * (v ? 1.12 : 1), { sit: old, chair: old, joy: on, armL: old ? 1.1 : 1.05, armR: old ? 1.1 : 1.05, bendL: .1, bendR: .1, hop: old ? j * .25 : j }); });
-    const four = [['bolt', 1], ['drop', 1.5], ['road', 2], ['heart', 4.7]], big = v ? 78 : 74; four.forEach(([nm, t0], i) => { const q = seg(t, t0, t0 + .55); if (q <= 0) return; const last = i === 3, x = v ? [122, 306, 490, 730][i] : X + (i - 1.5) * 232 + (last ? 24 : 0), y = v ? 520 : 170, L = y + 60, sw = Math.sin((T - t0) * 3.4) * .16 * Math.exp(-(T - t0) * .8) + Math.sin(T * 1.1 + i) * .015; at(x, -60 - (1 - back(q)) * L, () => { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.stroke(ln(0, 0, 0, L - big)); at(0, L, () => { if (last) { c.shadowColor = '#ffd23f'; c.shadowBlur = 40 * Z; c.fillStyle = '#ffd23f'; c.fill(star(0, 0, big * 1.42, 16, .84, tq * .5)); flat(); } cut(el(0, 0, big), '#fffdf6', 1.4); sign[nm](big * .6); }, last ? 1.14 + Math.sin(tq * 6) * .03 : 1); }, 1, sw); });
-  };
-  const mixc = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), k)).toString(16).padStart(2, '0')).join('');
-  const SC = [S1, S2, S3, S4, S5];
 
-  /* ---- 言葉の帯 ---- */
-  /** 読点や言葉の切れ目を選んで n 行に分ける。[行, きれいさ] */
-  function lines(s, f, n) {
-    if (/\n/.test(s)) return [s.split('\n').map(x => x.trim()).filter(Boolean), 0]; if (n === 1) return [[s], 0];
-    if (!/[ぁ-んァ-ヶ一-龠]/.test(s)) return [balance(s, f, tw(s, f) / n * 1.25), 0];
-    const g = [...s], cost = i => { const a = g[i - 1], b = g[i]; if (NO_START.test(b) || NO_END.test(a)) return 99; if (/[、。！？!?]/.test(a)) return 0; return /[ぁ-ん」）]/.test(a) && /[一-龠ァ-ヶ「（0-9]/.test(b) ? 1 : 6; };
-    let best = [[s], 1e9]; const go = (from, left, out, c0) => { if (left === 1) { const L = [...out, g.slice(from).join('')], w = L.map(x => tw(x, f)), sc = c0 * .12 + (Math.max(...w) - Math.min(...w)) / Math.max(...w) * .8; if (sc < best[1]) best = [L, sc]; return; } for (let i = from + 2; i < g.length - 1; i++) { const k = cost(i); if (k < 99) go(i, left - 1, [...out, g.slice(from, i).join('')], c0 + k); } };
-    if (g.length < 60) go(0, n, [], 0); return best[0].length > 1 ? best : [balance(s, f, tw(s, f) / n * 1.25), 0];
-  }
-  function strip(text, t, end, small) {
-    if (!text || t < 0) return; const v = V.v, max = v ? 700 : 1240; let s = v ? 76 : 72, L; for (; s >= 30; s -= 2) { const f = `900 ${s}px ${V.font}`; for (const n of v ? (s > 58 ? [1, 2] : [1, 2, 3]) : s > 50 ? [1] : [1, 2]) { L = lines(text, f, n)[0]; if (L.every(l => tw(l, f) <= max)) break; L = null; } if (L) break; } if (!L) { s = 30; L = balance(text, `900 30px ${V.font}`, max); } const f = `900 ${s}px ${V.font}`, lh = s * 1.32, w = Math.max(...L.map(l => tw(l, f)), small ? 300 : 0) + 110, sh = small ? 46 : 0, h = L.length * lh + 44 + sh, x = V.W / 2, y = v ? Math.max(212, 96 + h / 2) : Math.min(808, 884 - h / 2);
-    const i = back(seg(t, 0, .45)), o = end ? io(seg(t, end - .3, end)) : 0; c.save(); c.translate(x - (1 - i) * V.W * .8 + o * V.W * .9, y); c.rotate(jit(5, .004) - .008); const p = new Path2D(); p.moveTo(-w / 2, -h / 2); p.lineTo(w / 2, -h / 2 + 4); for (let k = 0, n = Math.round(h / 22); k < n; k++) p.lineTo(w / 2 + (k % 2 ? 0 : 13), -h / 2 + (k + .5) * h / n); p.lineTo(w / 2, h / 2); p.lineTo(-w / 2, h / 2 - 4); for (let k = 0, n = Math.round(h / 22); k < n; k++) p.lineTo(-w / 2 - (k % 2 ? 0 : 13), h / 2 - (k + .5) * h / n); p.closePath(); cut(p, '#fffdf6', 1.7, .34);
-    c.font = f; c.fillStyle = '#2b2431'; c.textAlign = 'left'; c.textBaseline = 'middle'; let k = 0; L.forEach((l, j) => { let X = -tw(l, f) / 2, pre = ''; for (const g of l) { const q = seg(t, .25 + k * .035, .6 + k * .035); k++; const gx = X + tw(pre + g, f) - tw(g, f), gy = -h / 2 + 24 + lh * (j + .5); pre += g; if (q <= 0) continue; const b = back(q); c.save(); c.translate(gx + tw(g, f) / 2, gy + (1 - b) * 30); c.scale(1, Math.max(.01, b)); c.fillText(g, -tw(g, f) / 2, 0); c.restore(); } });
-    if (small) { c.globalAlpha = seg(t, .9, 1.3); c.font = `700 32px ${V.font}`; c.textAlign = 'center'; c.fillStyle = '#6a5a62'; c.fillText(small, 0, h / 2 - 40, w - 80); c.globalAlpha = 1; } c.restore();
-  }
-
-  let grain; const paper = () => { if (grain) return grain; const g = document.createElement('canvas'); g.width = g.height = 256; const q = g.getContext('2d'), d = q.createImageData(256, 256); for (let i = 0; i < 65536; i++) { const n = 226 + (R(i * .37) - .5) * 46; d.data.set([n, n, n, 255], i * 4); } q.putImageData(d, 0, 0); q.strokeStyle = '#fff'; q.globalAlpha = .35; q.lineWidth = .7; for (let i = 0; i < 130; i++) { const x = R(i) * 256, y = R(i + 200) * 256; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(x + 9, y + (R(i + 3) - .5) * 14, x + (R(i + 7) - .5) * 34, y + (R(i + 5) - .5) * 34); q.stroke(); } return grain = g; };
-  /** o: { caps, badge, org, pal, art（言葉の帯なし）, loop（最後から最初へつなぐ）, lang } */
-  function draw(ctx, w, h, t, o = {}) {
-    const caps = o.caps || CAPS, v = h > w; c = ctx; T = t; used = 0; P = PALS[o.pal] || PALS[0]; V = { W: v ? 900 : 1600, H: v ? 1600 : 900, v, badge: o.badge ?? BADGE, font: (ALT[o.lang] || {})[F.maru] || F.maru }; Z = w / V.W;
-    c.save(); c.setTransform(Z, 0, 0, Z, 0, 0); c.lineCap = c.lineJoin = 'round'; const TR = .5; let i = AT.findIndex(a => t < a) - 1; if (i < 0) i = 4;
-    const run = (n, u) => { const keep = T; T = u; tq = Math.floor(u * 12 + 1e-6) / 12; c.save(); SC[n](tq); c.restore(); if (!o.art) { if (n < 4) strip(caps[n], tq - .35, 0); else { strip(caps[4], tq - .35, 4.15); strip(caps[5], tq - 4.7, 0, o.org); } } T = keep; };
-    const loc = t - AT[i] + (i || o.loop ? TR : 0), left = AT[i + 1] - t; run(i, loc); // すべりこむ間に動き始めているので、その分だけ進める
-    if (left < TR && (i < 4 || o.loop)) { // 次の場面の紙が、横からすべりこむ
-      const q = io(1 - left / TR), n = (i + 1) % 5, x = V.W * (1 - q) - 40 * q, e = new Path2D(), m = v ? 16 : 9; e.moveTo(V.W + 60, -60); e.lineTo(x, -60); for (let k = 0; k < m; k++) { const d = V.H / m; e.quadraticCurveTo(x - 58, (k + .5) * d, x, (k + 1) * d); } e.lineTo(x, V.H + 60); e.lineTo(V.W + 60, V.H + 60); e.closePath(); shade(3, .4); c.fillStyle = '#fffaf0'; c.fill(e); flat(); c.save(); c.translate(14, 0); c.clip(e); c.translate(x * .35, 0); run(n, TR - left); c.restore();
+  const RECS = [['レク', ['guitar', '音楽'], ['cards', 'ゲーム'], ['brush', '美容'], ['pen', '絵・工作']], ['おしゃべり', ['cup', 'お茶出し'], ['talk', '話し相手'], ['walk', '散歩'], ['clock', '見守り']], ['イベント', ['cake', '誕生会'], ['lantern', '夏祭り'], ['drum', '太鼓'], ['camera', '写真係']], ['お仕事のお手伝い', ['tray', '配膳'], ['wash', '洗い物'], ['broom', 'そうじ'], ['laptop', '事務']]];
+  const pairs = [ // それぞれの場面のまんなか。u はその場面が始まってからの秒
+    (u, x, y, s) => { PEN.man('nao', x - 118 * s, y, s, { look: 1, mood: 'smile', hr: [86, -56 + sin(T * 5) * 5], hl: [40, -26] }); PEN.man('haru', x + 118 * s, y, s, { look: -1, mood: 'joy', hl: [-86, -56 + sin(T * 5) * 5], hr: [-40, -26] }); PEN.edged(() => PEN.thing('crane', x, y - 168 * s, s * .95)); for (let i = 0; i < 3; i++) { const q = seg(u, .9 + i * .45, 2.7 + i * .45); if (q > 0 && q < 1) PEN.edged(() => PEN.thing('crane', x + (i - 1) * 250 * s * q, y - 200 * s - 330 * s * sin(q * 2.2), s * .5, (i - 1) * .3)); } },
+    (u, x, y, s) => { const b = Math.floor(T * .9) % 2; PEN.man('gen', x - 122 * s, y, s, { sit: 1, look: 1, mood: b ? 'joy' : 'smile', nod: !b, hr: [48, -56 + sin(T * 3) * 4, -1], hl: b ? [-60, -90] : null }); PEN.man('mio', x + 118 * s, y, s, { look: -1, mood: b ? 'smile' : 'open', hl: b ? null : [-74, -70 + sin(T * 7) * 8] }); PEN.edged(() => PEN.thing('cup', x - 62 * s, y - 128 * s, s * .5)); const k = (T * .9) % 1; PEN.at(x + (b ? -40 : 40) * s, y - 330 * s - k * 40, () => { c.globalAlpha *= sin(k * Math.PI); PEN.ink(PEN.heartQ(0, 0, 26 * s), C.red); }); },
+    (u, x, y, s) => { PEN.confetti(x - 420 * s, x + 420 * s, y - 620 * s, y, T, 26); PEN.man('rin', x - 128 * s, y, s, { hop: abs(sin(T * 5)) * 44, mood: 'joy', hat: '#fbc244', hl: up(-1), hr: up(1) }); const a = abs(sin(T * 7)) * 34, b = abs(Math.cos(T * 7)) * 34; PEN.man('joe', x + 128 * s, y, s, { hat: '#a5b5e0', mood: 'open', tilt: sin(T * 7) * .06, hl: [-46, -30 - a, 1], hr: [46, -30 - b, -1], hold: h => { PEN.ink(PEN.P().M(-46, h - 20).L(-40, h + 34).q(0, h + 48, 40, h + 34).L(46, h - 20).z(), C.red); PEN.ink(PEN.el(0, h - 20, 46, 14), C.cream); } }); },
+    (u, x, y, s) => { const w = sin(T * 6) * 3; PEN.man('sato', x + 126 * s, y, s, { look: -1, mood: 'joy', hl: [-70, -130 + sin(T * 7) * 10], hr: [56, 0] }); PEN.man('ken', x - 122 * s, y, s, { walk: 2.4, dir: 1, look: .8, mood: 'open', hl: [-46, -30, 1], hr: [46, -30, -1], hold: h => { PEN.at(0, h - 44 + w, () => { PEN.ink(PEN.rr(-66, 0, 132, 16, 8), C.bro); PEN.thing('cup', -30, -30, .5); PEN.ink(PEN.rr(6, -28, 46, 28, 7), C.yel, { w: 5 }); }); } }); }];
+  const S3 = t => { // できることから。四つの場面が、線の上を流れていく
+    const v = V.v, y = v ? 1420 : 700, s = v ? 1.16 : 1, k0 = Math.min(3, Math.floor(t / 3)), pan = k0 < 3 ? io(seg(t - k0 * 3, 2.55, 3)) : 0; paper(); for (const k of [k0, k0 + 1]) if (k < 4 && k - k0 - pan < 1) blob(V.W / 2 + (k - k0 - pan) * V.W, y - (v ? 330 : 300), v ? 400 : 440, k % 2 ? pal.blob : pal.wash, k * 2); land(y);
+    for (const k of [k0, k0 + 1]) {
+      const d = k - k0 - pan; if (d >= 1 || k > 3) continue; const u = t - k * 3 + (k ? .3 : 0), [name, ...rs] = RECS[k], x = V.W / 2; c.save(); c.translate(d * V.W, 0);
+      if (k === 2) { const q = PEN.P().M(-20, v ? 520 : 30).q(x, v ? 660 : 190, V.W + 20, v ? 520 : 30); PEN.line(q, 4); for (let i = 0; i < 12; i++) { const p = q.s[0][Math.floor((i + .5) / 12 * (q.s[0].length - 1))]; PEN.pop(p[0], p[1], seg(u, .1 + i * .03, .4 + i * .03), () => PEN.ink(PEN.poly(-20, 0, 20, 0, 0, 42), [C.yel, C.per, C.pink, C.lime][i % 4], { w: 4.5 }), 1, sin(T * 3 + i) * .14); } }
+      const at4 = v ? [[150, 900], [310, 655], [590, 655], [750, 900]] : [[195, 500], [390, 262], [1210, 262], [1405, 500]]; rs.forEach(([n, l], i) => PEN.ring(...at4[i], v ? 112 : 118, seg(u, .3 + i * .14, 1.15 + i * .14), () => PEN.thing(n, 0, 0), V.words && l));
+      const a = seg(u, .05, .45); PEN.at(x, y, () => pairs[k](u, 0, 0, s), [1, Math.max(.01, back(a))]);
+      if (V.words) { const ty = v ? 470 : 108, z = v ? 80 : 82, w = tw(name, `400 ${z}px ${PEN.font}`); PEN.marker(x, ty + z * .34, w + 30, 26, seg(u, .3, .7)); PEN.word(name, x, ty, z, { p: seg(u, .1, .7) }); } c.restore();
     }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.globalAlpha = .3; c.fillStyle = c.createPattern(paper(), 'repeat'); c.fillRect(0, 0, w, h); c.restore();
+  };
+
+  const coin = (x, y, r, a) => PEN.at(x, y, () => { PEN.ink(PEN.el(0, 0, r), C.yel); PEN.ink(PEN.el(0, 0, r * .62), null, { w: 4 }); PEN.line(PEN.ln(0, -r * .28, 0, r * .28), 5); }, [Math.max(.12, abs(Math.cos(a))), 1]);
+  const S4 = t => { // お礼
+    const v = V.v, y = v ? 1460 : 700, x = V.W / 2, ey = v ? 780 : 380, e = v ? 1.35 : 1.2, s = v ? .94 : 1.04; paper();
+    c.save(); c.translate(x, ey); c.rotate(T * .12); c.fillStyle = pal.wash; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 1300, i * Math.PI / 6, (i + .5) * Math.PI / 6); c.fill(); } c.restore(); blob(x, ey, v ? 380 : 330, pal.blob, 2); land(y);
+    const op = seg(t, 1.5, 1.9), l = back(seg(t, 1.8, 2.4)), joy = t > 1.9, h = i => joy ? abs(sin(T * 4.6 + i * 1.3)) * 26 : 0;
+    if (joy) PEN.confetti(v ? 40 : 200, V.W - (v ? 40 : 200), -40, y - 30, T, 34);
+    const m = v ? [118, 325, 575, 782] : [165, 372, 1228, 1435]; [['sato', -1], ['haru', -1], ['nao', 1], ['rin', 1]].forEach(([w, d], i) => { const a = seg(t, i * .08, .4 + i * .08); if (a > 0) PEN.man(w, m[i], y, s * back(a), { look: -d * .9, hop: h(i), mood: joy ? 'joy' : 'smile', ...(joy ? { hl: up(-1), hr: up(1) } : d < 0 ? { hr: [82, -70] } : { hl: [-82, -70] }) }); });
+    PEN.at(x, ey + sin(T * 2.4) * 8, () => PEN.keyed(300, () => PEN.drawn(seg(t, .15, .9), () => {
+      const back1 = () => PEN.ink(PEN.rr(-170, -96, 340, 206, 12), '#f4dfae'); back1(); if (op > .5) PEN.ink(PEN.poly(-168, -94, 0, -94 - 130 * (op * 2 - 1), 168, -94), '#f7e8c2');
+      if (l > 0 && op > .5) { [[-150, 20, 0], [148, 40, 1.4], [-96, 96, 2.2], [104, 108, 3]].forEach(([X, Y, k]) => { const q = back(seg(t, 2 + k * .1, 2.5 + k * .1)); if (q > 0) coin(X * q * 1.12, -60 - (Y + 60) * q + sin(T * 3 + k) * 6, 30 * Math.min(1, q), T * 2.2 + k); }); PEN.at(0, -30 - l * 118, () => { PEN.ink(PEN.rr(-82, -88, 164, 190, 8), C.wht); PEN.thing('heart', 0, -22, .78); }, 1, sin(T * 2) * .04); }
+      PEN.ink(PEN.P().M(-170, -94).L(0, 26).L(170, -94).L(170, 98).q(170, 110, 158, 110).L(-158, 110).q(-170, 110, -170, 98).z(), C.cream); PEN.line(PEN.ln(-166, 106, -40, 0), 4); PEN.line(PEN.ln(166, 106, 40, 0), 4);
+      if (op <= .5) { PEN.ink(PEN.poly(-168, -94, 0, 34 - op * 250, 168, -94), '#f7e8c2'); if (op < .1) PEN.at(0, 24, () => PEN.ink(PEN.heartQ(0, 0, 30), C.red)); }
+    })), e); PEN.spark(x, ey - 60, 250 * e, seg(t, 1.6, 2.2), 14);
+    if (V.badge) { const q = seg(t, 3, 3.22), z = v ? 78 : 74, f = `400 ${z}px ${PEN.font}`, w = Math.min(v ? 720 : 900, tw(V.badge, f)) + 90, by = v ? 1030 : 604; if (q > 0) { PEN.at(x + (q < 1 ? 0 : sin(t * 60) * 5 * (1 - seg(t, 3.22, 3.5))), by, () => { c.globalAlpha *= Math.min(1, q * 2); PEN.edged(() => PEN.ink(PEN.rr(-w / 2, -58, w, 116, 18), '#e4482f', { c: '#b5311d', w: 7 })); PEN.word(V.badge, 0, 2, z, { c: '#fff', halo: 0, max: w - 70 }); }, mix(2.4, 1, out(q)), -.045); PEN.spark(x, by, w * .52, seg(t, 3.2, 3.7), 16, '#e4482f'); } }
+  };
+
+  const HOMES = [[.08, 150, 130, 0, 2, 1, '#ffd9c7', C.red], [.235, 130, 190, 1, 2, 2, '#fff7e6', '#8fabbd'], [.395, 170, 120, 0, 2, 1, '#e3f0d0', '#fbc244'], [.56, 190, 150, 2, 3, 1, '#fff7e6', C.red], [.735, 130, 200, 3, 2, 2, '#ffe3ec', '#a5b5e0'], [.905, 160, 130, 0, 2, 1, '#fdf0c4', '#dc9562']];
+  const S5 = t => { // まちのインフラ。線がのびて家をつなぎ、ハートが届いた家から明かりがつく
+    const v = V.v, hy = v ? 940 : 500, s = v ? .98 : .86; paper(); blob(V.W * .3, hy - 150, v ? 300 : 380, pal.blob, 3); blob(V.W * .8, hy - 120, v ? 240 : 320, pal.wash, 5); const go = seg(t, .1, 2.4), hx = i => HOMES[i][0] * V.W; PEN.cloud(V.W * .06 + sin(T * .4) * 20, v ? 640 : 90, .7); PEN.cloud(V.W * .95 - sin(T * .4) * 20, v ? 600 : 100, .6);
+    c.fillStyle = pal.wash; c.fillRect(-40, hy, V.W + 80, V.H); PEN.ground(-40, V.W + 40, hy, go, 5);
+    const beat = t > 3.4 ? ((t - 3.4) * .42) % 1.25 : -1; HOMES.forEach(([, w, h, kind, n, rows, col, roof], i) => { const x = hx(i), p = seg(t, .1 + 2.1 * i / 6, .9 + 2.1 * i / 6), lit = t > 3.4 + (i + .6) / 6 / .42, near = beat >= 0 && abs(beat * 1.08 - HOMES[i][0]) < .06; PEN.home(x, hy - (near ? 12 : 0), w, h, { k: 20 + i, kind: ['', 'flat', '', 'dome'][kind], n, rows, sign: kind === 2, rh: kind === 2 ? 84 : 0, col, roof, p, lit, s }); });
+    if (beat >= 0 && beat < 1) for (let i = 0; i < 3; i++) PEN.at((beat * 1.08 - i * .05) * V.W, hy - 6 - abs(sin(T * 8 + i)) * 26, () => PEN.edged(() => PEN.ink(PEN.heartQ(0, 0, 24 - i * 5), C.red, { w: 5 })));
+    const sk = v ? [[135, 520, 'bolt', '電気'], [335, 470, 'drop', '水道'], [535, 520, 'road', '道路'], [755, 500, 'heart', '助け合い']] : [[430, 150, 'bolt', '電気'], [660, 115, 'drop', '水道'], [890, 150, 'road', '道路'], [1150, 130, 'heart', '助け合い']];
+    sk.forEach(([X, Y, n, l], i) => { const H = i === 3, a = H ? seg(t, 3.1, 3.9) : seg(t, 1.2 + i * .45, 2 + i * .45); if (!a) return; const q = PEN.P().M(X, Y + (H ? 118 : 86)); q.q(X + (R(i) - .5) * 60, mix(Y, hy, .6), X + (i - 1.5) * 26, hy); PEN.drawn(a, () => PEN.line(q, 6, H ? '#ff9f97' : C.lime)); PEN.ring(X, Y, H ? (v ? 124 : 118) * (1 + abs(sin(T * 4)) * .04) : v ? 90 : 88, a, () => PEN.thing(n, 0, 0, H ? 1.05 : 1), V.words && l, H ? { c: C.red, bg: '#fff3ee' } : {}); if (H) PEN.spark(X, Y, 190, seg(t, 3.7, 4.3), 14); });
+    const who = ['rin', 'joe', 'sato', 'gen', 'haru', 'nao', 'mio', 'ken'], pz = v ? .86 : .76, u = t - 2.4, stop = u > 2.9; if (u > 0) { if (stop) PEN.confetti(0, V.W, -40, V.H * .8, T, 44); [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => { const X = v ? 120 + (i % 4) * 220 : 128 + i * 192, Y = v ? (i < 4 ? 1222 : 1510) : 722, x = X - (V.W + 260) * (1 - seg(u, 0, 2.7) * (2 - seg(u, 0, 2.7))), w = who[i], up1 = stop && u > 2.9 + i * .05, moving = u < 2.7; PEN.man(w, x, Y, pz, { sit: w === 'gen', roll: moving ? 5 : 0, walk: moving && w !== 'gen' ? 3.2 : 0, dir: 1, look: moving ? .9 : 0, mood: up1 ? 'joy' : 'open', hop: up1 && w !== 'gen' ? abs(sin(T * 5 + i * .8)) * 34 : 0, ...(up1 ? { hl: up(-1), hr: up(1) } : {}) }); }); }
+  };
+  const SC = [S1, S2, S3, S4, S5], IRIS = [[.5, .5], [.5, .55], [.5, .5], [.5, .45], [.5, .4]];
+
+  /** 手書きの言葉と、下に引く蛍光ペンの線。横長は下、縦長は上に置く */
+  function say(text, t, end, small) {
+    if (!text || t < 0 || end && t > end) return; const v = V.v, max = v ? 800 : 1420; let z = v ? 84 : 82, L; for (; z >= 34; z -= 2) { const f = `400 ${z}px ${PEN.font}`; for (const n of v ? (z > 60 ? [1, 2] : [1, 2, 3]) : z > 56 ? [1] : [1, 2]) { L = CUT.lines(text, f, n)[0]; if (L.every(l => tw(l, f) <= max)) break; L = null; } if (L) break; } if (!L) { z = 34; L = balance(text, `400 34px ${PEN.font}`, max); }
+    const f = `400 ${z}px ${PEN.font}`, lh = z * 1.3, sh = small ? 48 : 0, y0 = v ? 232 - (L.length * lh + sh) / 2 : 812 - (L.length * lh + sh) / 2, a = end ? 1 - seg(t, end - .25, end) : 1; let d = 0; c.save(); c.globalAlpha *= a; c.textAlign = 'center';
+    L.forEach((l, j) => { const n = [...l].length, len = Math.min(1.1, n * .055 + .3), y = y0 + lh * (j + .5), w = tw(l, f); PEN.marker(V.W / 2, y + z * .36, w + 36, z * .3, io(seg(t, d + .15, d + len + .1))); PEN.word(l, V.W / 2, y, z, { p: seg(t, d, d + len), halo: pal.paper }); d += len * .7; });
+    if (small) PEN.word(small, V.W / 2, y0 + lh * L.length + 26, 38, { p: seg(t, d + .3, d + .9), max, halo: pal.paper, c: C.ink }); c.restore();
   }
-  /** 同じ値なら同じ絵。むだな描きなおしを省く */
-  const stamp = (t, o = {}) => { let i = AT.findIndex(a => t < a) - 1; if (i < 0) i = 4; return (AT[i + 1] - t < .5 && (i < 4 || o.loop)) || (i === 4 && t - AT[4] < 3.7) || i === 2 ? t : Math.floor((t - AT[i]) * 12 + 1e-6) + i * 1000; };
-  const text = o => [...(o.caps || CAPS), o.badge ?? BADGE, o.org || ''].join('');
-  /** 書体がそろうまで待つ */
-  const ready = o => { const a = ALT_CSS[o && o.lang]; return Promise.all([loadFonts('film', 'Zen+Maru+Gothic:wght@700;900', ['900 20px "Zen Maru Gothic"', '700 20px "Zen Maru Gothic"'], text(o || {})), a && loadFonts('alt' + a[0], a[0], a[1], text(o || {}))]); };
-  /* ---- 紙面に貼る場面。言葉の帯がない絵を、下を少し切って使う ---- */
-  const STILL = [3.2, 9.4, 15.6, 20.9, 29.4], CROP = 790 / 1600, kept = new Map();
-  function still(i, o) {
-    const key = JSON.stringify([i, o.pal, i === 3 ? o.badge : '', o.lang, document.fonts.check('900 20px "Zen Maru Gothic"', o.badge || 'あ')]); let cv = kept.get(key);
+
+  /** o: { caps, badge, org, pal, art（言葉なし）, loop, lang } */
+  function draw(ctx, w, h, t, o = {}) {
+    const v = h > w, caps = o.caps; pal = PALS[o.pal] || PALS[0]; c = ctx; V = { W: v ? 900 : 1600, H: v ? 1600 : 900, v, badge: o.badge, words: !o.lang }; const Z = w / V.W;
+    c.save(); c.setTransform(Z, 0, 0, Z, 0, 0); let i = AT.findIndex(a => t < a) - 1; if (i < 0) i = 4;
+    const run = (n, u) => { T = Math.floor(u * 12 + 1e-6) / 12; PEN.begin(c, T, { pal, lang: o.lang }); c.save(); SC[n](T); c.restore(); if (o.art) return; const d = T - (n || o.loop ? .35 : .5); if (n < 4) say(caps[n], d, 0); else { say(caps[4], d, 4.1); say(caps[5], T - 4.6, 0, o.org); } };
+    const on = i || o.loop, left = AT[i + 1] - t; run(i, t - AT[i] + (on ? TR : 0));
+    if (left < TR && (i < 4 || o.loop)) { // 黄緑の丸が広がって、次の場面になる
+      const n = (i + 1) % 5, q = io(1 - left / TR), x = V.W * IRIS[n][0], y = V.H * IRIS[n][1], r = q * Math.hypot(V.W, V.H) * .62, p = new Path2D(); for (let k = 0; k <= 60; k++) { const a = k / 60 * Math.PI * 2, m = r * (1 + .05 * sin(a * 2 + n) + .035 * sin(a * 3 + n * 2 + q * 2)); p.lineTo(x + Math.cos(a) * m, y + sin(a) * m); } p.closePath();
+      c.save(); c.clip(p); run(n, TR - left); c.restore(); c.lineJoin = 'round'; c.strokeStyle = pal.lime; c.lineWidth = 34; c.stroke(p); c.strokeStyle = pal.ink; c.lineWidth = 6; c.stroke(p);
+    }
+    c.restore();
+  }
+  const stamp = (t, o = {}) => { let i = AT.findIndex(a => t < a) - 1; if (i < 0) i = 4; return AT[i + 1] - t < TR && (i < 4 || o.loop) ? t : Math.floor((t - AT[i]) * 12 + 1e-6) + i * 1000; };
+  const text = o => [...(o.caps || []), o.badge, o.org, 'だれか、いないかなはい！', ...RECS.flat(2), '朝の1時間昼休み学校のあと日曜だけ電気水道道路助け合い配膳そうじ音楽'].join('');
+  const ready = (o = {}) => { const a = ALT_CSS[o.lang]; return Promise.all([PEN.ready(text(o)), a && loadFonts('alt' + a[0], a[0], a[1], text(o))]); };
+  const kept = new Map(), still = (i, o) => { // 紙面に貼る場面。下を少し切って使う
+    const key = JSON.stringify([i, o.pal, i === 3 ? o.badge : '', o.lang, document.fonts.check('400 20px "Yusei Magic"', o.badge || 'あ')]); let cv = kept.get(key);
     if (!cv) { const f = document.createElement('canvas'); f.width = 1600; f.height = 900; draw(f.getContext('2d'), 1600, 900, STILL[i], { ...o, art: true }); cv = document.createElement('canvas'); cv.width = 1600; cv.height = 790; cv.getContext('2d').drawImage(f, 0, 0); f.width = 0; if (kept.size > 14) kept.clear(); kept.set(key, cv); }
     return cv;
-  }
-  const fresh = () => ({ caps: [...CAPS], badge: BADGE, org: '', pal: 0, tall: false }), str = (x, d, n) => typeof x === 'string' ? x.slice(0, n) : d;
+  };
+  return { name: '手描き', DUR, STILL, CAP_AT, PALS: PALS.map(p => ({ name: p.name, sw: [p.lime, p.ink, p.blob, '#ffacce'] })), draw, ready, stamp, still };
+})();
+
+/** アニメの窓口。設定（言葉・色・形・絵の種類）を持ち、選ばれた絵で描く。o.guide があれば、手順書を動かすほう（js/guide.js） */
+const FILM = (() => {
+  const LOOKS = { pen: SKETCH, cut: CUT }, by = o => o && o.guide ? GUIDE : LOOKS[(o || api.set).look] || SKETCH;
+  const CAPS = ['ちょっと、手をかりたい。', 'ちょっとなら、手をかせる。', '資格がなくても、空いた時間だけでも。', 'お礼は、「ありがとう」と謝礼。', '電気や水道のように、', '助け合いも、まちのインフラ。'], BADGE = '有償ボランティア';
+  const fresh = () => ({ look: 'pen', caps: [...CAPS], badge: BADGE, org: '', pal: 0, tall: false }), str = (x, d, n) => typeof x === 'string' ? x.slice(0, n) : d;
   /** 保存してあった設定を、壊れていても使える形にする */
-  const tidy = j => { const d = fresh(); j = j && typeof j === 'object' ? j : {}; return { caps: d.caps.map((x, i) => str(j.caps && j.caps[i], x, 80)), badge: str(j.badge, d.badge, 40), org: str(j.org, '', 40), pal: PALS[j.pal] ? +j.pal : 0, tall: !!j.tall }; };
-  const api = { DUR, AT, CAPS, BADGE, PALS, STILL, CROP, draw, ready, stamp, still, fresh, tidy, set: fresh(),
+  const tidy = j => { const d = fresh(); j = j && typeof j === 'object' ? j : {}; return { look: LOOKS[j.look] ? j.look : d.look, caps: d.caps.map((x, i) => str(j.caps && j.caps[i], x, 80)), badge: str(j.badge, d.badge, 40), org: str(j.org, '', 40), pal: [0, 1, 2, 3].includes(+j.pal) ? +j.pal : 0, tall: !!j.tall }; };
+  const api = { LOOKS, CROP: 790 / 1600, by, dur: o => by(o).dur ? by(o).dur(o) : by(o).DUR, draw: (c, w, h, t, o) => by(o).draw(c, w, h, t, o), stamp: (t, o) => by(o).stamp(t, o), ready: o => by(o).ready(o), still: (i, o) => by(o).still(i, o), fresh, tidy, set: fresh(),
     /** 手順書につけるページの言葉。訳した手順書は、訳した言葉を使う */
     of: d => ({ ...api.set, ...(d.filmText ? { caps: d.filmText.caps, badge: d.filmText.badge } : {}), lang: d.lang }) };
   return api;

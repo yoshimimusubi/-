@@ -25,15 +25,15 @@ async function addPhoto(blob) { const id = await Store.putPhoto(blob); photos[id
 const photoIds = d => [d.cover, ...d.steps.map(s => s.photo)].filter(Boolean).map(p => p.id);
 async function needPhotos(d) { await Promise.all(photoIds(d).filter(id => !(id in photos)).map(async id => { try { const b = await Store.getPhoto(id); photos[id] = b ? await loadImg(b) : null; } catch { photos[id] = null; } })); }
 async function saveFile(name, data) {
-  if (dl) { try { await dl.save({ filename: name, data }); toast('保存しました'); } catch (e) { if (e.code !== 'declined') toast(e.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザか PC で開いてください。' : e.code === 'rate_limited' ? '少し待ってから、もう一度押してください。' : '保存できませんでした。もう一度押してください。'); } return; }
+  if (dl) { try { await dl.save({ filename: name, data }); toast('保存しました'); Stage.cheer(); } catch (e) { if (e.code !== 'declined') toast(e.code === 'host_unavailable' ? 'このアプリでは保存できません。ブラウザか PC で開いてください。' : e.code === 'rate_limited' ? '少し待ってから、もう一度押してください。' : '保存できませんでした。もう一度押してください。'); } return; }
   if (self.claude) return toast('この画面では保存できません。claude.ai にサインインして開いてください。');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('保存しました');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('保存しました'); Stage.cheer();
 }
 const fname = () => (D.title || '手順書').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60);
 
 /* ---- 手順書の形 ---- */
 const newStep = (o = {}) => ({ id: uid(), title: '', body: '', check: '', warn: '', icon: '', photo: null, ...o });
-const newDoc = (o = {}) => ({ v: 1, id: uid(), title: '', lead: '', who: '', time: '', place: '', org: '', date: '', items: [], rule: '', done: '', help: '', icon: '', cover: null, questions: [], labels: null, film: false, filmText: null, theme: 'yasa', pal: 0, lay: 'cards', size: 'a4', one: true, memo: true, ...o, steps: (o.steps || [{}]).map(s => newStep(s)) });
+const newDoc = (o = {}) => ({ v: 1, id: uid(), title: '', lead: '', who: '', time: '', place: '', org: '', date: '', items: [], rule: '', done: '', help: '', icon: '', cover: null, questions: [], labels: null, film: false, filmText: null, guide: null, theme: 'yasa', pal: 0, lay: 'cards', size: 'a4', one: true, memo: true, ...o, steps: (o.steps || [{}]).map(s => newStep(s)) });
 function parse(body) { const d = newDoc(JSON.parse(body)); if (!THEMES[d.theme]) d.theme = 'yasa'; if (!SIZES[d.size]) d.size = 'a4'; return d; }
 const today = () => { const t = new Date(); return `${t.getFullYear()}年${t.getMonth() + 1}月`; };
 
@@ -80,7 +80,7 @@ ${ph ? `<div class="ph" id="picked">${newPhotos()}<button class="add" id="addph"
 }
 const done = () => { memo = ''; picked = []; };
 async function store(ps) { const out = []; for (const p of ps) try { out.push(await addPhoto(p.b)); } catch { out.push(null); toast('保存できない写真がありました。'); } return out; }
-function waiting(title, stop) { show(`<div class="wait"><div class="ani" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">考えています。1分ほどかかることがあります。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
+function waiting(title, stop) { show(`<div class="wait"><canvas class="ani" aria-hidden="true"></canvas><h2 style="padding:0">${esc(title)}</h2><p id="prog" role="status">考えています。1分ほどかかることがあります。</p><button class="line" id="stop">やめる</button></div>`); $('.x', dlg).remove(); Stage.desk($('.ani', dlg)); $('#stop').onclick = stop; dlg.onclick = null; dlg.oncancel = e => { e.preventDefault(); stop(); }; }
 const progress = ({ text }) => { const n = (text.match(/"body"\s*:/g) || []).length; if (n && $('#prog')) $('#prog').textContent = `手順を書いています（${n}つめ）`; };
 async function draft() {
   const c = new AbortController(), use = AI.images ? picked.slice(0, AI.images) : []; waiting('手順にまとめています', () => c.abort());
@@ -90,7 +90,7 @@ async function draft() {
     const ids = await store(picked), used = new Set();
     const steps = j.steps.map(s => { const id = ids[s.photo - 1]; const take = id && !used.has(id); if (take) used.add(id); return { ...s, photo: take ? { id } : null, icon: s.icon || guessIcon(s.title + s.body) }; });
     const spare = ids.filter(id => id && !used.has(id));
-    const { look, labels, ...rest } = j; hide();
+    const { look, labels, ...rest } = j; hide(); Stage.cheer();
     openDoc(newDoc({ ...rest, theme: look || 'yasa', cover: spare[0] ? { id: spare[0] } : null, date: today(), steps }), innerWidth < 900 ? 'look' : 'text', true);
     if (spare.length > 1) toast(`使わなかった写真が${spare.length - 1}枚あります。手順ごとに足せます。`);
     done();
@@ -133,6 +133,7 @@ async function paint() {
   cmp = compose(D, photos); const box = $('#pages'), ph = D.size === 'phone'; box.className = ph ? 'phone' : '';
   while (box.children.length > cmp.n) box.lastChild.remove();
   while (box.children.length < cmp.n) { const i = box.children.length, f = document.createElement('figure'); f.innerHTML = `<canvas role="img"></canvas><figcaption><span></span><button class="text" data-page="${i}">画像で保存</button></figcaption>`; box.append(f); }
+  const face = [D.id, D.theme, D.pal, D.lay, D.size, D.film].join(); if (box.dataset.face !== face) { box.dataset.face = face; box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap'); } // 見た目を変えたら、紙が置きなおされる
   [...box.children].forEach((f, i) => { const cv = $('canvas', f); cmp.draw(cv, i, cmp.n > 8 ? .6 : ph ? .75 : .95); cv.setAttribute('aria-label', `手順書の${i + 1}枚目`); $('span', f).textContent = `${i + 1} / ${cmp.n}枚`; });
   $('#note').textContent = D.one && !ph && (cmp.film || cmp.n) > 1 ? `文字が小さくなりすぎるので、手順を${cmp.film || cmp.n}枚に分けました` : '';
 }
@@ -261,8 +262,9 @@ function plain() { // Notion などに貼れる文章
 }
 $('#out').onclick = () => {
   commit(); const ph = D.size === 'phone';
-  show(`<h2>保存・送る</h2>${D.questions.length ? '<p>「書いていなかった点」が残っています。渡す前に、内容を確かめてください。</p>' : ''}<div class="menu" style="margin-top:16px"><button id="o-pdf">${ic('pdf')}<b>PDFで保存</b><small>${ph ? 'スマホの画面に合う縦長の PDF' : 'A4で印刷できます'}</small></button><button id="o-img">${ic('img')}<b>画像で保存</b><small>1枚ずつ保存します</small></button>${ph ? '' : `<button id="o-phone">${ic('phone')}<b>スマホ用の画像に組みなおす</b><small>LINE などで送ると、拡大しなくても読めます</small></button>`}<button id="o-copy">${ic('copy')}<b>文章をコピー</b><small>Notion やメールに貼れます</small></button><button id="o-back">${ic('dl')}<b>控えのファイルを保存</b><small>写真ごと1つにまとめます。棚の下から戻せます</small></button><button id="o-dup">${ic('dup')}<b>複製する</b><small>似た手順書を作るとき</small></button><button id="o-del" class="bad">${ic('bin')}<b>この手順書を捨てる</b></button></div>`);
+  show(`<h2>保存・送る</h2>${D.questions.length ? '<p>「書いていなかった点」が残っています。渡す前に、内容を確かめてください。</p>' : ''}<div class="menu" style="margin-top:16px"><button id="o-pdf">${ic('pdf')}<b>PDFで保存</b><small>${ph ? 'スマホの画面に合う縦長の PDF' : 'A4で印刷できます'}</small></button><button id="o-guide">${ic('film')}<b>動く手順書にする</b><small>町の人が手順を1つずつ案内する動画になります</small></button><button id="o-img">${ic('img')}<b>画像で保存</b><small>1枚ずつ保存します</small></button>${ph ? '' : `<button id="o-phone">${ic('phone')}<b>スマホ用の画像に組みなおす</b><small>LINE などで送ると、拡大しなくても読めます</small></button>`}<button id="o-copy">${ic('copy')}<b>文章をコピー</b><small>Notion やメールに貼れます</small></button><button id="o-back">${ic('dl')}<b>控えのファイルを保存</b><small>写真ごと1つにまとめます。棚の下から戻せます</small></button><button id="o-dup">${ic('dup')}<b>複製する</b><small>似た手順書を作るとき</small></button><button id="o-del" class="bad">${ic('bin')}<b>この手順書を捨てる</b></button></div>`);
   $('#o-pdf').onclick = async () => { const c = $('#o-pdf small'); $('#o-pdf').disabled = true; try { await prepare(D); await needPhotos(D); const m = compose(D, photos), b = await makePdf(m, D.title || '手順書', (i, n) => c.textContent = `作っています（${i} / ${n}枚）`); hide(); await saveFile(`${fname()}.pdf`, b); } catch (e) { hide(); toast('PDF を作れませんでした。もう一度押してください。'); } };
+  $('#o-guide').onclick = () => { hide(); openGuide(); };
   $('#o-img').onclick = () => { if (cmp && cmp.n === 1) { hide(); return pageImage(0); } show(`<h2>何枚目を保存しますか</h2><div class="acts">${Array.from({ length: cmp.n }, (_, i) => `<button class="line" data-p="${i}">${i + 1}枚目</button>`).join('')}</div>`); dlg.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { b.textContent = `${+b.dataset.p + 1}枚目（保存ずみ）`; pageImage(+b.dataset.p); }); };
   if (!ph) $('#o-phone').onclick = () => { hide(); D.size = 'phone'; drawLook(); setTab(innerWidth < 900 ? 'done' : 'look'); changed(true); toast('スマホ用に組みなおしました。'); };
   $('#o-copy').onclick = async () => { const t = plain(); try { await navigator.clipboard.writeText(t); hide(); toast('文章をコピーしました。'); } catch { show(`<h2>文章をコピー</h2><p>下の文章を長押しして、すべて選んでコピーしてください。</p><textarea class="memo" id="plain" readonly>${esc(t)}</textarea>`); $('#plain').select(); } };
@@ -278,8 +280,9 @@ $('#restorefile').onchange = async e => { const f = e.target.files[0]; e.target.
   if (self.claude && claude.use) claude.use('downloads').then(d => dl = d).catch(() => {});
   AI.ready.then(() => { if (D) drawForm(); if (dlg.open && $('#blank') && AI.on) startNew(); });
   Store.watch(shelf);
-  startFilm();
-  const hot = self.claude && claude.hot, start = s => { if (s && s.memo) memo = s.memo; if (s && s.doc) try { openDoc(parse(s.doc), s.tab || 'text', true); } catch { /* 棚から開ける */ } if (s && s.movie) openMovie(); };
-  if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab, movie: !$('#movie').hidden }));
+  startFilm(); Stage.parade($('#parade')); Stage.walker($('#g-open canvas'), () => D && D.guide && GUIDE.WHO[D.guide.who] ? D.guide.who : 'sato'); $('#g-open').onclick = openGuide;
+  document.body.classList.add('hello'); setTimeout(() => document.body.classList.remove('hello'), 2600);
+  const hot = self.claude && claude.hot, start = s => { if (s && s.memo) memo = s.memo; if (s && s.doc) try { openDoc(parse(s.doc), s.tab || 'text', true); } catch { /* 棚から開ける */ } if (s && s.movie) s.movie === 'guide' ? D && openGuide() : openMovie(); };
+  if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab, movie: !$('#movie').hidden && (G ? 'guide' : true) }));
   hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
 }

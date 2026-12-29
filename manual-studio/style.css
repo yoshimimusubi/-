@@ -1,9 +1,9 @@
 /* 手順書アトリエの操作画面。紙面の見た目は js/themes.js */
 :root {
   color-scheme: light dark;
-  --mat: light-dark(#0b6b57, #0a3f34); --mat2: light-dark(#1b7966, #124c40); --line: light-dark(#ffffff26, #ffffff17);
+  --mat: light-dark(#3d7a32, #213f1b); --mat2: light-dark(#498940, #2b4d24); --line: light-dark(#ffffff26, #ffffff17);
   --bg: light-dark(#ffffff, #121816); --panel: light-dark(#ffffff, #18201d); --field: light-dark(#f1f4f2, #212b27); --rule: light-dark(#d5dcd8, #35413c);
-  --ink: light-dark(#13211c, #e9f0ec); --sub: light-dark(#4d5d56, #a9b8b1); --deep: light-dark(#0b6b57, #7fd3bd);
+  --ink: light-dark(#13211c, #e9f0ec); --sub: light-dark(#4d5d56, #a9b8b1); --deep: light-dark(#356b2b, #b4d97c);
   --cut: #ffc21a; --cutink: #221a00; --bad: light-dark(#b3261e, #ff9c92);
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --r: 12px;
 }
@@ -27,10 +27,10 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 
 /* ---- 棚 ---- */
 .mat, #view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px), linear-gradient(var(--mat2) 1px, #0000 1px), linear-gradient(90deg, var(--mat2) 1px, #0000 1px); background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px }
-.mat { color: #fff; padding: env(safe-area-inset-top) 0 var(--s7) }
+.mat { color: #fff; padding: env(safe-area-inset-top) 0 0; overflow-x: clip }
 .top { min-height: 40px; display: flex; justify-content: flex-end; align-items: center; --claude-color: #fff }
 .lead { display: grid; grid-template-columns: 1fr auto; gap: var(--s3) var(--s5); align-items: end; padding-bottom: var(--s6) }
-.lead h1 { font-size: clamp(36px, 7vw, 56px); font-weight: 900; line-height: 1.2; grid-column: 1 / -1 }
+.lead h1 { font: 400 clamp(40px, 7.4vw, 60px)/1.2 "Yusei Magic", "Zen Kaku Gothic New", sans-serif; grid-column: 1 / -1 } .lead h1 span { display: inline-block }
 .lead p { font-size: 17px }
 .mat h2 { font-size: 20px; line-height: 1.5; margin-bottom: var(--s4) } #mine { padding-bottom: var(--s5) }
 .papers.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s5) var(--s4) }
@@ -38,7 +38,6 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .papers .sheet { display: block; aspect-ratio: 210 / 297; background: #fff; box-shadow: 0 2px 4px #0003, 0 10px 24px #0004; overflow: hidden }
 .papers .sheet img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top }
 .papers b { display: block; font-size: 16px; line-height: 1.5; margin-top: var(--s3); overflow-wrap: anywhere } .papers small { font-size: 14px; opacity: .85 }
-.papers button:hover .sheet { transform: translateY(-4px) } .papers .sheet { transition: transform .15s }
 .row { display: flex; gap: var(--s5); overflow-x: auto; scroll-snap-type: x proximity; padding: var(--s2) max(16px, 4vw) var(--s5); max-width: 1240px; margin: auto; scrollbar-width: thin }
 .row li { flex: 0 0 clamp(200px, 27vw, 290px); scroll-snap-align: center }
 .sample-h { padding-bottom: var(--s2) }
@@ -47,6 +46,16 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .foot { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: center; color: var(--sub); font-size: 14px; border-top: 1px solid var(--rule); padding-top: var(--s4) } .foot p { flex: 1 1 320px }
 
 /* ---- アニメ ---- */
+#parade { display: block; width: 100%; height: 192px; touch-action: pan-y; cursor: pointer }
+.cheer { position: fixed; inset: auto 0 0; margin: 0 auto; border: 0; padding: 0; background: none; width: min(100vw, 720px); height: 260px; max-width: none; max-height: none; pointer-events: none; z-index: 30; overflow: visible }
+#g-open { display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 680px; margin: 0 auto var(--s5); padding: var(--s2) var(--s4) var(--s2) var(--s2); background: #fffef8; color: #1f3d19; border-radius: 16px; text-align: left; box-shadow: 0 2px 4px #0003, 0 8px 24px #0004; transition: transform .2s } #g-open canvas { width: 88px; height: 96px; flex: none; background: none; box-shadow: none } #g-open b { display: block; font-size: 18px; line-height: 1.5 } #g-open small { display: block; font-size: 14px; line-height: 1.5; color: #3f4f3a }
+.who { display: flex; flex-wrap: wrap; gap: var(--s3) } .who button { width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: #eff6d9; border: 1.5px solid var(--rule) } .who canvas { display: block; width: 100%; height: 100% } .who [aria-pressed=true] { outline: 3px solid var(--deep); outline-offset: 2px }
+@keyframes hop { 0% { transform: translateY(60%) scale(0) rotate(-12deg) } 55% { transform: translateY(-14%) scale(1.12) rotate(4deg) } 100% { transform: none } } @keyframes sway { 25% { transform: rotate(-1.6deg) translateY(-6px) } 75% { transform: rotate(1.4deg) translateY(-3px) } }
+@keyframes drop { 0% { opacity: 0; transform: translateY(48px) rotate(5deg) } 70% { opacity: 1; transform: translateY(-6px) rotate(-1deg) } 100% { transform: none } } @keyframes nudge { 0%, 100% { transform: none } 30% { transform: scale(1.04) rotate(-1deg) } 65% { transform: scale(1.02) rotate(1deg) } }
+.lead h1 span { animation: hop .6s cubic-bezier(.3, 1.3, .5, 1) both } .lead h1:hover span { animation: none } .lead h1 span:nth-child(2) { animation-delay: .07s } .lead h1 span:nth-child(3) { animation-delay: .14s } .lead h1 span:nth-child(4) { animation-delay: .21s } .lead h1 span:nth-child(5) { animation-delay: .28s } .lead h1 span:nth-child(6) { animation-delay: .35s } .lead h1 span:nth-child(7) { animation-delay: .42s }
+.hello .papers li { animation: drop .6s .35s both } .hello .papers li:nth-child(2) { animation-delay: .45s } .hello .papers li:nth-child(3) { animation-delay: .55s } .hello .papers li:nth-child(4) { animation-delay: .65s } .hello .papers li:nth-child(n+5) { animation-delay: .75s }
+#pages.swap canvas { animation: drop .5s both } #pages.swap figure:nth-child(2) canvas { animation-delay: .08s } #pages.swap figure:nth-child(n+3) canvas { animation-delay: .16s }
+@media (hover: hover) { .papers button:hover .sheet { animation: sway .9s ease-in-out infinite } .go:hover, #g-open:hover { animation: nudge .45s } }
 .screen { position: relative; background: #fffaf0; padding: 8px; box-shadow: 0 2px 4px #0003, 0 12px 32px #0005 } .screen canvas { display: block; width: 100%; height: auto; cursor: pointer }
 .screen .ic { position: absolute; right: 16px; bottom: 16px; background: #13211cd9; color: #fff } .screen .ic:hover:not(:disabled) { background: #13211c }
 #hero { grid-column: 1 / -1; margin-top: var(--s3) } #hero figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding-top: var(--s2); line-height: 1.6 }
@@ -57,7 +66,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 #m-view .screen { width: min(100%, (100cqh - 72px) * 16 / 9) } #movie[data-tall] #m-view .screen { width: min(100%, (100cqh - 72px) * 9 / 16) }
 .ctl { display: flex; align-items: center; gap: var(--s3); width: min(100%, 720px); color: #fff; font-size: 14px } .ctl .ic { background: #13211cb3 } .ctl .ic:hover:not(:disabled) { background: #13211c } .ctl input { flex: 1; accent-color: var(--cut); height: 44px; margin: 0 } .ctl span { min-width: 72px; text-align: right }
 .d video { display: block; max-width: 100%; max-height: 48dvh; margin: var(--s4) auto 0; background: #13211c }
-#look .sm { font-size: 14px; color: var(--sub); line-height: 1.6 }
+#look .sm, #m-form .sm { margin-top: var(--s4); font-size: 14px; color: var(--sub); line-height: 1.6 }
 
 /* ---- 作業台 ---- */
 #work { display: grid; height: 100dvh; grid-template: auto 1fr / minmax(400px, 460px) 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
@@ -107,7 +116,7 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, 100vw - 3
 .d textarea.memo { min-height: 208px; margin-top: var(--s3); resize: vertical } .d .acts { display: grid; gap: var(--s2); margin-top: var(--s4) } .d .acts .go { width: 100% }
 .menu button { display: grid; grid-template-columns: 24px 1fr; gap: 0 var(--s3); width: 100%; text-align: left; padding: var(--s3) var(--s2); border-top: 1px solid var(--rule); min-height: 56px; align-items: center } .menu button:hover { background: var(--field) } .menu b { line-height: 1.5 } .menu small { grid-column: 2; font-size: 14px; color: var(--sub); line-height: 1.5 } .menu .bad { color: var(--bad) }
 .ph { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3) } .ph > * { width: 80px; height: 80px; border-radius: 8px; overflow: hidden; position: relative } .ph img { width: 100%; height: 100%; object-fit: cover } .ph span { position: absolute; left: 4px; top: 4px; background: var(--cut); color: var(--cutink); font-weight: 900; font-size: 14px; line-height: 24px; min-width: 24px; text-align: center; border-radius: 4px } .ph .add { min-height: 0; font-size: 14px; line-height: 1.4 }
-.wait { text-align: center; padding: var(--s7) var(--s5) } .wait .ani { width: 120px; height: 150px; margin: 0 auto var(--s5); background: #fff; box-shadow: 0 4px 16px #0004; padding: 16px; display: grid; gap: 8px; align-content: start } .wait .ani i { height: 14px; background: #cfe3dc; border-radius: 3px; transform-origin: left; animation: w 2.4s infinite both } .wait .ani i:first-child { height: 34px; background: var(--cut) } .wait .ani i:nth-child(2) { animation-delay: .25s } .wait .ani i:nth-child(3) { animation-delay: .5s } .wait .ani i:nth-child(4) { animation-delay: .75s } @keyframes w { 0% { transform: scaleX(0) } 30%, 85% { transform: scaleX(1) } 100% { transform: scaleX(1); opacity: 0 } }
+.wait { text-align: center; padding: var(--s5) var(--s4) var(--s6) } .wait .ani { display: block; width: min(100%, 340px); aspect-ratio: 8 / 5; margin: 0 auto var(--s4); background: #fffef8; border-radius: 16px } .wait p { text-wrap: balance }
 .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--s2); margin-top: var(--s3) } .icons button { border-radius: 8px; padding: var(--s2) var(--s1); font-size: 14px; line-height: 1.4 } .icons button:hover, .icons [aria-pressed=true] { background: var(--field) } .icons img { width: 52px; height: 52px; display: block; margin: 0 auto var(--s1) }
 #ped { display: block; max-width: 100%; max-height: 52dvh; margin: var(--s3) auto; touch-action: none; border-radius: 4px; cursor: crosshair } .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2) } .tools button { border: 1.5px solid var(--rule); border-radius: 8px; padding: var(--s2) 0; font-size: 14px; font-weight: 700; line-height: 1.5 } .tools svg { margin: 0 auto 2px } .tools [aria-pressed=true] { background: var(--deep); border-color: var(--deep); color: light-dark(#fff, #0a201a) }
 #toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #13211c; color: #fff; padding: var(--s3) var(--s5); border-radius: 8px; font-weight: 700; z-index: 20; width: max-content; max-width: calc(100vw - 32px); line-height: 1.6; box-shadow: 0 8px 32px #0006 } #toast:empty { display: none }
@@ -120,6 +129,7 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, 100vw - 3
   #work[data-tab=text] #view, #work[data-tab=done] #look { display: none } #work[data-tab=done] #view { grid-row: 3 }
   #work[data-tab=look] { grid-template-rows: auto auto minmax(0, 44%) minmax(0, 1fr) } #work[data-tab=look] #view { grid-row: 3; overflow: auto hidden; padding: var(--s4); display: flex; flex-direction: column } #look { grid-row: 4; overflow-y: auto; padding-top: var(--s4); overscroll-behavior: contain }
   #work[data-tab=look] #pages { display: flex; flex: 1; min-height: 0; gap: var(--s4); justify-content: safe center } #work[data-tab=look] figure { width: auto; height: 100%; flex: none; max-width: none } #work[data-tab=look] canvas { height: 100%; width: auto } #work[data-tab=look] figcaption { display: none }
+  #work[data-tab=look] #g-open { display: none } #parade { height: 176px }
   #movie { grid-template: auto minmax(0, 44dvh) minmax(0, 1fr) / 1fr } #m-view { grid-row: 2; padding: var(--s3) var(--s4); gap: var(--s2) } #m-form { grid-row: 3; border: 0; padding-top: var(--s4) } #m-view .screen { padding: 4px }
   #m-view .screen { width: min(100%, (100cqh - 52px) * 16 / 9) } #movie[data-tall] #m-view .screen { width: min(100%, (100cqh - 52px) * 9 / 16) }
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: calc(100dvh - 32px) } .d { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)) }
