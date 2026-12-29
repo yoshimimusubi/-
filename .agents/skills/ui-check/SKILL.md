@@ -16,7 +16,7 @@ description: Web ページ（サイト・LP・管理画面）の見た目を作�
 ローカルで表示できる状態にしてから、確認したいページの URL を渡す。
 
 ```bash
-node .claude/skills/ui-check/scripts/ui-check.cjs --out <撮影先フォルダ> http://localhost:4321/ http://localhost:4321/company/
+node .agents/skills/ui-check/scripts/ui-check.cjs --out <撮影先フォルダ> http://localhost:4321/ http://localhost:4321/company/
 ```
 
 - 撮影先はリポジトリの外（一時フォルダ）にする

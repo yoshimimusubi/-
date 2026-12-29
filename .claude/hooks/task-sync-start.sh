@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# SessionStart hook: pull the latest task ledger and print a summary.
-# Output on stdout is added to Claude's context. Never fails the session.
+# Pull the latest task ledger and print a summary of the open tasks.
+# Claude Code runs this as a SessionStart hook; Codex and Antigravity run it by hand (see AGENTS.md).
+# Never fails the session.
 
-cd "${CLAUDE_PROJECT_DIR:-$(pwd)}" 2>/dev/null || exit 0
+cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" 2>/dev/null || exit 0
 LEDGER="TASKS.md"
 
 # macOS has no `timeout` by default; fall back to gtimeout or no limit.
@@ -21,37 +22,42 @@ with_timeout git fetch --quiet origin >/dev/null 2>&1 || true
 
 [ -f "$LEDGER" ] || { echo "[task-sync] $LEDGER がありません。"; exit 0; }
 
-# Active rows only: stop at the Archive section.
-active_rows() {
-  awk '/^## Archive/{exit} /^\| T-/'
+# Every task row (Active and Archive) as "<source>TAB<row>": this ledger first, then each remote branch.
+all_rows() {
+  awk '/^\| T-/ { print "この台帳\t" $0 }' "$LEDGER"
+  git for-each-ref --format='%(refname:short)' refs/remotes/origin 2>/dev/null | while read -r ref; do
+    [ "$ref" = origin ] && continue   # origin/HEAD, an alias of main
+    git show "$ref:$LEDGER" 2>/dev/null | awk -v src="${ref#origin/}" '/^\| T-/ { print src "\t" $0 }'
+  done
 }
 
+# Old branches keep old copies of a row, so keep only the newest one per task (by 最終更新;
+# this ledger wins a tie). The title is part of the key so that two tasks that were given
+# the same ID by mistake both stay visible.
+open_rows=$(all_rows | awk -F'\t' '
+  {
+    split($2, col, / *\| */)          # col: 2=ID 3=title 4=state 5=place 6=updated 7=next
+    key = col[2] "|" col[3]
+    if (!(key in row)) order[++n] = key
+    else if ((col[6] "") <= (updated[key] "")) next
+    row[key] = $2; src[key] = $1; state[key] = col[4]; updated[key] = col[6]
+  }
+  END {
+    split("waiting doing todo", want, " ")
+    for (w = 1; w <= 3; w++)
+      for (i = 1; i <= n; i++)
+        if (state[order[i]] == want[w]) print row[order[i]] " " src[order[i]] " |"
+  }')
+
 echo "## タスク台帳（$LEDGER）"
-rows=$(active_rows < "$LEDGER" | grep -E '\| *(doing|waiting|todo) *\|')
-if [ -n "$rows" ]; then
-  echo "| ID | タイトル | 状態 | 実行場所 | 最終更新 | 次の一手 |"
-  echo "|---|---|---|---|---|---|"
-  echo "$rows"
+if [ -n "$open_rows" ]; then
+  echo "「記録場所」がブランチ名の行は、今のブランチの台帳にはまだ入っていない。"
+  echo
+  echo "| ID | タイトル | 状態 | 実行場所 | 最終更新 | 次の一手 | 記録場所 |"
+  echo "|---|---|---|---|---|---|---|"
+  echo "$open_rows"
 else
   echo "進行中のタスクはありません。"
-fi
-
-# Ledger rows that only exist on cloud-session branches (not merged yet).
-current=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
-extra=""
-for ref in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/claude/*' 2>/dev/null); do
-  [ "$ref" = "origin/$current" ] && continue
-  branch_rows=$(git show "$ref:$LEDGER" 2>/dev/null | active_rows | grep -E '\| *(doing|waiting) *\|')
-  [ -n "$branch_rows" ] || continue
-  new_rows=$(echo "$branch_rows" | grep -vxF -f "$LEDGER")
-  [ -n "$new_rows" ] && extra="${extra}
-### ${ref#origin/}
-${new_rows}"
-done
-if [ -n "$extra" ]; then
-  echo
-  echo "## クラウドセッションのブランチ上で更新中のタスク（未マージ）"
-  echo "$extra"
 fi
 
 exit 0
