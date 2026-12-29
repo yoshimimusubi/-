@@ -82,7 +82,7 @@ def make(mid: str):
 
 
 def sample_frames(video, duration):
-    n = int(min(48, max(8, duration / 2.5)))
+    n = int(min(48, max(8, duration / 1.25)))  # 1 分までは 1.25 秒おき。長い動画は 48 枚で頭打ち
     out = []
     for i in range(n):
         t = duration * (i + .5) / n

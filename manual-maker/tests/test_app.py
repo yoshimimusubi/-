@@ -302,6 +302,14 @@ def test_warnings():
     ok = {"steps": [{"title": "棚に入れる", "text": "職員さんに渡します"}], "scope": "棚", "ask": "職員", "questions": []}
     assert draft.warnings(ok) == []
 
+@pytest.mark.parametrize("text,name", [
+    ("遊んでいるお子さんに声をかけます", ""), ("お子様のお母さんに渡します", ""), ("赤ちゃんとおばあちゃんの部屋", ""),
+    ("ここに置くんです。ちゃんと拭きます", ""), ("花子さんに渡します", "花子さん"), ("さくらちゃんがいます", "さくらちゃん"),
+    ("太郎くんを呼びます", "太郎くん"), ("ユイちゃんと遊びます", "ユイちゃん")])
+def test_names_are_flagged_but_family_words_are_not(text, name):
+    w = draft.warnings({"steps": [{"title": "声をかける", "text": text}], "scope": "", "ask": "職員", "questions": []})
+    assert (f"「{name}」" in "".join(w)) if name else w == []
+
 
 def test_face_is_found_and_hidden():
     from skimage import data
