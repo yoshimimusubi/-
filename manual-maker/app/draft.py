@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -43,6 +43,7 @@ class AiStep(M):
     title: str = Field(description="見出し。動作で書く。14文字以内")
     text: str = Field(description="やること。1〜2文、合わせて70文字以内")
     caution: str = Field(description="この手順だけの注意。なければ空文字")
+    checks: list[str] = Field(description="チェックポイント。見て分かる様子で書く。1個が目安、多くて2個、各20文字以内")
     clip_start: float = Field(description="その動作が実際に映っている区間の始まり（秒）")
     clip_end: float = Field(description="区間の終わり（秒）。長さは4〜10秒")
     photo_at: float = Field(description="説明写真にいちばん向く瞬間（秒）")
@@ -97,6 +98,14 @@ SYSTEM = """\
 - 氏名が読める名札や書類が写っている場面は、clip と photo_at に選ばない。その場面しか使えないときは name_labels に位置を入れ、questions に privacy で知らせる
 - name_labels の x, y, w, h は、渡された場面写真のピクセル座標（左上が原点）。カメラの揺れを見込んで少し広めに囲む
 
+# チェックポイント
+checks は「こうなっていれば大丈夫」という目印です。来た人が当日、手元を見て安心するためのもので、覚えさせたり試したりするものではありません。
+- 動画で話されたことか、写真に写っていることから、見て分かるできあがりの様子を書く（例:「タオルのはしがそろっている」「札が表を向いている」「青いふたの箱を持っている」）
+- 動画にない基準（数・時間・きれいさ）を作らない。caution と同じことは書かない
+- 文の終わりは「〜ている」「〜まで」など短く。「〜できますか」「〜を忘れない」のような、試す言い方・責める言い方はしない
+- 手順ごとに1個を目安に、迷いやすい手順は2個まで。物の見分け方・置き場所・向き・声をかける相手など、来た人が「合っているかな」と思う所を選ぶ
+- 見て分かる目印が何もない手順だけ、空にする
+
 # お願いできない仕事
 スケッターさんは、利用者さんの体に触れる介助（食事・入浴・着替え・排泄・移動や移乗など）、服薬や医療に関わること、金銭の管理はできません。
 動画の中で頼まれていても steps と scope に入れず、staff_only に「職員が行います」と分かる形で書き、questions に not_allowed で知らせる。
@@ -107,8 +116,9 @@ questions は、来た人が当日困ること・安全・個人情報に関わ�
 
 # 場面の選び方
 - 話している時刻と、その動作が映っている時刻はずれることがある。写真を見て、動作が実際に映っている区間を選ぶ
+- 人が大きく映る所は、ぼかしで画面が隠れて何も伝わらない。区間からもできるだけ外し、場所や物が分かる所を選ぶ
 - 区間どうしは重ねない。電話や雑談が入った所、手ぶれや何も映っていない所は避ける
-- 人の顔や頭が大きく映る瞬間は photo_at に選ばない。手元や物が分かる瞬間を選ぶ
+- 人の顔や頭が大きく映る瞬間は photo_at に選ばない（ぼかしで画面が隠れるため）。その手順の区間に人しか映っていなければ、前後の、場所や物だけが映っている瞬間を選ぶ
 - 手順は細かく分けすぎない。続けて行う一連の動作は1つにまとめる
 
 cuts には、手順書に入れなかった部分（雑談、電話、撮影の失敗など）を短く記録する。職員が「何が省かれたか」を確かめるために使う。"""
@@ -209,13 +219,17 @@ def shape(d: dict, frames, form, duration) -> dict:
             if t is not None and m["w"] > 0 and m["h"] > 0:
                 w, h = size[t]
                 masks.append(clean_mask({"x": m["x"] / w, "y": m["y"] / h, "w": m["w"] / w, "h": m["h"] / h}))
-        steps.append({"id": f"s{i + 1}", "title": s["title"], "text": s["text"], "caution": s["caution"],
+        steps.append({"id": f"s{i + 1}", "title": s["title"], "text": s["text"], "caution": s["caution"], "checks": clean_checks(s["checks"]),
                       "start": round(a, 1), "end": round(b, 1),
                       "photo": round(min(max(s["photo_at"], 0), max(0, duration - .2)), 1), "masks": merge(masks)})
     return {"title": form.get("job") or d["title"], "lead": d["lead"], "scope": d["scope"], "minutes": max(0, d["minutes"]),
             "items": d["items"], "steps": steps, "done_when": d["done_when"], "staff_only": d["staff_only"],
             "ask": form.get("ask", ""),
             "questions": [{**q, "done": False, "answer": ""} for q in d["questions"]], "cuts": d["cuts"]}
+
+
+def clean_checks(xs) -> list[str]:
+    return [x.strip().rstrip("。")[:60] for x in xs if x.strip()][:2]
 
 
 def merge(masks) -> list[dict]:
@@ -251,6 +265,7 @@ class Step(M):
     title: str = Field(max_length=40)
     text: str = Field(max_length=300)
     caution: str = Field(max_length=200)
+    checks: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=2)
     start: float = Field(ge=0)
     end: float
     photo: float = Field(ge=0)
@@ -288,7 +303,7 @@ NOT_NAME = {"利用者", "入居者", "入所者", "職員", "皆", "他", "客"
 def warnings(d: dict) -> list[str]:
     out = []
     for i, s in enumerate(d["steps"], 1):
-        if w := CARE.search(s["title"] + "。" + s["text"]):
+        if w := CARE.search("。".join([s["title"], s["text"], *s.get("checks", [])])):
             out.append(f"手順{i}に「{w[0]}」とあります。体に触れる介助や服薬に関わる仕事はお願いできません。")
     if w := CARE.search(d["scope"]):
         out.append(f"お願いする範囲に「{w[0]}」とあります。体に触れる介助や服薬に関わる仕事はお願いできません。")
@@ -306,6 +321,7 @@ class TextStep(M):
     title: str
     text: str
     caution: str
+    checks: list[str]
 
 
 class Revised(M):
@@ -329,12 +345,14 @@ REVISE = SYSTEM.split("# 質問の数")[0] + """# 今回の作業
 def apply_answers(d: dict) -> dict:
     qa = [q for q in d["questions"] if q["answer"].strip() and not q["done"]]
     now = {k: d[k] for k in ("lead", "scope", "minutes", "items", "done_when", "staff_only", "ask")}
-    now["steps"] = [{k: s[k] for k in ("id", "title", "text", "caution")} for s in d["steps"]]
+    now["steps"] = [{"checks": [], **{k: v for k, v in s.items() if k in TextStep.model_fields}} for s in d["steps"]]
     text = ("<手順書>\n" + json.dumps(now, ensure_ascii=False, indent=1) + "\n</手順書>\n\n<職員の答え>\n"
             + "\n".join(f"質問: {q['text']}\n答え: {q['answer']}" for q in qa) + "\n</職員の答え>")
     r = ask(REVISE, Revised, [{"type": "text", "text": text}])
     new = {s["id"]: s for s in r.pop("steps")}
-    steps = [{**s, **{k: new[s["id"]][k] for k in ("title", "text", "caution")}} if s["id"] in new else s for s in d["steps"]]
+    for s in new.values():
+        s["checks"] = clean_checks(s["checks"])
+    steps = [{**s, **new[s["id"]]} if s["id"] in new else s for s in d["steps"]]
     return {**d, **r, "steps": steps, "questions": [{**q, "done": q["done"] or q in qa} for q in d["questions"]]}
 
 
@@ -346,6 +364,7 @@ def markdown(d: dict, url: str) -> str:
     out += ["", "## 使う物・置き場所", *[f"- {i['name']}" + (f"（{i['place']}）" if i["place"] else "") for i in d["items"]], "", "## 手順"]
     for i, s in enumerate(d["steps"], 1):
         out.append(f"{i}. **{s['title']}** {s['text']}" + (f" ※{s['caution']}" if s["caution"] else ""))
+        out += [f"   - ✓ {c}" for c in s.get("checks", [])]
     out += ["", f"**終わりの目安：** {d['done_when']}", "", "## 職員が行うこと", *[f"- {x}" for x in d["staff_only"]],
             "", f"**困ったとき：** {d['ask']}"]
     return "\n".join(out)

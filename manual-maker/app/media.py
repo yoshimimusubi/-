@@ -1,4 +1,4 @@
-"""動画と写真の処理（ffmpeg・顔と名札のぼかし・字幕つきダイジェスト）。"""
+"""動画と写真の処理（ffmpeg・顔と名札のぼかし）。"""
 import io
 import os
 import re
@@ -9,10 +9,9 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 FPS = 24
-FONT = str(Path(__file__).parent / "fonts" / "BIZUDPGothic_700Bold.ttf")
 ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
 
 
@@ -189,86 +188,3 @@ def clip(video: Path, dst: Path, start: float, end: float, size: tuple, blur=Tru
     enc.stdin.close()
     if enc.wait():
         raise MediaError("clip encode failed")
-
-
-# --- 字幕つきダイジェスト ---
-def _wrap(d, text, font, width):
-    lines, cur = [], ""
-    for ch in text:
-        if ch == "\n" or d.textlength(cur + ch, font=font) > width:
-            if ch in "、。）」ー" and cur:  # 行頭に来てはいけない文字は前の行に残す
-                lines.append(cur + ch)
-                cur = ""
-                continue
-            lines.append(cur)
-            cur = "" if ch == "\n" else ch
-        else:
-            cur += ch
-    return [x for x in [*lines, cur] if x]
-
-
-def _card(size, title, sub) -> Image.Image:
-    w, h = size
-    im = Image.new("RGB", size, "#12573a")
-    d = ImageDraw.Draw(im)
-    u = min(w, h)
-    for k in (.092, .084, .076, .092):  # 最後の行に 1〜3 文字だけ残るときは、文字を少し小さくする
-        f1 = ImageFont.truetype(FONT, round(u * k))
-        l1 = _wrap(d, title, f1, w * .84)
-        if len(l1) == 1 or len(l1[-1]) > 3:
-            break
-    f2 = ImageFont.truetype(FONT, round(u * .046))
-    l2 = _wrap(d, sub, f2, w * .84)
-    y = (h - len(l1) * u * .125 - len(l2) * u * .072 - u * .03) / 2
-    for x in l1:
-        d.text((w / 2, y), x, font=f1, fill="white", anchor="ma")
-        y += u * .125
-    y += u * .03
-    for x in l2:
-        d.text((w / 2, y), x, font=f2, fill="#ffe08a", anchor="ma")
-        y += u * .072
-    return im
-
-
-def _caption(size, no, text) -> Image.Image:
-    w, h = size
-    im = Image.new("RGBA", size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    u = min(w, h)
-    f = ImageFont.truetype(FONT, round(u * .058))
-    lines = _wrap(d, text, f, w * .92 - u * .17)
-    bh = len(lines) * u * .078 + u * .05
-    y0 = h - bh - u * .04
-    d.rounded_rectangle((w * .04, y0, w * .96, h - u * .04), u * .025, fill=(16, 32, 24, 225))
-    r, cx, cy = u * .045, w * .04 + u * .075, y0 + bh / 2
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill="#ffd24a")
-    d.text((cx, cy), str(no), font=ImageFont.truetype(FONT, round(u * .052)), fill="#1b2a22", anchor="mm")
-    for i, x in enumerate(lines):
-        d.text((w * .04 + u * .15, y0 + u * .025 + (i + .5) * u * .078), x, font=f, fill="white", anchor="lm")
-    return im
-
-
-def digest(clips: list[tuple[Path, str]], dst: Path, size, title: str, sub: str, tail: str, cap=7.0):
-    """表紙 → 各手順（番号と一言つき） → 締め。長い場面は少し早回しにして 1 分前後に収める。"""
-    tmp = dst.parent / "_digest"
-    tmp.mkdir(exist_ok=True)
-    parts = []
-
-    def still(name, im, sec):
-        im.save(tmp / f"{name}.png")
-        run(["-loop", "1", "-framerate", str(FPS), "-t", str(sec), "-i", str(tmp / f"{name}.png"), *ENC,
-             str(tmp / f"{name}.mp4")])
-        parts.append(f"{name}.mp4")
-
-    still("open", _card(size, title, sub), 2.5)
-    for i, (src, text) in enumerate(clips, 1):
-        dur = probe(src)["duration"]
-        k = min(1.0, max(cap / dur, 0.5))
-        _caption(size, i, text).save(tmp / f"c{i}.png")
-        run(["-i", str(src), "-i", str(tmp / f"c{i}.png"), "-filter_complex",
-             f"[0:v]setpts={k:.3f}*PTS[v];[v][1:v]overlay,fps={FPS}", *ENC, str(tmp / f"s{i}.mp4")])
-        parts.append(f"s{i}.mp4")
-    still("close", _card(size, "ありがとうございます", tail), 3)
-    (tmp / "list.txt").write_text("".join(f"file '{p}'\n" for p in parts), encoding="utf-8")
-    run(["-f", "concat", "-safe", "0", "-i", str(tmp / "list.txt"), "-c", "copy", "-movflags", "+faststart", str(dst)])
-    shutil.rmtree(tmp)

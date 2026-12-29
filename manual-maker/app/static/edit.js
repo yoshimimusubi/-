@@ -32,7 +32,7 @@ const poll = async () => {
     for (;;) {
       const s = await api("GET", "/status");
       if (s.status === "failed") return location.reload();
-      S.media = s.media; S.busy = s.busy; thumbs(); state();
+      S.media = s.media; S.busy = s.busy; if (!s.busy) S.redo = false; thumbs(); state();
       if (!s.busy) break;
       await new Promise((r) => setTimeout(r, 1500));
     }
@@ -61,9 +61,9 @@ const items = () => {
   box.append(el("button", { className: "btn", textContent: "使う物を足す", onclick: () => { D.items.push({ name: "", place: "" }); draw(); } }));
   return box;
 };
-const lines = (label, key, hint) => {
-  const o = { v: D[key].join("\n") }, f = field(label, o, "v", { rows: Math.max(3, D[key].length + 1), hint });
-  f.querySelector("textarea").addEventListener("input", () => { D[key] = o.v.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 20); });
+const lines = (label, obj, key, hint, max, rows) => {
+  const o = { v: (obj[key] ||= []).join("\n") }, f = field(label, o, "v", { rows: rows || Math.max(3, obj[key].length + 1), hint });
+  f.querySelector("textarea").addEventListener("input", () => { obj[key] = o.v.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, max); });
   return f;
 };
 
@@ -71,7 +71,7 @@ const lines = (label, key, hint) => {
 const thumbs = () => document.querySelectorAll("#steps li").forEach((li) => {
   const k = S.media[li.dataset.id], img = li.querySelector("img"), src = k ? `${base}/media/${k}.jpg` : "";
   if (src && img.getAttribute("src") !== src) img.src = src;
-  li.classList.toggle("wait", !!S.busy);
+  li.classList.toggle("wait", !!(S.busy && S.redo));
 });
 const step = (s, n) => {
   const li = el("li"), mv = (d) => { D.steps.splice(n + d, 0, D.steps.splice(n, 1)[0]); save(); draw(); };
@@ -82,12 +82,12 @@ const step = (s, n) => {
       el("button", { className: "btn", textContent: "↑", ariaLabel: "上へ", disabled: n === 0, onclick: () => mv(-1) }),
       el("button", { className: "btn", textContent: "↓", ariaLabel: "下へ", disabled: n === D.steps.length - 1, onclick: () => mv(1) }),
       el("button", { className: "btn", textContent: "消す", disabled: D.steps.length === 1, onclick: () => { D.steps.splice(n, 1); save(); draw(); } }))),
-    pic, el("div", { className: "fields" }, field("見出し", s, "title"), field("やること", s, "text", { rows: 3 }), field("注意", s, "caution", { rows: 2, hint: "なければ空欄" })));
+    pic, el("div", { className: "fields" }, field("見出し", s, "title"), field("やること", s, "text", { rows: 3 }), lines("チェックポイント", s, "checks", "「こうなっていれば大丈夫」を1行に1つ、2つまで", 2, 2), field("注意", s, "caution", { rows: 2, hint: "なければ空欄" })));
   return li;
 };
 $("add").onclick = () => {
   const last = D.steps.at(-1), a = Math.min(last.end, Math.max(0, S.video.duration - 5));
-  D.steps.push({ id: "n" + Date.now().toString(36).slice(-8), title: "新しい手順", text: "", caution: "", start: a, end: Math.min(a + 5, S.video.duration), photo: a + 1, masks: [] });
+  D.steps.push({ id: "n" + Date.now().toString(36).slice(-8), title: "新しい手順", text: "", caution: "", checks: [], start: a, end: Math.min(a + 5, S.video.duration), photo: a + 1, masks: [] });
   save(); draw();
 };
 $("add").hidden = S.videoDeleted;
@@ -150,7 +150,7 @@ $("play").onclick = () => { const v = $("src"); v.currentTime = cur.start; v.pla
 $("src").ontimeupdate = () => { const v = $("src"); if (!v.paused && cur && v.currentTime >= cur.end && v.currentTime < cur.end + .6) v.pause(); };
 $("clear").onclick = () => { cur.masks = []; look(); };
 $("close").onclick = () => $("dlg").close();
-$("dlg").onclose = () => { $("src").pause(); if (JSON.stringify([cur.start, cur.end, cur.photo, cur.masks]) !== before) { S.busy = true; thumbs(); save(); flush().catch(() => {}); } };
+$("dlg").onclose = () => { $("src").pause(); if (JSON.stringify([cur.start, cur.end, cur.photo, cur.masks]) !== before) { S.busy = S.redo = true; thumbs(); save(); flush().catch(() => {}); } };
 {
   const st = document.querySelector(".stage"); let from, ghost;
   const pt = (e) => { const r = st.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
@@ -166,7 +166,7 @@ const warn = (w) => { $("warn").replaceChildren(...(w.length ? [el("p", { textCo
 const state = () => {
   const ok = [...document.querySelectorAll(".pc")].every((c) => c.checked);
   $("pub").disabled = !ok || !!S.busy;
-  $("pub").textContent = S.busy ? "写真と動画を作り直しています…" : S.published ? "直した内容で公開しなおす" : "公開する";
+  $("pub").textContent = S.busy ? "動画を作り直しています…" : S.published ? "直した内容で公開しなおす" : "公開する";
   $("done").hidden = !S.published;
 };
 document.querySelectorAll(".pc").forEach((c) => (c.onchange = state));
@@ -181,13 +181,13 @@ $("copyurl").onclick = (e) => copy(S.url, e.currentTarget);
 $("copytext").onclick = async (e) => { const b = e.currentTarget; await flush(); copy(await fetch(base + "/text").then((r) => r.text()), b); };
 $("preview").onclick = async (e) => { if (dirty) { e.preventDefault(); const w = window.open("", "_blank"); await flush().catch(() => {}); w.location = $("preview").href; } };
 $("blur").checked = S.blur;
-$("blur").onchange = () => { S.blur = $("blur").checked; S.busy = true; thumbs(); save(); };
+$("blur").onchange = () => { S.blur = $("blur").checked; S.busy = S.redo = true; thumbs(); save(); };
 
 const draw = () => {
   questions();
   $("head").replaceChildren(field("仕事の名前", D, "title"), field("ひとこと", D, "lead"), field("お願いする範囲", D, "scope", { rows: 2 }), field("目安の時間（分）", D, "minutes", { num: true, hint: "分からなければ空欄" }), items());
   $("steps").replaceChildren(...D.steps.map(step));
-  $("foot").replaceChildren(field("終わりの目安・報告先", D, "done_when", { rows: 2 }), field("困ったときに声をかける人・場所", D, "ask", { rows: 2 }), lines("職員が行うこと", "staff_only", "1行に1つ"));
+  $("foot").replaceChildren(field("終わりの目安・報告先", D, "done_when", { rows: 2 }), field("困ったときに声をかける人・場所", D, "ask", { rows: 2 }), lines("職員が行うこと", D, "staff_only", "1行に1つ", 20));
   $("cuts").replaceChildren(...(D.cuts.length ? D.cuts.map((c) => el("li", {}, el("span", { textContent: mmss(c.at) }), el("span", { textContent: c.what }))) : [el("li", { textContent: "ありません" })]));
   thumbs(); state();
 };

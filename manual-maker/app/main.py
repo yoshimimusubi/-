@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, people, pipeline, store
+from . import config, draft, media, movie, people, pipeline, store
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -206,9 +206,10 @@ def save(token: str, mid: str, d: draft.Draft, blur: bool = True):
 
 
 def _apply(m, new, blur):
-    look = lambda d: (d["title"], [(s["id"], s["title"], s["start"], s["end"], s["photo"], s["masks"]) for s in d["steps"]])
-    changed = look(new) != look(m["draft"]) or blur != m["blur_faces"]
-    if changed and m["video_deleted"] and [x[2:] for x in look(new)[1]] != [x[2:] for x in look(m["draft"])[1]]:
+    look = lambda d: [(s["start"], s["end"], s["photo"], s["masks"]) for s in d["steps"]]
+    cut = look(new) != look(m["draft"])
+    changed = cut or movie.script(new) != movie.script(m["draft"]) or blur != m["blur_faces"]
+    if cut and m["video_deleted"]:
         raise HTTPException(409, "保存期間が過ぎて動画が消えているため、写真と動画は変更できません。")
     store.update(m["id"], draft=new, blur_faces=blur, **({"render_wanted": True} if changed else {}))
     if changed:
@@ -241,7 +242,7 @@ def answers(token: str, mid: str):
 def publish(token: str, mid: str, checks: list[bool] = Body(embed=True)):
     m = own(token, mid)
     if m["status"] != "ready" or m.get("render_busy") or m.get("render_wanted"):
-        raise HTTPException(409, "写真と動画を作り直しています。終わってから、もう一度押してください。")
+        raise HTTPException(409, "動画を作り直しています。終わってから、もう一度押してください。")
     if len(checks) != 3 or not all(checks):
         raise HTTPException(422, "3つの確認にチェックを入れてください。")
     store.publish(mid)

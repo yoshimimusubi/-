@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from . import draft, media, people, store, transcribe
+from . import draft, media, movie, people, store, transcribe
 from .config import DATA, KEEP_DAYS, MAX_MINUTES
 
 log = logging.getLogger("manual-maker")
@@ -98,7 +98,7 @@ def _key(step, blur):
 
 
 def render(mid: str):
-    """写真・短い動画・ダイジェストを作る。前回から変わった手順だけ作り直す。"""
+    """写真・短い動画・解説動画を作る。前回から変わった手順だけ作り直す。"""
     m = store.load(mid)
     first = m["status"] != "ready"
     if first:
@@ -129,12 +129,13 @@ def render(mid: str):
             keep |= {f"{k}.jpg", f"{k}.mp4"}
             if first:
                 store.update(mid, progress=round((i + 1) / (len(dr["steps"]) + 1), 2))
-        label = [dr["title"], [(media_map[s["id"]], s["title"]) for s in dr["steps"]]]
+        label = [movie.VERSION, movie.script(dr), [media_map[s["id"]] for s in dr["steps"]]]
         name = "digest-" + hashlib.sha1(json.dumps(label).encode()).hexdigest()[:10] + ".mp4"
         if not (out / name).exists():
-            media.digest([(out / f"{media_map[s['id']]}.mp4", s["title"]) for s in dr["steps"]], out / name, size,
-                         dr["title"], "お手伝いの流れ", "分からないことは、当日いつでも職員に聞いてください")
-        keep.add(name)
+            movie.make(dr, out, media_map, size, out / "digest.tmp.mp4")
+            (out / "digest.tmp.jpg").replace((out / name).with_suffix(".jpg"))
+            (out / "digest.tmp.mp4").replace(out / name)
+        keep |= {name, name[:-3] + "jpg"}
         store.update(mid, status="ready", progress=1, media=media_map, digest=name)
         if not store.load(mid).get("render_wanted"):
             for f in out.iterdir():

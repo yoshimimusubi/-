@@ -15,16 +15,16 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import draft, media, people, pipeline, store, transcribe
+from app import draft, media, movie, people, pipeline, store, transcribe
 from app.main import app
 
 AI = {
     "title": "机ふき", "lead": "机をふく仕事です。", "scope": "食堂の机をふく。", "minutes": 0,
     "items": [{"name": "布巾", "place": "流し"}],
     "steps": [
-        {"title": "布巾をぬらす", "text": "布巾を水でぬらします。", "caution": "", "clip_start": 0.5, "clip_end": 3, "photo_at": 1,
+        {"title": "布巾をぬらす", "text": "布巾を水でぬらします。", "caution": "", "checks": ["しずくが落ちない。", " ", "たたんである", "三つ目"], "clip_start": 0.5, "clip_end": 3, "photo_at": 1,
          "name_labels": [{"frame": 0.4, "x": 32, "y": 18, "w": 32, "h": 18, "what": "名札"}]},
-        {"title": "机をふく", "text": "机をふきます。", "caution": "", "clip_start": 3, "clip_end": 99, "photo_at": 99, "name_labels": []}],
+        {"title": "机をふく", "text": "机をふきます。", "caution": "", "checks": [], "clip_start": 3, "clip_end": 99, "photo_at": 99, "name_labels": []}],
     "done_when": "全部ふいたら終わり", "staff_only": ["食事の介助"],
     "questions": [{"kind": "missing", "text": "誰に伝えますか", "at": -1}], "cuts": []}
 
@@ -109,6 +109,48 @@ def test_frame_for_editing_is_hidden_too(client, made):
     hidden = size()
     assert hidden.status_code == 200 and len(hidden.content) < len(plain.content) / 2
     store.update(mid, seen={})
+
+
+def test_checkpoints_reach_page_and_movie(client, made):
+    """チェックポイントは 2 つまで。直すと、ページだけでなく解説動画も作り直される。"""
+    url, mid = made
+    m = store.load(mid)
+    assert m["draft"]["steps"][0]["checks"] == ["しずくが落ちない", "たたんである"]
+    page = client.get(url + "/preview").text
+    assert page.count("チェックポイント") == 1 and "しずくが落ちない" in page
+    assert "✓ たたんである" in client.get(url + "/text").text
+    first, clips = m["digest"], m["media"]
+    d = m["draft"]
+    d["steps"][0]["checks"] = ["水がたれていない"]
+    assert client.put(url + "/draft", json=d).status_code == 200
+    s = wait(client, url)
+    assert s["digest"] != first and s["media"] == clips  # 作り直すのは解説動画だけ
+    out = store.folder(mid) / "out"
+    info = media.probe(out / s["digest"])
+    assert (info["w"], info["h"], info["audio"]) == (1280, 720, False) and 10 < info["duration"] < 40
+    assert (out / s["digest"]).with_suffix(".jpg").exists() and not (out / first).exists()
+    d["steps"][0]["checks"] = ["a", "b", "c"]
+    assert client.put(url + "/draft", json=d).status_code == 422
+    d["steps"][0].pop("checks")  # 前の版で作った手順書にはこの項目がない
+    assert client.put(url + "/draft", json=d).status_code == 200
+    wait(client, url)
+
+
+def test_movie_text_is_never_cut():
+    """長い文でも、文字が消えたり枠からはみ出したりしない。"""
+    long = "青いかごに入っている乾いたタオルを、作業台の上に1枚ずつ、しわを伸ばしながらていねいに広げていきます"
+    for text in (long, "ABCDEFGHIJKLMNOPQRSTUVWXYZ" * 3, "あ"):
+        f = movie.font(36)
+        rows = movie.wrap(text, f, 500)
+        assert "".join(rows) == text and all(f.getlength(r) <= 540 for r in rows)
+        assert not any(r[0] in "、。）" for r in rows)
+    for size in ((1280, 720), (720, 1280), (960, 720)):
+        st = movie.Stage(*size)
+        for s in (st.bubble(long), st.head(3, 12, long), *[p for p, _ in st.check([long[:40]] * 2, long)]):
+            h, w = s.a.shape[:2]
+            solid = np.argwhere(s.a[:, :, 0] > .5)
+            (y0, x0), (y1, x1) = solid.min(0), solid.max(0)
+            assert s.x + x0 >= 0 and s.x + x1 <= st.w and s.y + y0 >= 0 and s.y + y1 <= st.h
 
 
 def test_mask_is_applied(made):
