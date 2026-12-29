@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>手順書アトリエ</title>
+<meta name="claude:search" content="メモや写真を入れると、見た目のよい手順書・マニュアルになる作成ツール。AIが手順に分け、6種類の見た目（丸くやさしい・雑誌・くっきり・ノート・レトロ喫茶・黒板）と色を選び、A4のPDFやスマホ用の縦長画像で保存できる。写真のぼかし・矢印、翻訳、文章のコピーつき。緑のカッティングマットの上に見本の紙が並ぶ画面。マニュアルメーカー、作業手順書テンプレート。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="home">
+
+<main id="home">
+  <section class="mat">
+    <div class="wrap">
+      <header class="top"><claude-share></claude-share></header>
+      <div class="lead">
+        <h1>手順書アトリエ</h1>
+        <p>メモや写真を入れて、見た目を選ぶ。<br>PDFか画像の手順書になります。</p>
+        <button class="go" id="new">新しく作る</button>
+      </div>
+      <div id="mine" hidden>
+        <h2>つくった手順書</h2>
+        <p id="shelfmsg" role="status" hidden></p>
+        <ul class="papers grid" id="shelf"></ul>
+      </div>
+    </div>
+    <div id="samples-a"></div>
+  </section>
+  <section class="wrap under">
+    <div id="samples-b"></div>
+    <div class="foot">
+      <p id="where"></p>
+      <button class="text" id="restore">控えのファイルから戻す</button><input type="file" id="restorefile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+
+<main id="work" data-tab="text" hidden>
+  <header class="bar">
+    <button class="ic" id="back" aria-label="棚へ戻る"></button>
+    <div class="name"><b id="barname"></b><span id="state" role="status"></span></div>
+    <button class="ic" id="undo" aria-label="元に戻す"></button><button class="ic" id="redo" aria-label="やり直す"></button>
+    <button class="go small" id="out">保存・送る</button>
+  </header>
+  <section id="side" aria-label="編集">
+    <nav class="tabs" aria-label="編集の切りかえ"><button data-tab="text">内容</button><button data-tab="look">見た目</button><button data-tab="done">仕上がり</button></nav>
+    <form id="text" autocomplete="off"></form>
+    <div id="look"></div>
+  </section>
+  <section id="view" aria-label="仕上がり"><p id="note" role="status"></p><div id="pages"></div></section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/icons.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

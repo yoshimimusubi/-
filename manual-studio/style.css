@@ -1,0 +1,112 @@
+/* 手順書アトリエの操作画面。紙面の見た目は js/themes.js */
+:root {
+  color-scheme: light dark;
+  --mat: light-dark(#0b6b57, #0a3f34); --mat2: light-dark(#1b7966, #124c40); --line: light-dark(#ffffff26, #ffffff17);
+  --bg: light-dark(#ffffff, #121816); --panel: light-dark(#ffffff, #18201d); --field: light-dark(#f1f4f2, #212b27); --rule: light-dark(#d5dcd8, #35413c);
+  --ink: light-dark(#13211c, #e9f0ec); --sub: light-dark(#4d5d56, #a9b8b1); --deep: light-dark(#0b6b57, #7fd3bd);
+  --cut: #ffc21a; --cutink: #221a00; --bad: light-dark(#b3261e, #ff9c92);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --r: 12px;
+}
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 500 16px/1.7 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", sans-serif; overflow-x: clip; -webkit-text-size-adjust: 100% }
+h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0 } ul, ol { list-style: none }
+[hidden] { display: none !important }
+button, input, textarea, select { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation }
+button:disabled { opacity: .35; cursor: default }
+:focus-visible { outline: 3px solid var(--cut); outline-offset: 2px; box-shadow: 0 0 0 2px #13211c }
+.wrap { max-width: 1240px; margin: auto; padding: 0 max(16px, 4vw, env(safe-area-inset-right)) 0 max(16px, 4vw, env(safe-area-inset-left)) }
+.go { background: var(--cut); color: var(--cutink); font-weight: 900; font-size: 18px; min-height: 56px; padding: 0 var(--s6); border-radius: 8px }
+.go:hover { background: #ffd052 } .go.small { font-size: 16px; min-height: 44px; padding: 0 var(--s4) }
+.line { min-height: 44px; padding: var(--s2) var(--s4); border: 1.5px solid var(--rule); border-radius: 8px; font-weight: 700; background: var(--panel) }
+.line:hover { border-color: var(--ink) } .line.bad { color: var(--bad) }
+.text { min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none }
+
+/* ---- 棚 ---- */
+.mat, #view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px), linear-gradient(var(--mat2) 1px, #0000 1px), linear-gradient(90deg, var(--mat2) 1px, #0000 1px); background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px }
+.mat { color: #fff; padding: env(safe-area-inset-top) 0 var(--s7) }
+.top { min-height: 40px; display: flex; justify-content: flex-end; align-items: center; --claude-color: #fff }
+.lead { display: grid; grid-template-columns: 1fr auto; gap: var(--s3) var(--s5); align-items: end; padding-bottom: var(--s6) }
+.lead h1 { font-size: clamp(36px, 7vw, 56px); font-weight: 900; line-height: 1.2; grid-column: 1 / -1 }
+.lead p { font-size: 17px }
+.mat h2 { font-size: 20px; line-height: 1.5; margin-bottom: var(--s4) } #mine { padding-bottom: var(--s5) }
+.papers.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s5) var(--s4) }
+.papers button { display: block; width: 100%; text-align: left }
+.papers .sheet { display: block; aspect-ratio: 210 / 297; background: #fff; box-shadow: 0 2px 4px #0003, 0 10px 24px #0004; overflow: hidden }
+.papers .sheet img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top }
+.papers b { display: block; font-size: 16px; line-height: 1.5; margin-top: var(--s3); overflow-wrap: anywhere } .papers small { font-size: 14px; opacity: .85 }
+.papers button:hover .sheet { transform: translateY(-4px) } .papers .sheet { transition: transform .15s }
+.row { display: flex; gap: var(--s5); overflow-x: auto; scroll-snap-type: x proximity; padding: var(--s2) max(16px, 4vw) var(--s5); max-width: 1240px; margin: auto; scrollbar-width: thin }
+.row li { flex: 0 0 clamp(200px, 27vw, 290px); scroll-snap-align: center }
+.sample-h { padding-bottom: var(--s2) }
+.under { padding-block: var(--s7) var(--s8) } .under .row { margin-inline: calc(max(16px, 4vw) * -1); padding-inline: max(16px, 4vw) }
+.under h2 { font-size: 20px } .under .wrap { padding: 0 }
+.foot { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: center; color: var(--sub); font-size: 14px; border-top: 1px solid var(--rule); padding-top: var(--s4) } .foot p { flex: 1 1 320px }
+
+/* ---- 作業台 ---- */
+#work { display: grid; height: 100dvh; grid-template: auto 1fr / minmax(400px, 460px) 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s1); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s3) var(--s2); border-bottom: 1px solid var(--rule); background: var(--panel) }
+.ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .ic:hover:not(:disabled) { background: var(--field) }
+.name { flex: 1; line-height: 1.4 } .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .name span { font-size: 14px; color: var(--sub); display: block; min-height: 20px }
+#side { overflow-y: auto; border-right: 1px solid var(--rule); background: var(--panel); overscroll-behavior: contain }
+#view { overflow-y: auto; padding: var(--s5) var(--s4) var(--s8) }
+.tabs { display: flex; position: sticky; top: 0; background: var(--panel); z-index: 3; border-bottom: 1px solid var(--rule) }
+.tabs button { flex: 1; min-height: 48px; font-weight: 700; color: var(--sub); border-bottom: 3px solid #0000 } .tabs button[aria-current] { color: var(--ink); border-color: var(--deep) }
+.tabs [data-tab=done] { display: none }
+#work[data-tab=text] #look, #work[data-tab=look] #text, #work[data-tab=done] #text { display: none }
+#text, #look { padding: var(--s5) var(--s4) var(--s8) }
+#note { color: #fff; text-align: center; font-size: 14px } #note:not(:empty) { margin-bottom: var(--s4) }
+#pages { display: grid; gap: var(--s6); justify-items: center }
+#pages figure { width: 100%; max-width: 680px } #pages.phone figure { max-width: 380px }
+#pages canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 2px 4px #0003, 0 12px 32px #0005 }
+figcaption { display: flex; justify-content: space-between; align-items: center; color: #fff; padding-top: var(--s2); font-size: 14px } figcaption button { color: #fff }
+
+label, .lab { display: block; font-weight: 700; font-size: 14px; line-height: 1.5; margin-bottom: var(--s1) }
+input[type=text], textarea { width: 100%; border: 1.5px solid #0000; background: var(--field); border-radius: 8px; padding: var(--s2) var(--s3); font-size: 16px; line-height: 1.6; min-height: 44px; display: block; resize: none }
+input[type=text]:focus, textarea:focus { outline: 0; box-shadow: none; border-color: var(--deep); background: var(--panel) } ::placeholder { color: var(--sub); opacity: .8 }
+.f { margin-bottom: var(--s4) } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s3) }
+#text h2, #look h2 { font-size: 18px; line-height: 1.5; margin: var(--s6) 0 var(--s3) } #look h2:first-child { margin-top: 0 }
+.big { font-weight: 900; font-size: 20px !important }
+.ask { background: light-dark(#fff3cc, #3a3110); border-radius: var(--r); padding: var(--s4); margin-bottom: var(--s5) } .ask b { display: block; margin-bottom: var(--s2) } .ask li { display: flex; gap: var(--s2); align-items: start; padding: var(--s1) 0 } .ask li span { flex: 1; padding-top: 8px; line-height: 1.6 }
+.step { border: 1.5px solid var(--rule); border-radius: var(--r); padding: var(--s3); margin-bottom: var(--s3); background: var(--panel) }
+.step .h { display: grid; grid-template-columns: 88px 1fr; gap: var(--s3); align-items: start }
+.th { width: 88px; height: 88px; border-radius: 8px; background: var(--field); position: relative; overflow: hidden; display: grid; place-items: center; line-height: 1.3; font-size: 14px; font-weight: 700; color: var(--sub) }
+.th img { width: 100%; height: 100%; object-fit: cover } .th img.e { width: 72%; height: 72%; object-fit: contain } .th i { position: absolute; inset: auto 0 0; background: #13211cd9; color: #fff; font-style: normal; font-size: 14px; line-height: 24px; text-align: center }
+.no { font-weight: 900; font-size: 18px; line-height: 1.5; display: flex; align-items: center } .no span { flex: 1 } .no .ic { width: 40px; height: 40px; color: var(--sub) }
+.step .f { margin: var(--s2) 0 0 } .mk { display: grid; grid-template-columns: 24px 1fr; gap: var(--s2); align-items: center; margin-top: var(--s2) } .mk svg { color: var(--deep) } .mk.w svg { color: var(--bad) }
+.add { width: 100%; border: 2px dashed var(--rule); border-radius: var(--r); min-height: 56px; font-weight: 700 } .add:hover { border-color: var(--deep) }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2) }
+
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3) } .looks button { text-align: left; border-radius: 8px }
+.looks .p { display: block; aspect-ratio: 1; overflow: hidden; border-radius: 8px; border: 1px solid var(--rule) } .looks img { width: 100%; height: auto; display: block }
+.looks b { display: block; font-size: 14px; line-height: 1.5; padding-top: var(--s1) } .looks [aria-pressed=true] .p, .pal [aria-pressed=true] span, .opt [aria-pressed=true] { outline: 3px solid var(--deep); outline-offset: 2px }
+#looknote { font-size: 14px; color: var(--sub); margin-top: var(--s3) }
+.pal { display: flex; flex-wrap: wrap; gap: var(--s4) } .pal button { font-size: 14px; font-weight: 700; text-align: center; min-width: 56px } .pal span { display: grid; grid-template-columns: 1fr 1fr; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; margin: 0 auto var(--s2); border: 1px solid var(--rule); transform: rotate(-30deg) }
+.opt { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3) } .opt.b { grid-template-columns: 1fr 1fr } .opt button { border: 1.5px solid var(--rule); border-radius: 8px; padding: var(--s3) var(--s2); font-weight: 700; font-size: 14px; line-height: 1.5; min-height: 48px } .opt svg { width: 48px; height: 48px; margin: 0 auto var(--s1); fill: var(--rule); display: block }
+.sw { display: flex; align-items: center; gap: var(--s3); min-height: 48px; font-size: 16px; margin: 0; cursor: pointer } .sw input { appearance: none; width: 48px; height: 28px; border-radius: 99px; background: var(--rule); position: relative; flex: none; margin: 0; cursor: pointer } .sw input::after { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #fff; left: 4px; top: 4px; transition: left .15s } .sw input:checked { background: var(--deep) } .sw input:checked::after { left: 24px }
+
+/* ---- 小窓 ---- */
+dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, 100vw - 32px); max-height: min(860px, 100dvh - 32px); background: var(--panel); color: var(--ink); box-shadow: 0 24px 80px #0008; overscroll-behavior: contain } dialog::backdrop { background: #08110ecc }
+.d { padding: var(--s5) var(--s4) var(--s4) } .d h2 { font-size: 22px; line-height: 1.5; padding-right: 48px } .d .x { position: absolute; right: 8px; top: 16px } .d p { margin: var(--s2) 0; } .d .sm { font-size: 14px; color: var(--sub); line-height: 1.6 }
+.d textarea.memo { min-height: 208px; margin-top: var(--s3); resize: vertical } .d .acts { display: grid; gap: var(--s2); margin-top: var(--s4) } .d .acts .go { width: 100% }
+.menu button { display: grid; grid-template-columns: 24px 1fr; gap: 0 var(--s3); width: 100%; text-align: left; padding: var(--s3) var(--s2); border-top: 1px solid var(--rule); min-height: 56px; align-items: center } .menu button:hover { background: var(--field) } .menu b { line-height: 1.5 } .menu small { grid-column: 2; font-size: 14px; color: var(--sub); line-height: 1.5 } .menu .bad { color: var(--bad) }
+.ph { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3) } .ph > * { width: 80px; height: 80px; border-radius: 8px; overflow: hidden; position: relative } .ph img { width: 100%; height: 100%; object-fit: cover } .ph span { position: absolute; left: 4px; top: 4px; background: var(--cut); color: var(--cutink); font-weight: 900; font-size: 14px; line-height: 24px; min-width: 24px; text-align: center; border-radius: 4px } .ph .add { min-height: 0; font-size: 14px; line-height: 1.4 }
+.wait { text-align: center; padding: var(--s7) var(--s5) } .wait .ani { width: 120px; height: 150px; margin: 0 auto var(--s5); background: #fff; box-shadow: 0 4px 16px #0004; padding: 16px; display: grid; gap: 8px; align-content: start } .wait .ani i { height: 14px; background: #cfe3dc; border-radius: 3px; transform-origin: left; animation: w 2.4s infinite both } .wait .ani i:first-child { height: 34px; background: var(--cut) } .wait .ani i:nth-child(2) { animation-delay: .25s } .wait .ani i:nth-child(3) { animation-delay: .5s } .wait .ani i:nth-child(4) { animation-delay: .75s } @keyframes w { 0% { transform: scaleX(0) } 30%, 85% { transform: scaleX(1) } 100% { transform: scaleX(1); opacity: 0 } }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--s2); margin-top: var(--s3) } .icons button { border-radius: 8px; padding: var(--s2) var(--s1); font-size: 14px; line-height: 1.4 } .icons button:hover, .icons [aria-pressed=true] { background: var(--field) } .icons img { width: 52px; height: 52px; display: block; margin: 0 auto var(--s1) }
+#ped { display: block; max-width: 100%; max-height: 52dvh; margin: var(--s3) auto; touch-action: none; border-radius: 4px; cursor: crosshair } .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2) } .tools button { border: 1.5px solid var(--rule); border-radius: 8px; padding: var(--s2) 0; font-size: 14px; font-weight: 700; line-height: 1.5 } .tools svg { margin: 0 auto 2px } .tools [aria-pressed=true] { background: var(--deep); border-color: var(--deep); color: light-dark(#fff, #0a201a) }
+#toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #13211c; color: #fff; padding: var(--s3) var(--s5); border-radius: 8px; font-weight: 700; z-index: 20; width: max-content; max-width: calc(100vw - 32px); line-height: 1.6; box-shadow: 0 8px 32px #0006 } #toast:empty { display: none }
+
+@media (max-width: 899px) {
+  .lead { grid-template-columns: 1fr } .lead .go { width: 100%; margin-top: var(--s2) }
+  #work { grid-template: auto auto 1fr / 1fr } .name span { font-size: 14px }
+  #side { display: contents } .tabs { position: static; order: 1 } .tabs [data-tab=done] { display: block }
+  .tabs, #text, #look, #view { grid-column: 1 } .tabs { grid-row: 2 } #text { grid-row: 3; overflow-y: auto; overscroll-behavior: contain }
+  #work[data-tab=text] #view, #work[data-tab=done] #look { display: none } #work[data-tab=done] #view { grid-row: 3 }
+  #work[data-tab=look] { grid-template-rows: auto auto minmax(0, 44%) minmax(0, 1fr) } #work[data-tab=look] #view { grid-row: 3; overflow: auto hidden; padding: var(--s4); display: flex; flex-direction: column } #look { grid-row: 4; overflow-y: auto; padding-top: var(--s4); overscroll-behavior: contain }
+  #work[data-tab=look] #pages { display: flex; flex: 1; min-height: 0; gap: var(--s4); justify-content: safe center } #work[data-tab=look] figure { width: auto; height: 100%; flex: none; max-width: none } #work[data-tab=look] canvas { height: 100%; width: auto } #work[data-tab=look] figcaption { display: none }
+  dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: calc(100dvh - 32px) } .d { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)) }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
