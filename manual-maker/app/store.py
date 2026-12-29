@@ -46,9 +46,9 @@ def folder(mid: str) -> Path:
     return DATA / "manuals" / mid
 
 
-def create(token: str, form: dict) -> dict:
+def create(token: str, form: dict, mid: str | None = None) -> dict:
     m = {
-        "id": secrets.token_urlsafe(9), "public_id": secrets.token_urlsafe(9),
+        "id": mid or secrets.token_urlsafe(9), "public_id": secrets.token_urlsafe(9),
         "facility": token, "created": time.time(), "form": form,
         "status": "uploading", "progress": 0, "error": "",
         "draft": None, "blur_faces": True, "published_at": None, "video_deleted": False,

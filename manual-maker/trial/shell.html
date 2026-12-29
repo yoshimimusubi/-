@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手順書メーカー</title>
+<meta name="claude:search" content="スマホで撮った作業の動画を送ると、外から手伝いに来る人向けの、写真と動画つきの手順書ができる道具。動画を選んで送り、できた内容を確かめて直し、手順書のページを作る。白と緑の画面で、作った手順書がカードで並ぶ。作っている間は、助けあいのようすを描いた人形風の動く絵が出る。">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="app.css" id="css-staff">
+<link rel="stylesheet" href="manual.css" id="css-guest" media="not all">
+<link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="trial.css">
+</head>
+<body>
+<!--ICONS-->
+<section id="v-load" class="view"><!--SITE--><main class="narrow"><p class="none" id="load" role="status">読み込んでいます…</p></main></section>
+<section id="v-list" class="view" hidden><!--SITE--><!--LIST--></section>
+<section id="v-hello" class="view" hidden><!--SITE--><!--HELLO--></section>
+<section id="v-new" class="view" hidden><!--SITE--><!--NEW--></section>
+<section id="v-wait" class="view" hidden><!--SITE--><!--WAIT--></section>
+<section id="v-stop" class="view" hidden><!--SITE--><main class="narrow"><p class="crumb"><a href="#list"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>手順書の一覧</a></p>
+<section class="panel notice"><span class="pict bad"><svg class="i" aria-hidden="true"><use href="#i-alert"/></svg></span><h1></h1><p data-why></p><p class="acts"><button type="button" class="primary" data-again>もう一度作る</button><a class="btn" href="#new">別の動画を送る</a><button type="button" class="quiet danger" data-del>消す</button></p></section></main></section>
+<section id="v-check" class="view edit" hidden><!--CHECK--></section>
+<section id="v-manual" class="view manual" hidden></section>
+<script>const views = {};</script>
+<script src="ui.js"></script>
+<script src="edit.js"></script>
+<script src="trial.js"></script>
+</body>
+</html>

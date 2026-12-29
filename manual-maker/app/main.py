@@ -191,6 +191,20 @@ def manual_page(req: Request, token: str, mid: str):
     return T.TemplateResponse(req, "edit.html", {"m": m, "token": token, "f": facility(token), "data": data, "url": url, "qr": code(url)})
 
 
+def tidy(new: dict, dur: float) -> dict:
+    """画面から届いた下書きを、動画の長さに合わせ、書きかけの行を取り除く。"""
+    for s in new["steps"]:
+        s["start"] = min(s["start"], max(0, dur - 1))
+        s["end"] = min(max(s["end"], s["start"] + 1), s["start"] + 30, dur)
+        s["photo"] = min(s["photo"], max(0, dur - .2))
+        s["masks"] = [x for x in map(draft.clean_mask, s["masks"]) if x]
+        s["checks"] = [x.strip() for x in s["checks"] if x.strip()]
+    new["staff_only"] = [x.strip() for x in new["staff_only"] if x.strip()]  # 足したまま書かなかった行は残さない
+    new["items"] = [x for x in new["items"] if x["name"].strip()]
+    new["yomi"] = [x for x in new["yomi"] if x["word"].strip() and x["read"].strip()]
+    return new
+
+
 @app.put("/f/{token}/manuals/{mid}/draft")
 def save(token: str, mid: str, d: draft.Draft, blur: bool = True, voice: bool = True, bgm: bool = True):
     with store.LOCK:
@@ -198,18 +212,9 @@ def save(token: str, mid: str, d: draft.Draft, blur: bool = True, voice: bool = 
         if m["status"] != "ready":
             raise HTTPException(409, "まだ準備中です。")
         new = d.model_dump()
-        dur = m["video"]["duration"]
         if len({s["id"] for s in new["steps"]}) != len(new["steps"]):
             raise HTTPException(422, "手順の番号が重なっています。")
-        for s in new["steps"]:
-            s["start"] = min(s["start"], max(0, dur - 1))
-            s["end"] = min(max(s["end"], s["start"] + 1), s["start"] + 30, dur)
-            s["photo"] = min(s["photo"], max(0, dur - .2))
-            s["masks"] = [x for x in map(draft.clean_mask, s["masks"]) if x]
-            s["checks"] = [x.strip() for x in s["checks"] if x.strip()]
-        new["staff_only"] = [x.strip() for x in new["staff_only"] if x.strip()]  # 足したまま書かなかった行は残さない
-        new["items"] = [x for x in new["items"] if x["name"].strip()]
-        new["yomi"] = [x for x in new["yomi"] if x["word"].strip() and x["read"].strip()]
+        new = tidy(new, m["video"]["duration"])
         _apply(m, new, blur, {"voice": voice, "bgm": bgm})
     return {"warnings": draft.warnings(new)}
 

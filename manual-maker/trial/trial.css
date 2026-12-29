@@ -1,0 +1,8 @@
+/* お試し版だけの見た目 */
+#v-manual .draftbar{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;align-items:center}#v-manual .draftbar a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:inherit;font-weight:700}#v-manual .draftbar .i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bar.busy i{animation:mm-busy 1.2s ease-in-out infinite alternate}@keyframes mm-busy{to{opacity:.4}}
+.arrived{text-align:center;display:grid;gap:var(--s4);justify-items:center;padding:var(--s6) 0}.arrived .pict{width:72px;height:72px}.arrived .i{width:32px;height:32px}
+#nudge{display:grid;margin-top:var(--s5);gap:var(--s3);background:var(--sun2);border-radius:16px;padding:var(--s4) var(--s5)}#nudge .phrase{background:#fff;border:1px solid var(--line);border-radius:12px;padding:var(--s3) var(--s4);user-select:all}#nudge .acts{margin:0}
+#redo{background:var(--sun2);border-radius:16px;padding:var(--s3) var(--s4);margin:0}#redo p{flex:1;min-width:200px}
+@media(max-width:720px){#toast{bottom:88px}}
+@media(prefers-reduced-motion:reduce){.bar.busy i{animation:none}}

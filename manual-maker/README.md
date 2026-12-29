@@ -63,6 +63,10 @@ python start.py --lan    # 同じ Wi-Fi のスマホからも開く
 - 動画を預かることと、AI に渡す内容についての事業所の同意
 - Claude API の契約と API キー（`.env` かサーバーの設定に入れる。リポジトリには入れない）
 
+## サーバーなしで試す
+
+Claude のページから動画を送り、Claude のセッションが同じ処理で手順書にして返す、1 人用のお試し版がある。手順は `trial/README.md`。事業所への貸し出しには使わない。
+
 ## 確認
 
 ```bash
@@ -85,6 +89,7 @@ python -m pytest tests -q
 | `app/sound.py` | 声・合図の音・音楽を重ねる。大きさもここ |
 | `tools/make_bgm.py` | 音楽（`app/sounds/bgm.ogg`）を作ったプログラム。曲を変えたいときに使う |
 | `app/store.py` | 保存と公開 |
+| `trial/` | サーバーなしで、手元の動画を送って試すページ（1 人用）と、その動かし方 |
 | `app/views.py` | 一覧と管理画面に出す内容（状態の札、次にすること、事業所へ送る案内文） |
 | `app/templates/` `app/static/` | 画面。職員の画面は `app.css`、来る方の手順書は `manual.css`、動く絵は `_town.html` と `town.css`（絵は `static/town/`） |
 
