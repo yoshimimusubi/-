@@ -32,7 +32,7 @@
 <h2>これまでの手順書</h2>
 <ul class="rows">{% for m in manuals %}<li><a href="/f/{{ token }}/manuals/{{ m.id }}">{{ m.draft.title if m.draft else (m.form.job or '（作成中）') }}</a>{% include "_state.html" %}</li>{% endfor %}</ul>
 {% endif %}
-<p class="note">送った動画は、手順書を作るためだけに使います。文字起こしの内容と、顔をぼかした場面写真を AI（Claude）に渡します。動画の控えは{{ keep }}日で自動的に消えます。</p>
+<p class="note">送った動画は、手順書を作るためだけに使います。文字起こしの内容と場面写真を AI（Claude）に渡します。見つかった顔はぼかしてから渡しますが、見落とした顔を探すために、ぼけていない顔が渡ることがあります。動画の控えは{{ keep }}日で自動的に消えます。</p>
 </main>
 <script src="/static/send.js"></script>
 {% endblock %}

@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, pipeline, store
+from . import config, draft, media, people, pipeline, store
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -264,9 +264,10 @@ def delete(token: str, mid: str):
 
 @app.get("/f/{token}/manuals/{mid}/frame")
 def frame(token: str, mid: str, t: float, blur: bool = True):
-    own(token, mid)
+    seen = {float(k): v for k, v in own(token, mid).get("seen", {}).items()} if blur else {}
     try:
-        return Response(media.jpeg(media.safe_frame(store.folder(mid) / "video.mp4", t, blur), 960, 80), media_type="image/jpeg")
+        img = media.safe_frame(store.folder(mid) / "video.mp4", t, blur, more=people.at(seen, t))
+        return Response(media.jpeg(img, 960, 80), media_type="image/jpeg")
     except media.MediaError as e:
         raise HTTPException(404) from e
 
@@ -292,7 +293,7 @@ def text(req: Request, token: str, mid: str):
 @app.get("/f/{token}/manuals/{mid}/preview", response_class=HTMLResponse)
 def preview(req: Request, token: str, mid: str):
     m = own(token, mid)
-    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], True)
+    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], tall(m), True)
 
 
 # --- 来る方が見る手順書 ---
@@ -303,16 +304,20 @@ def _file(folder: Path, name: str):
     return FileResponse(p)
 
 
-def _manual(req, d, files, digest, name, media_base, pid, is_preview=False):
+def tall(m) -> bool:
+    return m["video"]["h"] > m["video"]["w"]
+
+
+def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False):
     url = f"{base(req)}/m/{pid}"
-    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url,
+    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall,
                                                    "preview": is_preview, "qr": segno.make(url, error="m").svg_data_uri(border=1)})
 
 
 @app.get("/m/{pid}", response_class=HTMLResponse)
 def manual(req: Request, pid: str):
     p, folder = store.public(pid)
-    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid)
+    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid, p.get("tall", False))
 
 
 @app.get("/m/{pid}/media/{name}")

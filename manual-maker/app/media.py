@@ -134,9 +134,9 @@ def rects(masks) -> list[tuple]:
     return [(m["x"], m["y"], m["x"] + m["w"], m["y"] + m["h"]) for m in masks]
 
 
-def safe_frame(video: Path, t: float, blur=True, masks=()) -> np.ndarray:
+def safe_frame(video: Path, t: float, blur=True, masks=(), more=()) -> np.ndarray:
     img = frame(video, t)
-    return mosaic(img, (faces(img) if blur else []) + rects(masks))
+    return mosaic(img, (faces(img) if blur else []) + rects(masks) + list(more))
 
 
 def jpeg(img: np.ndarray, width=1280, q=86) -> bytes:
@@ -160,8 +160,8 @@ def _reader(video: Path, start, dur, w, h):
         p.wait()
 
 
-def clip(video: Path, dst: Path, start: float, end: float, size: tuple, blur=True, masks=()):
-    """音なしの短い動画を切り出す。顔は前後 0.4 秒ぶんの位置をまとめてぼかし、ちらつきを防ぐ。"""
+def clip(video: Path, dst: Path, start: float, end: float, size: tuple, blur=True, masks=(), more=lambda t: []):
+    """音なしの短い動画を切り出す。顔は前後 0.4 秒ぶんの位置をまとめてぼかし、ちらつきを防ぐ。more は時刻ごとに足す枠。"""
     w, h = size
     dur, step, near = end - start, 3, 9
     found = {}
@@ -185,7 +185,7 @@ def clip(video: Path, dst: Path, start: float, end: float, size: tuple, blur=Tru
     fixed = rects(masks)
     for i, f in enumerate(_reader(video, start, dur, w, h)):
         boxes = [b for j in range(i - near, i + near + 1) for b in found.get(j, ())]
-        enc.stdin.write(mosaic(f, boxes + fixed).tobytes())
+        enc.stdin.write(mosaic(f, boxes + fixed + more(start + i / FPS)).tobytes())
     enc.stdin.close()
     if enc.wait():
         raise MediaError("clip encode failed")
@@ -212,8 +212,13 @@ def _card(size, title, sub) -> Image.Image:
     im = Image.new("RGB", size, "#12573a")
     d = ImageDraw.Draw(im)
     u = min(w, h)
-    f1, f2 = ImageFont.truetype(FONT, round(u * .092)), ImageFont.truetype(FONT, round(u * .046))
-    l1, l2 = _wrap(d, title, f1, w * .84), _wrap(d, sub, f2, w * .84)
+    for k in (.092, .084, .076, .092):  # 最後の行に 1〜3 文字だけ残るときは、文字を少し小さくする
+        f1 = ImageFont.truetype(FONT, round(u * k))
+        l1 = _wrap(d, title, f1, w * .84)
+        if len(l1) == 1 or len(l1[-1]) > 3:
+            break
+    f2 = ImageFont.truetype(FONT, round(u * .046))
+    l2 = _wrap(d, sub, f2, w * .84)
     y = (h - len(l1) * u * .125 - len(l2) * u * .072 - u * .03) / 2
     for x in l1:
         d.text((w / 2, y), x, font=f1, fill="white", anchor="ma")

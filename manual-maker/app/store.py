@@ -104,7 +104,7 @@ def publish(mid: str):
         shutil.copytree(d / "out", new)
         _write(new / "draft.json", {
             "draft": m["draft"], "media": m["media"], "digest": m["digest"], "facility": facilities().get(m["facility"], {}).get("name", ""),
-            "published_at": time.time()})
+            "tall": m["video"]["h"] > m["video"]["w"], "published_at": time.time()})
         shutil.rmtree(old, ignore_errors=True)
         new.rename(old)
         update(mid, published_at=time.time())

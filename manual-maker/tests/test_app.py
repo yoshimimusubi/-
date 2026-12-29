@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import draft, media, pipeline, store, transcribe
+from app import draft, media, people, pipeline, store, transcribe
 from app.main import app
 
 AI = {
@@ -27,6 +27,22 @@ AI = {
         {"title": "机をふく", "text": "机をふきます。", "caution": "", "clip_start": 3, "clip_end": 99, "photo_at": 99, "name_labels": []}],
     "done_when": "全部ふいたら終わり", "staff_only": ["食事の介助"],
     "questions": [{"kind": "missing", "text": "誰に伝えますか", "at": -1}], "cuts": []}
+
+
+def fake_ask(system, model, content):
+    return people.Found(boxes=[]).model_dump() if model is people.Found else draft.AiDraft.model_validate(AI).model_dump()
+
+
+@pytest.fixture(autouse=True, scope="module")
+def no_real_ai():
+    mp = pytest.MonkeyPatch()
+    real = people._look
+    mp.setattr(people, "_look", lambda shots: real(shots) if draft.ask is not REAL_ASK else {t: [] for t, _, _ in shots})
+    yield
+    mp.undo()
+
+
+REAL_ASK = draft.ask
 
 
 @pytest.fixture(scope="module")
@@ -46,7 +62,7 @@ def video(tmp_path_factory):
 def made(client, video):
     mp = pytest.MonkeyPatch()
     mp.setattr(transcribe, "transcribe", lambda *a, **k: [{"start": 0, "end": 6, "text": "机をふきます"}])
-    mp.setattr(draft, "ask", lambda *a: draft.AiDraft.model_validate(AI).model_dump())
+    mp.setattr(draft, "ask", fake_ask)
     token = store.add_facility("テスト園")
     base = f"/f/{token}/manuals"
     mid = client.post(base, json={"job": "", "ask": ""}).json()["id"]
@@ -81,6 +97,18 @@ def test_made(client, made):
     clip = store.folder(mid) / "out" / f"{s['media']['s1']}.mp4"
     assert not media.probe(clip)["audio"]  # 声（名前など）は公開物に入れない
     assert client.get(url).status_code == client.get(url + "/preview").status_code == 200
+
+
+def test_frame_for_editing_is_hidden_too(client, made):
+    """「写真と動画をなおす」で見える場面にも、AI が見つけた人のぼかしがかかる。"""
+    url, mid = made
+    size = lambda: client.get(url + "/frame?t=2")
+    plain = size()
+    assert plain.status_code == 200 and plain.headers["content-type"] == "image/jpeg"
+    store.update(mid, seen={"2.0": [[0, 0, 1, 1]]})
+    hidden = size()
+    assert hidden.status_code == 200 and len(hidden.content) < len(plain.content) / 2
+    store.update(mid, seen={})
 
 
 def test_mask_is_applied(made):
@@ -189,6 +217,25 @@ def test_api_request(monkeypatch):
     assert [c["type"] for c in got["messages"][0]["content"]] == ["text", "text", "image", "text"]
 
 
+def test_nothing_is_published_when_people_check_fails(client, made, monkeypatch):
+    """人を探す AI が失敗したら、ぼかし漏れのまま書き出さずに止まる。"""
+    url, mid = made
+    monkeypatch.setattr(people, "_look", lambda shots: (_ for _ in ()).throw(draft.DraftError("混み合っています")))
+    d = store.load(mid)["draft"]
+    d["steps"][0]["start"] = .2
+    before = store.load(mid)["media"]
+    client.put(url + "/draft", json=d)
+    for _ in range(100):
+        m = store.load(mid)
+        if m["status"] == "failed":
+            break
+        time.sleep(.05)
+    assert m["status"] == "failed" and m["media"] == before
+    monkeypatch.undo()
+    assert client.post(url + "/publish", json={"checks": [True] * 3}).status_code == 409
+    store.update(mid, status="ready")
+
+
 def test_old_video_is_swept(made, monkeypatch):
     _, mid = made
     monkeypatch.setattr(pipeline, "KEEP_DAYS", 0)
@@ -236,3 +283,45 @@ def test_faces_stay_hidden_when_camera_shakes(tmp_path):
                 if ca.std() > 8 and cd.mean() < ca.std() * .18:
                     seen.append(i)
     assert i == n - 1 and not seen
+
+
+def test_people_found_by_ai_are_hidden_while_moving(tmp_path, monkeypatch):
+    """手元の検出では拾えない人（ここでは動く白い四角で代用）を、AI の答えをもとに全コマ隠す。"""
+    import cv2
+
+    src, dst, asked = tmp_path / "a.mp4", tmp_path / "b.mp4", []
+    size, fps = (320, 180), 24
+    where = lambda t: 40 + 60 * t  # 左端の位置（1 秒に 60 ピクセル動く）。1 秒から映る
+    media.run(["-f", "lavfi", "-i", "color=c=gray:s=320x180:r=24:d=3", "-f", "lavfi", "-i", "testsrc2=s=40x50:r=24:d=3", "-filter_complex",
+               "[0][1]overlay=x='40+60*t':y=60:enable='gte(t,1)'", "-pix_fmt", "yuv420p", str(src)])
+
+    def ask(system, model, content):
+        n = sum(c["type"] == "image" for c in content)
+        times = asked[-n:] if n else []
+        return {"boxes": [{"picture": i + 1, "x": round(where(t)), "y": 60, "w": 40, "h": 50, "kind": "head"} for i, t in enumerate(times) if t >= 1]}
+
+    shot = people._shot
+    monkeypatch.setattr(people, "BATCH", 100)
+    monkeypatch.setattr(people, "ThreadPoolExecutor", lambda n: people_pool())
+    monkeypatch.setattr(people, "_shot", lambda v, t: (asked.append(t), shot(v, t))[1])
+    monkeypatch.setattr(draft, "ask", ask)
+    seen = people.find(src, [(.2, 2.8)], {}, 2.8)
+    assert .75 in seen and 1.25 in seen and .25 not in seen  # 人が映る前後だけ細かく見る
+    media.clip(src, dst, .2, 2.8, size, True, (), lambda t: people.at(seen, t))
+    checked = 0
+    for i, (a, b) in enumerate(zip(media._reader(src, .2, 2.6, *size), media._reader(dst, 0, 2.6, *size))):
+        x = round(where(.2 + i / fps))
+        if .2 + i / fps < 1.05:
+            continue
+        detail = lambda im: cv2.Laplacian(cv2.cvtColor(im[60:110, x:x + 40], cv2.COLOR_RGB2GRAY), cv2.CV_64F).std()
+        assert detail(b) < detail(a) * .7
+        assert np.abs(a[60:110, x:x + 40].astype(int) - b[60:110, x:x + 40]).mean() > 10
+        checked += 1
+    assert checked > 35
+
+
+class people_pool:
+    """順番どおりに 1 つずつ動かす、テスト用の ThreadPoolExecutor。"""
+    __enter__ = lambda self: self
+    __exit__ = lambda self, *a: None
+    map = staticmethod(lambda f, xs: [f(x) for x in xs])

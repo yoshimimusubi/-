@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ m.draft.title }} の確認{% endblock %}
-{% block body %}editing{% endblock %}
+{% block body %}editing{% if m.video.h > m.video.w %} tall{% endif %}{% endblock %}
 {% block main %}
 <main class="wide" id="app" data-base="/f/{{ token }}/manuals/{{ m.id }}">
 <header class="top"><div><p class="who"><a href="/f/{{ token }}">{{ f.name }}</a></p><h1>できました。内容を確かめてください</h1></div>
@@ -13,7 +13,7 @@
 <section><h2>手順</h2><p>文は直接なおせます。写真を押すと、別の瞬間に変えたり、見せたくない所をぼかしたりできます。</p><ol id="steps"></ol><button class="btn" id="add">手順を足す</button></section>
 <section><h2>おわりに</h2><div class="fields" id="foot"></div></section>
 <section><h2>手順書に入れなかった部分</h2><p>動画にあったけれど、外したものです。必要なら手順に足してください。</p><ul class="rows" id="cuts"></ul>
-<label class="check"><input type="checkbox" id="blur">顔を自動でぼかす</label></section>
+<label class="check"><input type="checkbox" id="blur">顔と名札を自動でぼかす</label></section>
 
 <section class="publish" id="publish"><h2>公開する</h2>
 <div id="warn"></div>

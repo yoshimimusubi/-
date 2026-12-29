@@ -7,7 +7,7 @@ import shutil
 import threading
 import time
 
-from . import draft, media, store, transcribe
+from . import draft, media, people, store, transcribe
 from .config import DATA, KEEP_DAYS, MAX_MINUTES
 
 log = logging.getLogger("manual-maker")
@@ -93,7 +93,7 @@ def sample_frames(video, duration):
 
 
 def _key(step, blur):
-    s = json.dumps([step["start"], step["end"], step["photo"], step["masks"], blur])
+    s = json.dumps([step["start"], step["end"], step["photo"], step["masks"], blur, "v2"])
     return hashlib.sha1(s.encode()).hexdigest()[:10]
 
 
@@ -110,13 +110,20 @@ def render(mid: str):
         out.mkdir(exist_ok=True)
         size = (m["video"]["w"], m["video"]["h"])
         media_map, keep = {}, set()
+        last = max(0.0, m["video"]["duration"] - .2)
+        seen = {float(k): v for k, v in m.get("seen", {}).items()} if blur else {}
+        todo = [s for s in dr["steps"] if not (out / f"{s['id']}-{_key(s, blur)}.mp4").exists()]
+        if blur and todo and video.exists():
+            people.find(video, [x for s in todo for x in ((s["start"], s["end"]), (s["photo"], s["photo"]))], seen, last)
+            store.update(mid, seen=seen)
         for i, s in enumerate(dr["steps"]):
             k = f"{s['id']}-{_key(s, blur)}"
             if not (out / f"{k}.mp4").exists():
                 if not video.exists():
                     raise draft.DraftError("保存期間が過ぎて動画が消えているため、写真と動画は変更できません。")
-                (out / f"{k}.jpg").write_bytes(media.jpeg(media.safe_frame(video, s["photo"], blur, s["masks"])))
-                media.clip(video, out / f"{k}.tmp.mp4", s["start"], min(s["end"], m["video"]["duration"]), size, blur, s["masks"])
+                (out / f"{k}.jpg").write_bytes(media.jpeg(media.safe_frame(video, s["photo"], blur, s["masks"], people.at(seen, s["photo"]))))
+                media.clip(video, out / f"{k}.tmp.mp4", s["start"], min(s["end"], m["video"]["duration"]), size, blur, s["masks"],
+                           lambda t: people.at(seen, t))
                 (out / f"{k}.tmp.mp4").replace(out / f"{k}.mp4")
             media_map[s["id"]] = k
             keep |= {f"{k}.jpg", f"{k}.mp4"}

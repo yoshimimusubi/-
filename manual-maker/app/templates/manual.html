@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ d.title }}｜{{ name }}{% endblock %}
-{% block body %}manual{% endblock %}
+{% block body %}manual{% if tall %} tall{% endif %}{% endblock %}
 {% block main %}
 {% if preview %}<p class="draftbar">これは確認用の表示です。まだ公開されていません。</p>{% endif %}
 <header class="hero"><div class="in">
