@@ -19,7 +19,7 @@ const show = () => {
   }));
   msg.textContent = "";
 };
-const add = (list) => { for (const f of list) if ((f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|3gp|mkv)$/i.test(f.name)) && !picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); show(); };
+const add = (list) => { for (const f of list) if ((f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|3gp|mkv)$/i.test(f.name)) && !picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); show(); if (picked.length) cat.hi(); };
 files.onchange = () => { add(files.files); files.value = ""; };
 const drop = $("drop");
 drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
@@ -42,8 +42,9 @@ const post = async (url, body) => {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "うまく送れませんでした。もう一度押してください。");
   return r.json();
 };
-const sending = (on) => { busy = on; $("sending").hidden = !on; form.querySelectorAll("fieldset").forEach((f) => (f.hidden = on)); if (on) $("sending").scrollIntoView({ block: "center" }); };
-const pct = (p) => { $("pct").textContent = p + "%"; $("bar").firstElementChild.style.width = p + "%"; };
+let walk, part = 0; const cat = TOWN.cat(document.querySelector("[data-cat]"));
+const sending = (on) => { busy = on; if (on) walk ||= TOWN.carrier($("carry"), () => part); $("sending").hidden = !on; form.querySelectorAll("fieldset").forEach((f) => (f.hidden = on)); if (on) $("sending").scrollIntoView({ block: "center" }); };
+const pct = (p) => { part = p / 100; $("pct").textContent = p + "%"; $("bar").firstElementChild.style.width = p + "%"; };
 $("stop").onclick = () => xhr?.abort();
 addEventListener("beforeunload", (e) => busy && e.preventDefault());
 form.onsubmit = async (e) => {

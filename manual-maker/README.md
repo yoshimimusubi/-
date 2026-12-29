@@ -89,14 +89,17 @@ python -m pytest tests -q
 | `app/sound.py` | 声・合図の音・音楽を重ねる。大きさもここ |
 | `tools/make_bgm.py` | 音楽（`app/sounds/bgm.ogg`）を作ったプログラム。曲を変えたいときに使う |
 | `app/store.py` | 保存と公開 |
+| `app/news.py` | 「スケッターだより」の新着を、公式サイトと公式 note から集める |
 | `trial/` | サーバーなしで、手元の動画を送って試すページ（1 人用）と、その動かし方 |
 | `app/views.py` | 一覧と管理画面に出す内容（状態の札、次にすること、事業所へ送る案内文） |
-| `app/templates/` `app/static/` | 画面。職員の画面は `app.css`、来る方の手順書は `manual.css`、動く絵は `_town.html` と `town.css`（絵は `static/town/`） |
+| `app/templates/` `app/static/` | 画面。職員の画面は `app.css`、来る方の手順書は `manual.css`、手描きの動く絵は `pen.js`（人・猫・道具）と `town.js`（紹介のアニメ、待つ道、行進）、待っている間の「スケッターだより」は `news.js` |
 
 スケッターのロゴ（`app/static/sketter.png`、`icon.png`）は、プラスロボ社の公式ロゴ（Google ドライブの `Sketter_logo_20191227`）。色と形は変えずに使う。ほかの団体向けに使うときは差し替える。
 
 書体は Zen Maru Gothic（SIL Open Font License、`app/fonts/OFL.txt`）。文節での改行は BudouX（Apache-2.0）。顔の検出は deface（MIT）の CenterFace。
 画面の線の絵は Lucide（ISC License、`app/static/icons-LICENSE.txt`）。
-動く絵の人・建物は、Canva の画像生成で作った架空のもの。ほかの会社に貸し出す前に、Canva の AI で作った画像の使用条件を確かめる。
+見出しの手書き文字は Yusei Magic（SIL Open Font License）。画面では Google Fonts から読み込む。
+動く絵の人・猫・町は、このツールのためにプログラムで描いた架空のもの。写真や、ほかの人の絵は使っていない。
+待っている間の「スケッターだより」は、公式サイトの体験レポートと公式 note の新着を 6 時間ごとに集め、短く引いて、もとのページへ案内する。書いた人の名前は出さない。止めるときは `MM_NEWS=off`。貸し出す前に、記事と写真をここで使ってよいか、プラスロボ社に確かめる。
 音楽はこのツールのために作ったもので、ほかの曲は使っていない。
 読み上げは VOICEVOX の「冥鳴ひまり」。「VOICEVOX:冥鳴ひまり」と表記すれば、仕事でも無料で使える（利用規約は `voice/TERMS.txt`）。事業所に配る前に、規約の最新版とキャラクターの決まりを読む。

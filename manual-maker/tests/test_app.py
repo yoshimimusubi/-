@@ -10,13 +10,13 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-os.environ.update(MM_DATA=tempfile.mkdtemp(), MM_ENGINE="api", MM_VOICE="off", MM_ADMIN_PASSWORD="pw", ANTHROPIC_API_KEY="test")
+os.environ.update(MM_DATA=tempfile.mkdtemp(), MM_ENGINE="api", MM_VOICE="off", MM_NEWS="off", MM_ADMIN_PASSWORD="pw", ANTHROPIC_API_KEY="test")
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, draft, media, movie, people, pipeline, sound, store, transcribe, voice
+from app import config, draft, media, movie, news, people, pipeline, sound, store, transcribe, voice
 from app.main import app
 
 AI = {
@@ -505,3 +505,36 @@ class people_pool:
     __enter__ = lambda self: self
     __exit__ = lambda self, *a: None
     map = staticmethod(lambda f, xs: [f(x) for x in xs])
+
+
+REPORT = '<h1 class="report-title" data-v-1>{title}</h1><span class="report-sket__sketname">かいた人</span><span class="report-published-at">2026/12/29</span><p class="report-content__body">{body}</p><div class="report-host-area"><h3 class="report-host__hostname">{place}</h3><div class="report-host__area-host-type"><span>関東</span>/<span>デイサービス</span></div></div>'
+LONG = "午前のレクリエーションの見守りと、椅子や道具の片付けをお手伝いしました。"
+
+
+def test_news(monkeypatch, tmp_path):
+    """新着は、人の名前を出さず、1 つの事業所が続かないように集める。片方が取れなくても止まらない。"""
+    pages = {"/reports": '<p>3,665件</p>' + "".join(f'<a href="/reports/{n}" class="report-card__link">x</a>' for n in range(1, 6)), "/events": "<p>1,969件</p>",
+             "/reports/1": REPORT.format(title="楽しかったです", place="ひだまりの家", body=LONG + "げんたさんの歌がすてきでした。"), "/reports/2": REPORT.format(title="また行きます", place="ひだまりの家", body=LONG),
+             "/reports/3": REPORT.format(title="山田さんとお話", place="みどり苑", body=LONG), "/reports/4": REPORT.format(title="よかった", place="あおば荘", body="短い。"), "/reports/5": REPORT.format(title="歌の時間", place="さくら園", body=LONG)}
+
+    def grab(url):
+        if "note.com" in url:
+            raise OSError("止まっている")
+        return pages[url.removeprefix(news.SITE)].encode()
+    monkeypatch.setattr(news, "grab", grab)
+    got = news.collect(tmp_path)["items"]
+    assert [i["place"] for i in got if i["kind"] == "report"] == ["ひだまりの家", "さくら園"]
+    assert got[0] == {"kind": "report", "place": "ひだまりの家", "area": "関東", "type": "デイサービス", "title": "楽しかったです", "text": LONG, "url": news.SITE + "/reports/1", "at": "2026-12-29"}
+    assert (got[-1]["reports"], got[-1]["events"]) == (3665, 1969) and "かいた人" not in str(got)
+    assert not news.named("利用者さんとスタッフさん、おばあさんのご家族さま") and news.named("げんたさん") and news.named("鈴木さん")
+
+
+def test_news_page(client):
+    """待っている画面には、手元にある新着だけを出す。リンクを知らない人と、写真のほかのファイルは断る。"""
+    d = config.DATA / "news"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "now.json").write_text('{"at": 1, "items": [{"kind": "num", "reports": 2, "events": 1}]}')
+    (d / ("a" * 20 + ".jpg")).write_bytes(b"x")
+    token = store.add_facility("テスト園")
+    assert client.get(f"/f/{token}/news").json()["items"][0]["reports"] == 2 and client.get("/f/nashi/news").status_code == 404
+    assert client.get("/news/" + "a" * 20 + ".jpg").status_code == 200 and client.get("/news/now.json").status_code == 404

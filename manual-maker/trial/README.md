@@ -22,6 +22,7 @@
 | `asks/<id>` | 頼みごと。通し番号 `n` と `kind`（make / answers / remake / page） |
 | `edits/<id>` | 画面で直した内容。`base` が `results` の `rev` と同じときだけ有効 |
 | `results/<id>` | `now`（いま処理中の番号）`stage` `p`、終わったら `done`・下書き・ファイルの番号 `files`・ページの `url` |
+| `news/now` | 待っている画面で流す「スケッターだより」の新着。Claude が書く |
 
 `asks.n` が `results.done` より大きければ、まだ応えていない頼みごと。
 
@@ -42,6 +43,7 @@ source trial/setup.sh $DATA   # 部品をそろえて、$W を使えるように
 4. **渡す** `$W result <id> <n>` が、まだ送っていないファイルを並べる。`upload_asset`（1 回 25 個・64MB まで）で送り、返ってきた番号を**同じ順**で付けて `$W result <id> <n> 番号…` をもう一度。できた `result.json` を `db_write_files` の `set` で `results/<id>` に書く。要らなくなった古いファイルは `delete_asset` で消す
 5. **ページを作る（page のとき）** `$W page <id> 出力先 事業所の名前` でできたフォルダを `publish_files` で載せる（2 回目からは同じページの新しい版にする）。`$W paged <id> URL` のあと、4 をもう一度
 6. **うまくいかなかったとき** `results/<id>` に `done: n`, `error: "職員に見せる短い文"` を書く（前の結果は消さない）
-7. 知らせのスレッドに、終わったことを短く返す
+7. **新着を入れ替える** `$W news 出力先` でスケッター公式の新しい体験レポートと記事を集め、`news.json` を `news/now` に `set` する。写真が並んだら、先に `upload_asset` で送り、番号を付けてもう一度。頼みごとに応えるたびに、作りはじめる前に行う（6 時間以内に入れ替えていれば飛ばす）
+8. 知らせのスレッドに、終わったことを短く返す
 
 ページを直したら `python trial/build.py 出力先` で組み立て、`publish_files` で載せる。必要な機能は `assets`・`db`（読み書きは admin だけ）・`comments`。

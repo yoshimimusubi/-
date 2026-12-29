@@ -40,7 +40,7 @@ def part(name, **c):
 def page():
     row = {**FAKE, "group": "check"}
     site, listing = part("facility.html", manuals=[row])
-    listing = re.sub(r'(<ul class="cards" id="list">).*?(</ul>)', r"\1\2", listing, flags=re.S)
+    listing = re.sub(r'(<ul class="cards fresh" id="list">).*?(</ul>)', r"\1\2", listing, flags=re.S)
     listing = re.sub(r'(<div class="chips"[^>]*>).*?(</div>)', r"\1\2", listing, flags=re.S)
     _, hello = part("facility.html", manuals=[])
     hello = once(hello, "リンクを渡せば、だれでも見られます。", "できたページは、自分で共有するまで、ほかの人には見えません。")
@@ -57,7 +57,7 @@ def page():
 
     m = {"id": "t", "status": "queued", "progress": 0, "form": {"job": ""}, "draft": {"title": "", "steps": []}, "video": {"h": 1, "w": 2}, "error": ""}
     _, wait = part("progress.html", m=m)
-    wait = re.sub(r'(id="prog")[^>]*>', r"\1>", wait, count=1)
+    wait = re.sub(r'<div id="prog"[^>]*>', "<div>", wait, count=1)
     wait = once(wait, "数分かかります。<b>この画面は閉じても大丈夫です。</b>", '<span id="long"></span><b>この画面は閉じても大丈夫です。</b>')
     wait = once(wait, '<ol class="stages"', f"""<div id="nudge" hidden><h2></h2><p>この文を、Claude とのチャットに貼り付けて送ってください。それで始まります。</p><p class="phrase" id="phrase"></p>
 <p class="acts"><button type="button" class="primary" id="say" data-copy="" data-done="コピーしました。チャットに貼り付けてください。">{icon("copy")}文をコピー</button><button type="button" id="tellagain">ここから知らせる</button></p></div>
@@ -120,9 +120,9 @@ def main(out: Path):
     (out / "edit.js").write_text(editor(), "utf-8")
     for n in ("trial.js", "trial.css", "shrink.js"):
         shutil.copy(HERE / n, out / n)
-    for n in ("app.css", "manual.css", "town.css", "ui.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
+    for n in ("app.css", "manual.css", "town.css", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(APP / "static" / n, out / n)
-    shutil.copytree(APP / "static/town", out / "town", dirs_exist_ok=True)
+    shutil.rmtree(out / "town", ignore_errors=True)
     if not (out / "mediabunny.js").exists():
         with tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(BUNNY, timeout=60).read())) as t:
             (out / "mediabunny.js").write_bytes(t.extractfile("package/dist/bundles/mediabunny.min.mjs").read())

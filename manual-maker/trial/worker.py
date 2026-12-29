@@ -6,6 +6,7 @@
     worker.py result ID N [番号…]           ページに渡す中身（送るファイルか、書き込む JSON）を用意する
     worker.py page   ID 出力先 [事業所の名前]   手順書だけのページを作る
     worker.py paged  ID URL                 載せたページの場所を控える（このあと result をもう一度）
+    worker.py news   出力先 [番号…]          スケッターだよりの新着を集める（写真があれば送り、番号を付けてもう一度）
 
 JOB・RESULT・EDITS は、データベースの控え（db_get を as_file で保存したもの）。
 """
@@ -21,7 +22,7 @@ from starlette.requests import Request
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from app import draft, main, media, movie, pipeline, store, voice  # noqa: E402
+from app import draft, main, media, movie, news, pipeline, store, voice  # noqa: E402
 
 LIMIT = 30 * 1024 * 1024
 
@@ -193,14 +194,34 @@ def page(mid, out, facility=""):
     h = h.replace("</title>", '</title>\n<meta name="claude:search" content="初めてお手伝いに来る人が、当日のようすを思い浮かべるための手順書。解説の動画と、手順ごとの写真・短い動画・チェックポイントがならぶ。白と緑の画面。">', 1)
     (out / "index.html").write_text(h, "utf-8")
     static = HERE.parent / "app/static"
-    for n in ("manual.css", "town.css", "ui.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
+    for n in ("manual.css", "town.css", "ui.js", "pen.js", "town.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(static / n, out / n)
     js = (static / "manual.js").read_text("utf-8").replace('document.getElementById("print").onclick = () => print();\n', "")
     (out / "manual.js").write_text(js, "utf-8")
-    shutil.copytree(static / "town", out / "town")
     assert "/static/" not in h and "localhost" not in h, "外へのリンクが残っています"
     print(json.dumps([{"as": str(p.relative_to(out)), "path": str(p)} for p in sorted(out.rglob("*")) if p.is_file()], ensure_ascii=False))
 
 
+def latest(out, *ids):
+    """新着を集めて news.json にする。写真は、ページの保存場所に送ったときの番号に置きかえる。"""
+    out = Path(out).resolve()
+    raw = out / "raw.json"
+    if not ids:
+        out.mkdir(parents=True, exist_ok=True)
+        raw.write_text(json.dumps(news.collect(out), ensure_ascii=False), "utf-8")
+    d = json.loads(raw.read_text("utf-8"))
+    pics = list(dict.fromkeys(i["img"] for i in d["items"] if i.get("img")))
+    if pics and not ids:
+        return print("目で見て、顔が大きく写っていないものだけ送る。送らないものは、番号の代わりに - を付ける", *(out / p for p in pics), sep="\n")
+    if len(ids) != len(pics):
+        raise SystemExit(f"番号が {len(ids)} 個、写真が {len(pics)} 枚です")
+    of = {p: "" if x == "-" else x for p, x in zip(pics, ids)}
+    for i in d["items"]:
+        if "img" in i:
+            i["img"] = of.get(i["img"], "")
+    (out / "news.json").write_text(json.dumps(d, ensure_ascii=False), "utf-8")
+    print(out / "news.json", len(d["items"]), "件")
+
+
 if __name__ == "__main__":
-    {"make": make, "redo": redo, "back": back, "result": result, "page": page, "paged": paged}[sys.argv[1]](*sys.argv[2:])
+    {"make": make, "redo": redo, "back": back, "result": result, "page": page, "paged": paged, "news": latest}[sys.argv[1]](*sys.argv[2:])

@@ -6,7 +6,8 @@ const size = (b) => Math.max(1, Math.round(b / 1e6)) + "MB", mmss = (t) => `${Ma
 const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const NAMES = ["load", "list", "hello", "new", "wait", "stop", "check", "manual"], MINUTES = 10, CREDIT = "VOICEVOX:冥鳴ひまり";
 let db, assets, comments, kids = {}, view = "", at = "", run = 0;
-const got = { jobs: null, asks: null, results: null }; // 受付・頼みごと・できたもの。どれも 手順書の番号 → 中身
+let news = null; // スケッターだより
+const got = { jobs: null, asks: null, results: null }; // // 受付・頼みごと・できたもの。どれも 手順書の番号 → 中身
 const cache = {}; // 確かめている途中の中身
 
 // --- 頼む。頼みごとを書いてから、Claude に知らせる ---
@@ -64,7 +65,7 @@ const day = (t) => { const d = new Date(t); return (d.getFullYear() === new Date
 let filter = "";
 const list = () => {
   const v = $("v-list"), ids = Object.keys(got.jobs).sort((a, b) => got.jobs[b].created - got.jobs[a].created), q = v.querySelector("#q")?.value || "";
-  if (!v.children.length) v.replaceChildren(...copyOf("list"));
+  if (!v.children.length) { v.replaceChildren(...copyOf("list")); TOWN.start(v); setTimeout(() => v.querySelector("#list").classList.remove("fresh"), 1000); }
   const rows = ids.map((id) => {
     const j = got.jobs[id], r = got.results[id], s = state(id), left = r?.draft ? r.draft.questions.filter((x) => !x.done).length : 0, first = r?.draft && r.files[r.media[r.draft.steps[0].id] + ".jpg"];
     const note = { check: left ? `答えてほしいことが${left}件あります。` : "内容を確かめて、手順書のページを作ってください。", making: "画面を閉じても大丈夫です。", live: "ページの「共有」で、見られる人を選べます。", stale: "直した内容は、まだページに入っていません。", failed: r?.error || "もう一度作れます。", half: "動画が最後まで届いていません。", sending: "この画面を開いたままにしてください。", ready2ask: "動画は届いています。" }[s];
@@ -86,7 +87,7 @@ let uploading = null, keep = null; // keep は、途中で切れたときに続�
 const newPage = () => {
   const v = $("v-new"); v.replaceChildren(...copyOf("new"));
   const q = (s) => v.querySelector(s), msg = q("#msg"), drop = q("#drop"), files = q("#files");
-  let picked = [], len = new Map(), stop;
+  let picked = [], len = new Map(), stop, part = 0, walk; const cat = TOWN.cat(q("[data-cat]")); TOWN.start(v);
   q("#site").value = store.get("mm-site"); q("#ask").value = store.get("mm-ask");
   const paint = () => {
     drop.classList.toggle("has", picked.length > 0); q("#pick").textContent = picked.length ? "動画を足す" : "動画を選ぶ"; drop.querySelector(".pict").replaceChildren(icon(picked.length ? "plus" : "upload"));
@@ -101,13 +102,13 @@ const newPage = () => {
     }));
     msg.textContent = "";
   };
-  const add = (l) => { for (const f of l) if ((f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|3gp|mkv)$/i.test(f.name)) && !picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); paint(); };
+  const add = (l) => { for (const f of l) if ((f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm|3gp|mkv)$/i.test(f.name)) && !picked.some((p) => p.name === f.name && p.size === f.size)) picked.push(f); paint(); if (picked.length) cat.hi(); };
   files.onchange = () => { add(files.files); files.value = ""; };
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); }; drop.ondragleave = () => drop.classList.remove("over");
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); add(e.dataTransfer.files); };
   files.onfocus = () => drop.classList.add("focus"); files.onblur = () => drop.classList.remove("focus");
-  const face = (on) => { q("#sending").hidden = !on; q("#arrived").hidden = true; v.querySelectorAll("fieldset").forEach((f) => (f.hidden = on)); if (on) scrollTo(0, 0); };
-  const pct = (p, what) => { q("#pct").textContent = Math.floor(p * 100) + "%"; q("#bar i").style.width = p * 100 + "%"; q("#what").textContent = what; };
+  const face = (on) => { q("#sending").hidden = !on; q("#arrived").hidden = true; v.querySelectorAll("fieldset").forEach((f) => (f.hidden = on)); if (on) { scrollTo(0, 0); walk ||= TOWN.carrier(q("#carry"), () => part); } };
+  const pct = (p, what) => { part = p; q("#pct").textContent = Math.floor(p * 100) + "%"; q("#bar i").style.width = p * 100 + "%"; q("#what").textContent = what; };
   q("#stop").onclick = () => { stop.abort(); q("#stop").disabled = true; q("#what").textContent = "止めています…"; };
   q("#send").onsubmit = async (e) => {
     e.preventDefault();
@@ -142,7 +143,7 @@ const newPage = () => {
       }
       await db.doc("jobs/" + id).set({ ...doc(), state: "sent", seconds: Math.round(all) });
       pct(1, ""); uploading = keep = null;
-      q("#sending").hidden = true; q("#arrived").hidden = false; q("#start").focus({ preventScroll: true });
+      q("#sending").hidden = true; q("#arrived").hidden = false; TOWN.cheer(false); q("#start").focus({ preventScroll: true });
       q("#start").onclick = async () => { q("#start").disabled = true; try { location.hash = "j-" + id; await want(id, "make"); } catch (e) { location.hash = "new"; toast(e.message); } };
     } catch (err) {
       console.warn("send", err?.code || err);
@@ -171,13 +172,14 @@ const STEPS = {
   page: [["queued", "内容を受け取る", ""], ["rendering", "写真と動画をそろえる", "直した所があれば、ここで作り直します"], ["page", "手順書のページを作る", "はじめは、あなただけが見られます"]],
 };
 const TITLE = { make: "手順書を作っています", answers: "答えを書き入れています", remake: "動画を作り直しています", page: "手順書のページを作っています" };
-let clock;
+let clock, road, told = null; // told は、できあがりを待っている手順書
+const tayori = () => { const b = $("v-wait").querySelector("[data-tayori]"); if (b && news && b.dataset.at !== String(news.at)) { b.dataset.at = news.at; TAYORI.build(b, news, blob); } };
 const wait = () => {
   if (view !== "wait") return;
   const v = $("v-wait"), id = at, a = got.asks[id], r = got.results[id];
   if (!a) return;
   if (v.dataset.k !== id + a.n) {
-    v.dataset.k = id + a.n; v.replaceChildren(...copyOf("wait"));
+    v.querySelector("[data-tayori]")?.stop?.(); v.dataset.k = id + a.n; v.replaceChildren(...copyOf("wait")); road = TOWN.road(v.querySelector("[data-road]")); tayori();
     v.querySelector(".who").textContent = r?.draft?.title || got.jobs[id].job || "新しい手順書"; v.querySelector("h1").textContent = TITLE[a.kind];
     if (STEPS[a.kind]) v.querySelector(".stages").replaceChildren(...STEPS[a.kind].map(([s, b, t]) => { const l = el("li", {}, el("b", { textContent: b }), el("span", { textContent: t })); l.dataset.s = s; return l; }));
     v.querySelector("#long").textContent = a.kind === "make" ? "2分の動画で、10分ほどかかります。" : a.kind === "answers" ? "5分ほどかかります。" : "数分かかります。";
@@ -187,10 +189,11 @@ const wait = () => {
   }
   const taken = r?.now === a.n, stage = taken ? r.stage : "queued", li = [...v.querySelectorAll(".stages li")], n = Math.max(0, li.findIndex((x) => x.dataset.s.split(" ").includes(stage)));
   li.forEach((x, i) => { const p = i === n && taken && r.p > 0 ? r.p : 0; x.className = i < n ? "ok" : i === n ? (p ? "now" : "now idle") : ""; x.style.setProperty("--p", p * 100 + "%"); if (i === n) x.setAttribute("aria-current", "step"); else x.removeAttribute("aria-current"); });
+  told = id;
   const late = !taken && sent[id] !== a.n && (!a.told || Date.now() - a.at > 180000);
   v.querySelector("#nudge").hidden = !late; v.querySelector("#nudge h2").textContent = a.told ? "まだ始まっていないようです" : "あと1つ、知らせてください";
   v.querySelector("h1").textContent = late ? "まだ始まっていません" : TITLE[a.kind];
-  v.querySelector(".tipline").hidden = late;
+  v.querySelector(".tipline").hidden = late; road.set({ stage, n, go: !late });
   clearTimeout(clock); if (!taken) clock = setTimeout(wait, 10000);
 };
 
@@ -284,8 +287,9 @@ const manual = async (id) => {
 <section><h2>手順</h2><ol class="steps">${li(d.steps, (s, i) => { const k = S.media[s.id], j = k ? src(k + ".jpg") : "", c = r.media[s.id]; return `<li><div class="pic">${c ? `<video src="${esc(src(c + ".mp4"))}" poster="${esc(j)}" muted loop playsinline preload="none"></video><button type="button" aria-label="${esc(s.title)}を動画で見る"><span>動きを見る</span></button>` : `<video poster="${esc(j)}" preload="none"></video>`}</div>
 <div class="say"><span class="no">${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>${when(s.checks.length, `<div class="point"><b>チェックポイント</b><ul>${li(s.checks, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}${when(s.caution, `<p class="care">${esc(s.caution)}</p>`)}</div></li>`; })}</ol></section>
 <section class="ends">${when(d.done_when, `<div class="fin"><h2>ここまでできたら終わり</h2><p>${esc(d.done_when)}</p></div>`)}${when(d.ask, `<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>${esc(d.ask)}</p></div>`)}${when(d.staff_only.length, `<div class="staff"><h2>職員にまかせること</h2><ul>${li(d.staff_only, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}</section>
-<section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>${kids.wait.querySelector(".town").outerHTML}</section>
+<section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>${kids.hello.querySelector(".town").outerHTML}</section>
 <footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。${when(S.made?.voice, `<br>解説動画の声　${CREDIT}`)}</p></footer></main>`;
+  TOWN.start($("v-manual"));
   $("v-manual").querySelectorAll(".steps .pic").forEach((p) => {
     const v = p.querySelector("video"), b = p.querySelector("button");
     if (b) b.onclick = () => { if (v.paused) { $("v-manual").querySelectorAll("video").forEach((o) => o !== v && o.pause()); v.play().catch(() => {}); } else v.pause(); };
@@ -319,20 +323,22 @@ const route = () => {
     const s = state(id);
     if (s === "making") { show("wait", id); return wait(); }
     if (s === "failed" || s === "half" || s === "ready2ask" || s === "sending") { show("stop", id); return stopped(id, s); }
+    if (told === id) { told = null; if (!got.results[id].error) { TOWN.cheer(); toast("できあがりました！"); } }
     if (k === "m-") { if (show("manual", id)) manual(id); return; }
     if (show("check", id) || $("v-check").dataset.k !== id + "/" + got.results[id].rev) check(id);
     return;
   }
-  show(Object.keys(got.jobs).length ? "list" : "hello"); if (view === "list") list();
+  show(Object.keys(got.jobs).length ? "list" : "hello"); if (view === "list") list(); else if (!$("v-hello").children.length) { $("v-hello").replaceChildren(...copyOf("hello")); TOWN.start($("v-hello")); }
 };
 
 const boot = async () => {
-  for (const n of ["list", "new", "wait", "check"]) { kids[n] = $("v-" + n).cloneNode(true); $("v-" + n).replaceChildren(); }
+  for (const n of ["list", "hello", "new", "wait", "check"]) { kids[n] = $("v-" + n).cloneNode(true); $("v-" + n).replaceChildren(); }
   const c = window.claude, no = (t) => ($("load").textContent = t);
   if (!c?.use) return no("この画面は、claude.ai で開いてください。");
   const late = setTimeout(() => no("つながりにくいようです。電波のよい所で、少し待ってください。"), 10000);
   [db, assets] = await Promise.all([c.use("db"), c.use("assets")]);
   if (!db || !assets) { clearTimeout(late); return no("この画面は、作った人だけが使えます。"); }
+  db.collection("news").onSnapshot((s) => { const d = s.docs.find((x) => x.id === "now")?.data(); if (d || !s.metadata.fromCache) { news = d || { at: 0, items: [] }; tayori(); } }, () => { news ||= { at: 0, items: [] }; tayori(); });
   c.use("comments").then((x) => { comments = x; });
   addEventListener("hashchange", route);
   for (const n of Object.keys(got)) db.collection(n).onSnapshot((s) => {

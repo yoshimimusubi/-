@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, movie, people, pipeline, store, views, voice
+from . import config, draft, media, movie, news, people, pipeline, store, views, voice
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -171,6 +171,20 @@ def retry(token: str, mid: str):
     store.update(mid, status="queued", error="")
     pipeline.jobs.put(("render" if m["draft"] else "make", mid))
     return {}
+
+
+@app.get("/f/{token}/news")
+def news_now(token: str):
+    facility(token)
+    return {"items": news.latest()["items"]}
+
+
+@app.get("/news/{name}")
+def news_picture(name: str):
+    p = config.DATA / "news" / name
+    if not re.fullmatch(r"[0-9a-f]{20}\.jpg", name) or not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @app.get("/f/{token}/manuals/{mid}/status")

@@ -1,6 +1,8 @@
 {# 画面の小さな部品 #}
 {% macro i(name) %}<svg class="i" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
 {% macro tag(v) %}<span class="tag {{ v.state }}">{{ v.label }}</span>{% endmacro %}
+{# 緑の方眼紙の帯。下のふちを、町の人が歩く #}
+{% macro board(cls='', walk=true) %}<section class="board {{ cls }}"><div class="in">{{ caller() }}</div>{% if walk %}<canvas class="parade" data-parade aria-hidden="true"></canvas>{% endif %}</section>{% endmacro %}
 {% macro flow() %}<ol class="how">
 <li><span class="pict">{{ i("video") }}</span><b>話しながら撮る</b><p>いつもの作業を、声で説明しながらスマホで撮ります。言い間違いや電話の中断があっても大丈夫です。</p></li>
 <li><span class="pict">{{ i("send") }}</span><b>動画を送る</b><p>動画を選んで送ります。文と写真、解説の動画が、数分で自動でできあがります。</p></li>

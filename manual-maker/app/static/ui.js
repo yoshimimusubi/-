@@ -1,4 +1,4 @@
-// どの画面でも使う部品：絵、知らせ、コピー、動く絵を止めるボタン
+// どの画面でも使う部品：絵、知らせ、コピー
 {
 const NS = "http://www.w3.org/2000/svg";
 window.icon = (n) => { const s = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use"); s.setAttribute("class", "i"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + n); s.append(u); return s; };
@@ -12,8 +12,7 @@ window.toast = (text, undo) => {
 };
 window.copy = async (text, done = "コピーしました") => { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("コピーできませんでした。文字を選んでコピーしてください。"); } };
 document.addEventListener("click", (e) => {
-  const c = e.target.closest("[data-copy]"), s = e.target.closest("[data-still]");
+  const c = e.target.closest("[data-copy]");
   if (c) copy(c.dataset.copy, c.dataset.done || "リンクをコピーしました");
-  if (s) { const off = s.closest(".town").classList.toggle("off"); s.setAttribute("aria-label", off ? "絵を動かす" : "絵の動きを止める"); }
 });
 }

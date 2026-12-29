@@ -3,13 +3,13 @@
 {% block title %}新しく作る | {{ f.name }}{% endblock %}
 {% block where %}<p class="at">{{ ui.i("house") }}{{ f.name }}</p>{% endblock %}
 {% block main %}
+{% call ui.board() %}<p class="crumb"><a href="/f/{{ token }}">{{ ui.i("back") }}手順書の一覧</a></p>
+<h1>動画から手順書を作る</h1>{% endcall %}
 <main class="wide">
-<p class="crumb"><a href="/f/{{ token }}">{{ ui.i("back") }}手順書の一覧</a></p>
-<h1>動画から手順書を作る</h1>
 <div class="split">
 <form id="send" class="panel" data-token="{{ token }}" data-max="{{ max_bytes }}" data-minutes="{{ minutes }}">
 <fieldset><legend><span class="no">1</span>動画を選ぶ</legend>
-<label class="drop" id="drop" for="files"><span class="pict">{{ ui.i("upload") }}</span><b id="pick">動画を選ぶ</b><span>分けて撮った動画は、まとめて選べます（合計{{ minutes }}分まで）</span></label>
+<div class="nest"><canvas class="cat" data-cat aria-hidden="true"></canvas><label class="drop" id="drop" for="files"><span class="pict">{{ ui.i("upload") }}</span><b id="pick">動画を選ぶ</b><span>分けて撮った動画は、まとめて選べます（合計{{ minutes }}分まで）</span></label></div>
 <input id="files" type="file" accept="video/*" multiple class="hide">
 <ul class="files" id="picked"></ul></fieldset>
 <fieldset><legend><span class="no">2</span>分かることがあれば書く</legend>
@@ -19,7 +19,7 @@
 <label class="check box"><input type="checkbox" id="ok" required>身体介助や、利用者さんが映る場面は撮っていません</label>
 <button class="primary big" id="go">手順書を作る</button>
 <p class="msg" id="msg" role="status"></p></fieldset>
-<div class="sending" id="sending" hidden><p class="pct" id="pct">0%</p><div class="bar" id="bar"><i></i></div><p><b>動画を送っています</b><br>終わるまで、この画面を開いたままにしてください。</p><button type="button" class="btn" id="stop">送るのをやめる</button></div>
+<div class="sending" id="sending" hidden><p class="pct" id="pct">0%</p><div class="walkbar"><canvas id="carry" aria-hidden="true"></canvas><div class="bar" id="bar"><i></i></div></div><p><b>動画を送っています</b><br>終わるまで、この画面を開いたままにしてください。</p><button type="button" class="btn" id="stop">送るのをやめる</button></div>
 </form>
 <aside>
 <section><h2>うまくいく撮り方</h2><ul class="tips">
@@ -36,4 +36,4 @@
 </aside></div>
 </main>
 {% endblock %}
-{% block script %}<script src="/static/send.js"></script>{% endblock %}
+{% block script %}<script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/send.js"></script>{% endblock %}
