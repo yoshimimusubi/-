@@ -42,6 +42,13 @@ const Store = (() => {
       if (!db) return tx('photos', 'readonly', s => s.get(id));
       const r = await fetch('/_blob/' + id); if (!r.ok) throw new Error('photo ' + r.status); return r.blob();
     },
+    /** アニメの言葉と色。棚には並べない */
+    async film(v) {
+      await ready;
+      if (v) return db ? db.doc('settings/film').set({ body: JSON.stringify(v) }) : tx('photos', 'readwrite', s => s.put(JSON.stringify(v), 'film'));
+      const r = db ? await db.doc('settings/film').get() : null, t = db ? r.exists && r.data().body : await tx('photos', 'readonly', s => s.get('film'));
+      return typeof t === 'string' ? JSON.parse(t) : null;
+    },
     /** どの手順書からも使われなくなった写真だけを消す */
     async dropPhotos(ids, exceptId) {
       const used = rows.filter(r => r.id !== exceptId).map(r => r.body).join();

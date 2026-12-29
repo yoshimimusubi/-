@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>手順書アトリエ</title>
-<meta name="claude:search" content="メモや写真を入れると、見た目のよい手順書・マニュアルになる作成ツール。AIが手順に分け、6種類の見た目（丸くやさしい・雑誌・くっきり・ノート・レトロ喫茶・黒板）と色を選び、A4のPDFやスマホ用の縦長画像で保存できる。写真のぼかし・矢印、翻訳、文章のコピーつき。緑のカッティングマットの上に見本の紙が並ぶ画面。マニュアルメーカー、作業手順書テンプレート。">
+<meta name="claude:search" content="メモや写真を入れると、見た目のよい手順書・マニュアルになる作成ツール。AIが手順に分け、6種類の見た目（丸くやさしい・雑誌・くっきり・ノート・レトロ喫茶・黒板）と色を選び、A4のPDFやスマホ用の縦長画像で保存できる。写真のぼかし・矢印、翻訳、文章のコピーつき。有償ボランティアと地域の助け合いを伝える切り紙アニメが入っていて、言葉と色を変えて動画で保存したり、手順書のページにしたりできる。緑のカッティングマットの上にアニメと見本の紙が並ぶ画面。マニュアルメーカー、作業手順書テンプレート。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
@@ -20,6 +20,10 @@
         <h1>手順書アトリエ</h1>
         <p>メモや写真を入れて、見た目を選ぶ。<br>PDFか画像の手順書になります。</p>
         <button class="go" id="new">新しく作る</button>
+        <figure id="hero">
+          <div class="screen"><canvas id="h-cv" width="1280" height="720" role="img"></canvas><button class="ic" id="h-play"></button></div>
+          <figcaption>有償ボランティアと、地域の助け合いを伝えるアニメ<button class="text" id="h-use">言葉を変える・動画で保存</button></figcaption>
+        </figure>
       </div>
       <div id="mine" hidden>
         <h2>つくった手順書</h2>
@@ -53,15 +57,30 @@
   <section id="view" aria-label="仕上がり"><p id="note" role="status"></p><div id="pages"></div></section>
 </main>
 
+<main id="movie" hidden>
+  <header class="bar">
+    <button class="ic" id="m-back" aria-label="前の画面へ戻る"></button>
+    <div class="name"><b>助け合いのアニメ</b><span id="m-state" role="status"></span></div>
+    <button class="go small" id="m-save">保存する</button>
+  </header>
+  <form id="m-form" autocomplete="off" aria-label="言葉と色"></form>
+  <section id="m-view" aria-label="アニメ">
+    <div class="screen"><canvas id="m-cv" width="1280" height="720" role="img"></canvas></div>
+    <div class="ctl"><button class="ic" id="m-play"></button><input type="range" id="m-seek" min="0" max="30.9" step="0.1" value="0" aria-label="再生の位置"><span id="m-time"></span></div>
+  </section>
+</main>
+
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/icons.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/themes.js"></script>
+<script src="js/film.js"></script>
 <script src="js/samples.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/movie.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

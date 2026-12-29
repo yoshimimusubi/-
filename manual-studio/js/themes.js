@@ -304,8 +304,8 @@ async function loadFonts(key, css, faces, text) {
   if (ok) for (const c of fresh) seen.add(c);
   _wc = new Map();
 }
-const docText = d => [...Object.values(d.labels || {}), d.title, d.lead, d.org, d.who, d.time, d.place, d.date, d.rule, d.done, d.help, ...d.items, ...d.steps.flatMap(s => [s.title, s.body, s.check, s.warn])].filter(Boolean).join('');
+const docText = d => [...(d.film ? Object.values(FILM.of(d)).flat().filter(x => typeof x === 'string') : []), ...Object.values(d.labels || {}), d.title, d.lead, d.org, d.who, d.time, d.place, d.date, d.rule, d.done, d.help, ...d.items, ...d.steps.flatMap(s => [s.title, s.body, s.check, s.warn])].filter(Boolean).join('');
 async function prepare(d) { // 書体と絵がそろってから組む
   const t = THEMES[d.theme], text = docText(d), alt = ALT_CSS[langOf(d)];
-  await Promise.all([loadFonts(d.theme, t.css, t.faces, text), alt && loadFonts('alt' + alt[0], alt[0], alt[1], text), t.art === 'solid' ? loadIcons([coverIcon(d), ...d.steps.map(s => s.icon), ...d.items.map((n, i) => itemIcon(d, n, i))].filter(Boolean)) : 0]);
+  await Promise.all([d.film && FILM.ready(FILM.of(d)), loadFonts(d.theme, t.css, t.faces, text), alt && loadFonts('alt' + alt[0], alt[0], alt[1], text), t.art === 'solid' ? loadIcons([coverIcon(d), ...d.steps.map(s => s.icon), ...d.items.map((n, i) => itemIcon(d, n, i))].filter(Boolean)) : 0]);
 }

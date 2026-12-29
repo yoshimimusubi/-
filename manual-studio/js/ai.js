@@ -14,7 +14,7 @@ const AI = (() => {
     return {
       title: s(j.title, 120), lead: s(j.lead, 400), who: s(j.who, 80), time: s(j.time, 60), place: s(j.place, 100), rule: s(j.rule, 700), done: s(j.done, 700), help: s(j.help, 700),
       items: (Array.isArray(j.items) ? j.items : []).map(x => s(x, 60)).filter(Boolean).slice(0, 12), questions: (Array.isArray(j.questions) ? j.questions : []).map(x => s(x, 120)).filter(Boolean).slice(0, 5),
-      icon: ICONS[j.icon] ? j.icon : '', look: THEMES[j.look] ? j.look : '', labels: j.labels && typeof j.labels === 'object' ? Object.fromEntries(Object.keys(LABEL).map(k => [k, s(j.labels[k], 60)]).filter(e => e[1])) : null,
+      icon: ICONS[j.icon] ? j.icon : '', look: THEMES[j.look] ? j.look : '', film: j.film && Array.isArray(j.film.caps) && j.film.caps.length === 6 ? { caps: j.film.caps.map(x => s(x, 120)), badge: s(j.film.badge, 60) } : null, labels: j.labels && typeof j.labels === 'object' ? Object.fromEntries(Object.keys(LABEL).map(k => [k, s(j.labels[k], 60)]).filter(e => e[1])) : null,
       steps: j.steps.slice(0, 60).map(q => ({ title: s(q.title, 140), body: s(q.body, 1000), check: s(q.check, 300), warn: s(q.warn, 400), icon: ICONS[q.icon] ? q.icon : '', photo: Number.isInteger(q.photo) ? q.photo : 0 })),
     };
   };
@@ -48,7 +48,7 @@ ${memo.slice(0, 20000) || '（メモなし。写真の順番を作業の順番�
     },
     async rewrite(doc, how, o) {
       const src = { title: doc.title, lead: doc.lead, who: doc.who, time: doc.time, place: doc.place, items: doc.items, rule: doc.rule, steps: doc.steps.map(q => ({ title: q.title, body: q.body, check: q.check, warn: q.warn })), done: doc.done, help: doc.help };
-      if (how.lang) src.labels = { ...LABEL };
+      if (how.lang) { src.labels = { ...LABEL }; src.film = { caps: FILM.set.caps, badge: FILM.set.badge }; } // 助け合いのページの言葉も、いっしょに訳しておく
       const p = `次の手順書を書き直して、同じ形の JSON だけを返してください。
 
 書き直し方: ${how.ask}

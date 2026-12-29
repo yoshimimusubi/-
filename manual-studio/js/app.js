@@ -4,6 +4,7 @@ const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => 'ab
 const I = {
   back: 'M15 18l-6-6 6-6', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3', redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3', x: 'M18 6L6 18M6 6l12 12', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
   dots: 'M5 12h.01M12 12h.01M19 12h.01', ok: 'M4 12.5l5 5L20 6.5', bang: 'M12 4v10M12 19h.01', pdf: 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', dl: 'M12 4v11M7 11l5 5 5-5M5 20h14', dup: 'M8 8h12v12H8zM4 16V4h12M14 11v6M11 14h6', bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   aim: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 12h.01', blur: 'M5 5h4v4H5zM11 5h4M11 9h4M5 11h4M5 15h4M11 11h4v4h-4zM17 5h2M17 9h2M17 13h2M5 19h4M11 19h4M17 19h2', ring: 'M12 4a8 8 0 1 0 .01 0', arrow: 'M4 20L19 5M9 5h10v10', phone: 'M8 3h8v18H8zM11 18h2',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -32,7 +33,7 @@ const fname = () => (D.title || '手順書').replace(/[\\/:*?"<>|\s]+/g, '_').sl
 
 /* ---- 手順書の形 ---- */
 const newStep = (o = {}) => ({ id: uid(), title: '', body: '', check: '', warn: '', icon: '', photo: null, ...o });
-const newDoc = (o = {}) => ({ v: 1, id: uid(), title: '', lead: '', who: '', time: '', place: '', org: '', date: '', items: [], rule: '', done: '', help: '', icon: '', cover: null, questions: [], labels: null, theme: 'yasa', pal: 0, lay: 'cards', size: 'a4', one: true, memo: true, ...o, steps: (o.steps || [{}]).map(s => newStep(s)) });
+const newDoc = (o = {}) => ({ v: 1, id: uid(), title: '', lead: '', who: '', time: '', place: '', org: '', date: '', items: [], rule: '', done: '', help: '', icon: '', cover: null, questions: [], labels: null, film: false, filmText: null, theme: 'yasa', pal: 0, lay: 'cards', size: 'a4', one: true, memo: true, ...o, steps: (o.steps || [{}]).map(s => newStep(s)) });
 function parse(body) { const d = newDoc(JSON.parse(body)); if (!THEMES[d.theme]) d.theme = 'yasa'; if (!SIZES[d.size]) d.size = 'a4'; return d; }
 const today = () => { const t = new Date(); return `${t.getFullYear()}年${t.getMonth() + 1}月`; };
 
@@ -110,7 +111,7 @@ function changed(now) { unsaved = true; $('#state').textContent = '保存して�
 function travel(from, to) { commit(); if (!from.length) return; to.push(mark); mark = from.pop(); D = JSON.parse(mark); drawForm(); drawLook(); buttons(); unsaved = true; refresh(30); clearTimeout(tSave); tSave = setTimeout(save, 1300); }
 $('#undo').innerHTML = ic('undo'); $('#redo').innerHTML = ic('redo'); $('#back').innerHTML = ic('back');
 $('#undo').onclick = () => { commit(); travel(hist, fut); }; $('#redo').onclick = () => travel(fut, hist); $('#back').onclick = closeDoc; $('#new').onclick = startNew;
-addEventListener('keydown', e => { if (D && !dlg.open && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? $('#redo').click() : $('#undo').click(); } });
+addEventListener('keydown', e => { if (D && !dlg.open && $('#movie').hidden && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? $('#redo').click() : $('#undo').click(); } });
 
 async function save(leaving) {
   const d = D, body = JSON.stringify(d); let thumb = (Store.rows.find(r => r.id === d.id) || {}).thumb || '';
@@ -133,7 +134,7 @@ async function paint() {
   while (box.children.length > cmp.n) box.lastChild.remove();
   while (box.children.length < cmp.n) { const i = box.children.length, f = document.createElement('figure'); f.innerHTML = `<canvas role="img"></canvas><figcaption><span></span><button class="text" data-page="${i}">画像で保存</button></figcaption>`; box.append(f); }
   [...box.children].forEach((f, i) => { const cv = $('canvas', f); cmp.draw(cv, i, cmp.n > 8 ? .6 : ph ? .75 : .95); cv.setAttribute('aria-label', `手順書の${i + 1}枚目`); $('span', f).textContent = `${i + 1} / ${cmp.n}枚`; });
-  $('#note').textContent = D.one && !ph && cmp.n > 1 ? `文字が小さくなりすぎるので、${cmp.n}枚に分けました` : '';
+  $('#note').textContent = D.one && !ph && (cmp.film || cmp.n) > 1 ? `文字が小さくなりすぎるので、手順を${cmp.film || cmp.n}枚に分けました` : '';
 }
 $('#pages').onclick = async e => { const b = e.target.closest('[data-page]'); if (b) pageImage(+b.dataset.page); };
 async function pageImage(i) { const cv = document.createElement('canvas'); cmp.draw(cv, i, D.size === 'phone' ? 1 : 1.5); await saveFile(`${fname()}_${i + 1}.jpg`, await toBlob(cv, .93)); }
@@ -193,7 +194,7 @@ async function run(how) {
   try {
     const j = await AI.rewrite(src, how, { signal: c.signal, onText: progress }); hide(); if (D !== src) return;
     const o = { ...structuredClone(D), title: j.title || D.title, lead: j.lead, who: j.who, time: j.time, place: j.place, items: j.items, rule: j.rule, done: j.done, help: j.help, steps: D.steps.map((s, i) => ({ ...s, title: j.steps[i].title, body: j.steps[i].body, check: j.steps[i].check, warn: j.steps[i].warn })) };
-    if (how.lang) { if (unsaved) { clearTimeout(tSave); await save(); } o.id = uid(); o.labels = j.labels; o.lang = how.code; o.icon = coverIcon(D); o.itemIcons = D.items.map((n, i) => itemIcon(D, n, i)); o.questions = []; openDoc(o, 'text', true); toast(`${how.lang}の手順書を、棚に足しました。`); }
+    if (how.lang) { o.filmText = j.film; if (unsaved) { clearTimeout(tSave); await save(); } o.id = uid(); o.labels = j.labels; o.lang = how.code; o.icon = coverIcon(D); o.itemIcons = D.items.map((n, i) => itemIcon(D, n, i)); o.questions = []; openDoc(o, 'text', true); toast(`${how.lang}の手順書を、棚に足しました。`); }
     else { D = o; drawForm(); changed(true); toast('直しました。上の矢印で元に戻せます。'); }
   } catch (e) { hide(); const m = AI.why(e); if (m) toast(m); }
 }
@@ -206,9 +207,10 @@ function drawLook() {
 <h2>色</h2><div class="pal">${t.pal.map((p, i) => `<button data-l="pal" data-v="${i}" ${on(D.pal, i)}><span>${swatch(D.theme, p).map(c => `<i style="background:${c}"></i>`).join('')}</span>${p.name}</button>`).join('')}</div>
 <h2>使い道</h2><div class="opt b"><button data-l="size" data-v="a4" ${on(D.size, 'a4')}>印刷する<br>（A4）</button><button data-l="size" data-v="phone" ${on(D.size, 'phone')}>スマホに送る<br>（縦長の画像）</button></div>
 <h2>並べ方</h2><div class="opt"><button data-l="lay" data-v="cards" ${on(D.lay, 'cards')}>${D.size === 'phone' ? box([8, 6, 32, 14], [8, 26, 32, 14]) : box([4, 6, 18, 12], [26, 6, 18, 12], [4, 28, 18, 12], [26, 28, 18, 12])}カード</button><button data-l="lay" data-v="side" ${on(D.lay, 'side')}>${box([4, 5, 14, 10], [22, 6, 22, 3], [22, 11, 16, 3], [4, 19, 14, 10], [22, 20, 22, 3], [22, 25, 16, 3], [4, 33, 14, 10], [22, 34, 22, 3], [22, 39, 16, 3])}写真は横</button><button data-l="lay" data-v="big" ${on(D.lay, 'big')}>${box([4, 5, 40, 28], [4, 37, 28, 4])}写真を大きく</button></div>
-${D.size === 'a4' ? `<h2>紙</h2><label class="sw"><input type="checkbox" id="l-one" data-c="one" ${D.one ? 'checked' : ''}>できるだけ1枚にまとめる</label><label class="sw"><input type="checkbox" id="l-memo" data-c="memo" ${D.memo ? 'checked' : ''}>あいた所をメモ欄にする</label>` : ''}`;
+${D.size === 'a4' ? `<h2>紙</h2><label class="sw"><input type="checkbox" id="l-one" data-c="one" ${D.one ? 'checked' : ''}>できるだけ1枚にまとめる</label><label class="sw"><input type="checkbox" id="l-memo" data-c="memo" ${D.memo ? 'checked' : ''}>あいた所をメモ欄にする</label>` : ''}
+<h2>付けるページ</h2><label class="sw"><input type="checkbox" id="l-film" data-c="film" ${D.film ? 'checked' : ''}>「助け合い」のページを最後に付ける</label><p class="sm">有償ボランティアと地域の助け合いを伝える、アニメの5場面が入ります。</p><button class="text" id="l-movie">アニメの言葉や色を変える</button>`;
 }
-$('#look').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const { l, v } = b.dataset, s = $('#look').scrollTop, s2 = $('#side').scrollTop; commit(); D[l] = l === 'pal' ? +v : v; if (l === 'theme') D.pal = 0; drawLook(); $('#look').scrollTop = s; $('#side').scrollTop = s2; $(`[data-l="${l}"][data-v="${v}"]`).focus({ preventScroll: true }); changed(true); };
+$('#look').onclick = e => { if (e.target.id === 'l-movie') return openMovie(); const b = e.target.closest('[data-l]'); if (!b) return; const { l, v } = b.dataset, s = $('#look').scrollTop, s2 = $('#side').scrollTop; commit(); D[l] = l === 'pal' ? +v : v; if (l === 'theme') D.pal = 0; drawLook(); $('#look').scrollTop = s; $('#side').scrollTop = s2; $(`[data-l="${l}"][data-v="${v}"]`).focus({ preventScroll: true }); changed(true); };
 $('#look').onchange = e => { const c = e.target.dataset.c; if (c) { commit(); D[c] = e.target.checked; changed(true); } };
 
 /* 写真・絵 */
@@ -255,7 +257,7 @@ function plain() { // Notion などに貼れる文章
   const L = k => (D.labels && D.labels[k]) || LABEL[k], o = [`# ${D.title}`]; if (D.lead) o.push(D.lead);
   const m = ['who', 'time', 'place'].filter(k => D[k]).map(k => `- **${L(k)}**：${D[k]}`); if (m.length) o.push(m.join('\n'));
   if (D.items.length) o.push(`## ${L('items')}\n${D.items.map(i => `- ${i}`).join('\n')}`); if (D.rule) o.push(`## ${L('rule')}\n${D.rule}`);
-  D.steps.filter(s => s.title || s.body).forEach((s, i) => o.push([`### ${i + 1}. ${s.title}`, s.body, s.check && `- [ ] ${L('ok')}：${s.check}`, s.warn && `> ⚠️ ${s.warn}`].filter(Boolean).join('\n'))); for (const k of ['done', 'help']) if (D[k]) o.push(`## ${L(k)}\n${D[k]}`); return o.join('\n\n');
+  D.steps.filter(s => s.title || s.body).forEach((s, i) => o.push([`### ${i + 1}. ${s.title}`, s.body, s.check && `- [ ] ${L('ok')}：${s.check}`, s.warn && `> ⚠️ ${s.warn}`].filter(Boolean).join('\n'))); for (const k of ['done', 'help']) if (D[k]) o.push(`## ${L(k)}\n${D[k]}`); if (D.film) { const f = FILM.of(D); o.push(`## ${f.caps[4]}${f.caps[5]}\n${f.caps.slice(0, 4).filter(Boolean).map(s => `- ${s}`).join('\n')}`); } return o.join('\n\n');
 }
 $('#out').onclick = () => {
   commit(); const ph = D.size === 'phone';
@@ -276,7 +278,8 @@ $('#restorefile').onchange = async e => { const f = e.target.files[0]; e.target.
   if (self.claude && claude.use) claude.use('downloads').then(d => dl = d).catch(() => {});
   AI.ready.then(() => { if (D) drawForm(); if (dlg.open && $('#blank') && AI.on) startNew(); });
   Store.watch(shelf);
-  const hot = self.claude && claude.hot, start = s => { if (s && s.memo) memo = s.memo; if (s && s.doc) try { openDoc(parse(s.doc), s.tab || 'text', true); } catch { /* 棚から開ける */ } };
-  if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab }));
+  startFilm();
+  const hot = self.claude && claude.hot, start = s => { if (s && s.memo) memo = s.memo; if (s && s.doc) try { openDoc(parse(s.doc), s.tab || 'text', true); } catch { /* 棚から開ける */ } if (s && s.movie) openMovie(); };
+  if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab, movie: !$('#movie').hidden }));
   hot && hot.ready ? hot.ready(start) : start(hot && hot.data);
 }

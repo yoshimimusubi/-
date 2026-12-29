@@ -1,6 +1,6 @@
 # 素材の利用条件
 
-`js/icons.js` に入れた絵と、画面・紙面で使う書体の出どころ。
+`js/icons.js` に入れた絵、動画の部品、画面・紙面で使う書体の出どころ。アニメの絵は `js/film.js` で描いたもので、外の素材は使っていない。
 
 ## 立体の絵：Fluent Emoji
 
@@ -57,6 +57,32 @@ airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circl
 The MIT License (MIT) (for the icons listed above)
 
 Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## 動画の書き出し：mp4-muxer
+
+[Vanilagy/mp4-muxer](https://github.com/Vanilagy/mp4-muxer)（npm `mp4-muxer` 5.2.2 の `build/mp4-muxer.js` をそのまま収録）
+
+MIT License
+
+Copyright (c) 2023 Vanilagy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

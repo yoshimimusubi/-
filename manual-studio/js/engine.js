@@ -230,8 +230,24 @@ function itemsBlock(P, w) { // 使う物を絵つきで並べる
 }
 /** 紙面に組む。doc.one なら、字が小さくなりすぎない範囲で1枚に収める */
 function compose(doc, photos) {
-  if (doc.one && doc.size !== 'phone') for (const z of [1, .94, .88, .82, .77, .72]) { const m = composeAt(doc, photos, z); if (m.n === 1) return m; }
-  return composeAt(doc, photos, 1);
+  let m = null;
+  if (doc.one && doc.size !== 'phone') for (const z of [1, .94, .88, .82, .77, .72]) { m = composeAt(doc, photos, z); if (m.n === 1) break; }
+  if (!m || m.n > 1) m = composeAt(doc, photos, 1);
+  if (doc.film) { m.film = m.n; m.n++; }
+  return m;
+}
+/** 最後につける「助け合い」のページ。アニメの場面と言葉を並べる */
+function filmPage(P, doc, top, bottom) {
+  const o = FILM.of(doc), k0 = P.k, X = P.M, W = P.cw; P.k = k0 / P.z;
+  const title = [o.caps[4], o.caps[5]].filter(Boolean).map(s => P.T(s, { f: 'h', s: P.phone ? 40 : 46, max: W, bal: true, al: 'c', lh: 1.36 })), gx = P.u(P.phone ? 20 : 30), cw = (W - gx) / 2;
+  const caps = o.caps.slice(0, 4).map(s => P.T(s, { s: P.phone ? 22 : 24, max: cw, w: 700, lh: 1.5, bal: true, al: 'c' })), rows = [Math.max(caps[0].h, caps[1].h), Math.max(caps[2].h, caps[3].h)], th = title.reduce((a, t) => a + t.h, 0), pad = P.u(12), gy = P.u(28);
+  const fixed = th + gy * 3 + pad * 2 + rows[0] + rows[1], pics = (W + cw * 2) * FILM.CROP, f = Math.min(1, (bottom - top - fixed) / pics), left = Math.max(0, bottom - top - fixed - pics * f), g = gy + Math.min(left / 5, P.u(26));
+  let y = top + Math.min(left / 5, P.u(26));
+  const pic = (i, x, w) => { const h = w * FILM.CROP, c = P.c; c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = P.u(10) * c.getTransform().a; c.shadowOffsetY = P.u(4) * c.getTransform().a; P.box(x, y, w, h, P.u(12), '#fff'); c.restore(); c.save(); P.rr(x, y, w, h, P.u(12)); c.clip(); c.drawImage(FILM.still(i, o), x, y, w, h); c.restore(); return h; };
+  for (const t of title) { t.d(X, y); y += t.h; }
+  y += g; y += pic(4, X + W * (1 - f) / 2, W * f) + g;
+  for (const r of [0, 1]) { let h = 0; for (const j of [0, 1]) h = pic(r * 2 + j, X + j * (cw + gx) + cw * (1 - f) / 2, cw * f); for (const j of [0, 1]) caps[r * 2 + j].d(X + j * (cw + gx), y + h + pad); y += h + pad + rows[r] + g; }
+  P.k = k0;
 }
 const MIN_MEMO = 230;
 function composeAt(doc, photos, zoom) {
@@ -286,9 +302,8 @@ function composeAt(doc, photos, zoom) {
     if (last && !P.phone && doc.memo !== false && rest > MIN_MEMO) ds.push([t.box(P, 'memo', W, P.L('memo'), iw => ({ h: 0, d: (mx, my) => { for (let q = my + 34; q < P.H - foot - 34; q += 50) P.line(mx, q, mx + iw, q, P.p.ink + '55', 1.6, [2, 9]); } })), y, P.k, rest]);
     pages.push(ds);
   });
-  const total = pages.length;
   return {
-    P, W: P.S.w, H: P.S.h, n: total,
+    P, W: P.S.w, H: P.S.h, n: pages.length,
     /** ページ i を canvas に描く。runs を渡すと文字の位置も記録する（PDF の検索用） */
     draw(cv, i, scale, runs) {
       cv.width = Math.round(P.S.w * scale); cv.height = Math.round(P.S.h * scale); scale *= zoom;
@@ -296,8 +311,9 @@ function composeAt(doc, photos, zoom) {
       c.setTransform(scale, 0, 0, scale, 0, 0); c.imageSmoothingQuality = 'high';
       t.page(P, i);
       if (i) run.d(i); else head.d();
-      for (const [q, y, k, h] of pages[i]) { P.k = k; q.d(X, y, h || q.h); P.k = k0; }
-      t.footer(P, i, total);
+      if (i === this.film) filmPage(P, doc, run.h + gy * .6, P.H - foot);
+      else for (const [q, y, k, h] of pages[i]) { P.k = k; q.d(X, y, h || q.h); P.k = k0; }
+      t.footer(P, i, this.n);
       P.runs = null;
     },
   };
