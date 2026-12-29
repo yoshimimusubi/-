@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}管理 | 手順書メーカー{% endblock %}
+{% block main %}
+<main class="wide">
+<h1>管理</h1>
+<section>
+<h2>事業所の専用リンク</h2>
+<p>事業所ごとに1つ作り、メールなどで渡してください。リンクを知っている人は、その事業所の手順書を作成・編集できます。</p>
+<form method="post" action="/admin/facilities" class="inline"><label for="name">事業所名</label><input id="name" name="name" required maxlength="60"><button class="primary">リンクを作る</button></form>
+<ul class="rows">
+{% for t, f in facilities.items() %}<li><strong>{{ f.name }}</strong><a class="url" href="/f/{{ t }}">{{ base }}/f/{{ t }}</a></li>
+{% else %}<li>まだありません。上の欄に事業所名を入れて作ってください。</li>{% endfor %}
+</ul>
+</section>
+<section>
+<h2>手順書</h2>
+<ul class="rows">
+{% for m in manuals %}<li><a href="/f/{{ m.facility }}/manuals/{{ m.id }}">{{ m.draft.title if m.draft else (m.form.job or '（作成中）') }}</a><span>{{ facilities.get(m.facility, {}).get('name', '') }}</span>{% include "_state.html" %}</li>
+{% else %}<li>まだありません。</li>{% endfor %}
+</ul>
+<p class="note">動画の控えは{{ keep }}日で自動的に消えます。保存場所の空き: 約{{ '%.0f' | format(free) }}GB</p>
+</section>
+</main>
+{% endblock %}

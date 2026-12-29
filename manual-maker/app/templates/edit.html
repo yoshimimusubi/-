@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ m.draft.title }} の確認{% endblock %}
+{% block body %}editing{% endblock %}
+{% block main %}
+<main class="wide" id="app" data-base="/f/{{ token }}/manuals/{{ m.id }}">
+<header class="top"><div><p class="who"><a href="/f/{{ token }}">{{ f.name }}</a></p><h1>できました。内容を確かめてください</h1></div>
+<p class="acts"><a class="btn" href="/f/{{ token }}/manuals/{{ m.id }}/preview" target="_blank" id="preview">見え方を確かめる</a><span id="saved" role="status"></span></p></header>
+
+<section class="ask" id="ask"><h2>答えてほしいこと</h2><p>動画だけでは分からなかった点です。答えを書いてボタンを押すと、手順書に書き入れます。</p><div id="qs"></div>
+<button class="primary" id="answer">答えを手順書に入れる</button><p id="amsg" role="status"></p></section>
+
+<section><h2>はじめに</h2><div class="fields" id="head"></div></section>
+<section><h2>手順</h2><p>文は直接なおせます。写真を押すと、別の瞬間に変えたり、見せたくない所をぼかしたりできます。</p><ol id="steps"></ol><button class="btn" id="add">手順を足す</button></section>
+<section><h2>おわりに</h2><div class="fields" id="foot"></div></section>
+<section><h2>手順書に入れなかった部分</h2><p>動画にあったけれど、外したものです。必要なら手順に足してください。</p><ul class="rows" id="cuts"></ul>
+<label class="check"><input type="checkbox" id="blur">顔を自動でぼかす</label></section>
+
+<section class="publish" id="publish"><h2>公開する</h2>
+<div id="warn"></div>
+<label class="check"><input type="checkbox" class="pc">手順と注意が、実際のやり方と合っている</label>
+<label class="check"><input type="checkbox" class="pc">写真と動画に、顔や名前が映っていない（「見え方を確かめる」で最後まで見た）</label>
+<label class="check"><input type="checkbox" class="pc">体に触れる介助や、服薬に関わる仕事が入っていない</label>
+<button class="primary" id="pub">公開する</button><p id="pmsg" role="status"></p>
+<div id="done" hidden><p>この手順書は公開中です。リンクを知っている人だけが見られます。</p><p><a class="url" href="{{ url }}" target="_blank">{{ url }}</a></p>
+<p class="acts"><button class="btn" id="copyurl">リンクをコピー</button><button class="btn" id="copytext">Notion用に文章をコピー</button><button class="btn" id="unpub">公開をやめる</button></p></div>
+</section>
+<p class="end"><button class="link" id="del">この手順書を削除する</button></p>
+</main>
+
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">写真と動画をなおす</h2>
+<div class="stage"><img id="shot" alt="選んでいる場面" draggable="false"><div id="boxes"></div></div>
+<label for="ph">写真にする瞬間<output id="pht"></output></label><input type="range" id="ph" step="0.5">
+<p class="hint">写真の上を指やマウスでなぞると、四角くぼかせます。短い動画の同じ場所にもかかります。</p>
+<video id="src" playsinline controls preload="none"></video>
+<div class="range"><span>短い動画の区間</span><span class="nud"><button class="btn" data-n="start,-1" aria-label="始まりを1秒早く">−</button><output id="cs"></output><button class="btn" data-n="start,1" aria-label="始まりを1秒遅く">＋</button></span><span>から</span><span class="nud"><button class="btn" data-n="end,-1" aria-label="終わりを1秒早く">−</button><output id="ce"></output><button class="btn" data-n="end,1" aria-label="終わりを1秒遅く">＋</button></span></div>
+<p class="acts"><button class="btn" id="play">区間を再生</button><button class="btn" id="clear">ぼかしを全部消す</button><button class="primary" id="close">決める</button></p></dialog>
+<script type="application/json" id="data">{{ data | tojson }}</script>
+<script src="/static/edit.js"></script>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}作成中 | {{ f.name }}{% endblock %}
+{% block main %}
+<main class="narrow" id="prog" data-base="/f/{{ token }}/manuals/{{ m.id }}" data-status="{{ m.status }}" data-progress="{{ m.progress }}">
+<p class="who"><a href="/f/{{ token }}">{{ f.name }}</a></p>
+{% if m.status == 'failed' %}
+<h1>手順書を作れませんでした</h1><p>{{ m.error }}</p>
+<p class="acts"><button class="primary" id="retry">やり直す</button><a class="btn" href="/f/{{ token }}">別の動画を送る</a></p>
+{% elif m.status == 'uploading' %}
+<h1>動画が最後まで届いていません</h1><p>お手数ですが、もう一度送ってください。</p><p><a class="btn" href="/f/{{ token }}">動画を送る</a></p>
+{% else %}
+<h1>手順書を作っています</h1>
+<p>数分かかります。この画面は閉じても大丈夫です。あとで同じリンクを開くと、できあがっています。</p>
+<ol class="stages">
+<li data-s="queued converting">動画を受け取りました</li><li data-s="transcribing">話した内容を文字にする</li><li data-s="drafting">手順にまとめる</li><li data-s="rendering">写真と短い動画を作る</li>
+</ol>
+{% endif %}
+</main>
+<script src="/static/progress.js"></script>
+{% endblock %}

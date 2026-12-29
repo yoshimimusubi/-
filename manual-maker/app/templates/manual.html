@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ d.title }}｜{{ name }}{% endblock %}
+{% block body %}manual{% endblock %}
+{% block main %}
+{% if preview %}<p class="draftbar">これは確認用の表示です。まだ公開されていません。</p>{% endif %}
+<header class="hero"><div class="in">
+<div class="lead"><p class="who">{{ name }}</p><h1>{{ d.title }}</h1><p>{{ d.lead }}</p>
+<ul class="facts">{% if d.minutes %}<li><b>約{{ d.minutes }}分</b>目安の時間</li>{% endif %}<li><b>{{ d.steps | length }}つ</b>手順</li></ul></div>
+<video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ files[d.steps[0].id] }}.jpg" controls playsinline muted preload="metadata" aria-label="お手伝いの流れの動画（音声なし・字幕つき）"></video>
+<img class="qr" src="{{ qr }}" alt="この手順書を開く二次元コード">
+</div></header>
+<p class="calm"><b>覚えてこなくて大丈夫です。</b>当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</p>
+<main class="in">
+<section class="two"><div><h2>お願いすること</h2><p>{{ d.scope }}</p></div>
+{% if d['items'] %}<div><h2>使う物</h2><ul class="things">{% for i in d['items'] %}<li><b>{{ i.name }}</b>{% if i.place %}<span>{{ i.place }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}</section>
+<section><h2>手順</h2><ol class="steps">
+{% for s in d.steps %}<li><div class="pic"><video src="{{ media }}/{{ files[s.id] }}.mp4" poster="{{ media }}/{{ files[s.id] }}.jpg" muted loop playsinline preload="none"></video><img src="{{ media }}/{{ files[s.id] }}.jpg" alt="" loading="lazy"><button type="button" aria-label="{{ s.title }}を動画で見る"><span>動きを見る</span></button></div>
+<div class="say"><span class="no">{{ loop.index }}</span><h3>{{ s.title }}</h3><p>{{ s.text }}</p>{% if s.caution %}<p class="care">{{ s.caution }}</p>{% endif %}</div></li>
+{% endfor %}</ol></section>
+<section class="ends">
+{% if d.done_when %}<div class="fin"><h2>ここまでできたら終わり</h2><p>{{ d.done_when }}</p></div>{% endif %}
+{% if d.ask %}<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>{{ d.ask }}</p></div>{% endif %}
+{% if d.staff_only %}<div class="staff"><h2>職員にまかせること</h2><ul>{% for x in d.staff_only %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
+</section>
+<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。</p><button type="button" class="btn" id="print">印刷する</button></footer>
+</main>
+<script src="/static/manual.js"></script>
+{% endblock %}
