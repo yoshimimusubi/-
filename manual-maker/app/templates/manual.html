@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% block title %}{{ d.title }}｜{{ name }}{% endblock %}
 {% block body %}manual{% if tall %} tall{% endif %}{% endblock %}
+{% block brand %}{% endblock %}
 {% block main %}
 {% if preview %}<p class="draftbar">これは確認用の表示です。まだ公開されていません。</p>{% endif %}
 <header class="hero"><div class="in">
-<div class="lead"><p class="who">{{ name }}</p><h1>{{ d.title }}</h1><p>{{ d.lead }}</p>
+<div class="lead"><img class="brand" src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><p class="who">{{ name }}</p><h1>{{ d.title }}</h1><p>{{ d.lead }}</p>
 <ul class="facts">{% if d.minutes %}<li><b>約{{ d.minutes }}分</b>目安の時間</li>{% endif %}<li><b>{{ d.steps | length }}つ</b>手順</li></ul></div>
 <div class="film"><video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ digest[:-3] }}jpg" controls playsinline preload="metadata" aria-label="お手伝いの解説動画（{% if sound.voice %}読み上げの声・{% endif %}字幕つき）"></video>{% if sound.voice or sound.bgm %}<p class="note">音が出ます。音を消しても、文字で分かります。</p>{% endif %}</div>
 <img class="qr" src="{{ qr }}" alt="この手順書を開く二次元コード">
 </div></header>
-<p class="calm"><span class="smile" aria-hidden="true"></span><span><b>覚えてこなくて大丈夫です。</b>当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</span></p>
+<p class="calm"><b>覚えてこなくて大丈夫です。</b> 当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</p>
 <main class="in">
 <section class="two"><div><h2>お願いすること</h2><p>{{ d.scope }}</p></div>
 {% if d['items'] %}<div><h2>使う物</h2><ul class="things">{% for i in d['items'] %}<li><b>{{ i.name }}</b>{% if i.place %}<span>{{ i.place }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}</section>

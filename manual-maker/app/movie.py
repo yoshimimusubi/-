@@ -21,7 +21,8 @@ FONTS = Path(__file__).parent / "fonts"
 INK, SUB, GREEN, SUN, CORAL, WHITE = "#4a3f35", "#75685b", "#2f7d5b", "#ffd86b", "#f6a48c", "#ffffff"
 READ = 8.0  # 1 秒に読む文字数の目安
 FADE = 8    # 場面の変わり目を重ねるコマ数
-VERSION = "soft3"  # 見た目を変えたら上げる（前に作った動画も、次に開いて直したときに作り直される）
+LOGO = Path(__file__).parent / "static" / "sketter.png"  # スケッターの公式ロゴ。色と形は変えない
+VERSION = "soft4"  # 見た目を変えたら上げる（前に作った動画も、次に開いて直したときに作り直される）
 CALM, ASK = "覚えてこなくて大丈夫。気楽に見てくださいね", "分からないことは、当日いつでも職員に聞いてくださいね"
 _phrases = budoux.load_default_japanese_parser()
 
@@ -98,14 +99,6 @@ class Pen:
         self.d.line([(x * 2, y * 2) for x, y in pts], fill, round(w * 2), "curve")
         for x, y in pts:
             self.dot(x, y, w / 2, fill)
-
-    def face(self, x, y, r):
-        """案内役のにこにこ顔。"""
-        self.dot(x, y, r, SUN)
-        for k in (-1, 1):
-            self.dot(x + k * r * .56, y + r * .2, r * .15, CORAL, r * .1)
-            self.dot(x + k * r * .32, y - r * .12, r * .075, INK, r * .11)
-        self.d.arc(((x - r * .27) * 2, (y - r * .16) * 2, (x + r * .27) * 2, (y + r * .36) * 2), 20, 160, INK, round(r * .15))
 
     def tick(self, x, y, r):
         self.dot(x, y, r, GREEN)
@@ -210,10 +203,12 @@ class Stage:
         return out
 
     # 部品
-    def face(self, x, y, r) -> Sprite:
-        p = Pen(r * 2 + 4, r * 2 + 4)
-        p.face(r + 2, r + 2, r)
-        return Sprite(x - r - 2, y - r - 2, p, 5)
+    def logo(self, y, h) -> Sprite:
+        im = Image.open(LOGO).convert("RGBA")
+        w = h * im.width / im.height
+        p = Pen(w, h)
+        p.im = im.resize(p.im.size, Image.LANCZOS)
+        return Sprite(self.cx - w / 2, y, p)
 
     def words(self, y, text, sizes, lines, width=None, bold=True, fill=INK) -> tuple[Sprite, float]:
         """中央ぞろえの文。返すのは絵と、次に置ける高さ。"""
@@ -256,26 +251,24 @@ class Stage:
         return Sprite(0, 0, p)
 
     def bubble(self, text) -> Sprite:
-        """下に出る説明。案内役がしゃべっている形。"""
+        """下に出る説明。"""
         w = 664 if self.tall else 1040
-        rows, f, s = fit(text, (38, 36, 34, 32), w - 130, 2, False)
+        rows, f, s = fit(text, (38, 36, 34, 32), w - 72, 2, False)
         if len(rows) == 2 and rows[0][-1] != "、":  # 少し小さくすれば「、」で折れるときは、そちらを選ぶ
             for z in range(s - 2, 31, -2):
-                got = wrap(text, font(z, False), w - 130)
+                got = wrap(text, font(z, False), w - 72)
                 if got[0][-1] == "、" or len(got) == 1:
                     rows, f, s = got, font(z, False), z
                     break
         if len(rows) > 2:
-            rows, f, s = fit(text, (36, 34, 32, 30, 27), w - 130, 3, False)
+            rows, f, s = fit(text, (36, 34, 32, 30, 27), w - 72, 3, False)
         gap = s * 1.42
-        w = min(w, max(f.getlength(r) for r in rows) + 150)
+        w = min(w, max(f.getlength(r) for r in rows) + 80)
         h = gap * len(rows) + 40
-        p = Pen(w + 14, max(h, 88))
-        h = max(h, 88)
-        p.box(14, 0, w, h, 34, WHITE)
-        p.face(38, h / 2, 36)
-        p.lines(92, h / 2 - gap * (len(rows) - 1) / 2, rows, f, gap, anchor="lm")
-        return Sprite(self.cx - (w + 14) / 2 - 4, self.text_bottom - h, p, 8)
+        p = Pen(w, h)
+        p.box(0, 0, w, h, 34, WHITE)
+        p.lines(w / 2, h / 2 - gap * (len(rows) - 1) / 2, rows, f, gap)
+        return Sprite(self.cx - w / 2, self.text_bottom - h, p, 8)
 
     def check(self, checks, note) -> list[tuple[Sprite, float]]:
         """チェックポイントの札。[(絵, 出てくる時刻)] の順に重ねる。"""
@@ -295,11 +288,9 @@ class Stage:
         p = Pen(w, h + 40)
         p.box(0, 34, w, h, 40, WHITE, SUN, 5)
         name, f = "チェックポイント" if checks else "ひとこと", font(36)
-        pw = f.getlength(name) + 128
+        pw = f.getlength(name) + 72
         p.box((w - pw) / 2, 0, pw, 72, 36, SUN)
-        p.dot((w - pw) / 2 + 40, 36, 43, WHITE)
-        p.face((w - pw) / 2 + 40, 36, 38)
-        p.text((w - pw) / 2 + 92, 35, name, f, anchor="lm")
+        p.text(w / 2, 35, name, f)
         out, t = [(Sprite(x, top - 34, p, 12), .1)], .4
         for kind, rows, f, gap, y in lay:
             hh = gap * len(rows)
@@ -385,15 +376,14 @@ def beats(snd, says, silent, total, first=.4, gap=.28, tail=.7):
 
 # --- 場面。どれも (コマを順に返すもの) ---
 def _cover(st: Stage, d: dict, snd):
-    y = st.h * (.27 if st.tall else .13)
-    face = st.face(st.cx, y + 66, 66)
-    title, y2 = st.words(y + 168, d["title"], (68, 62, 56, 50, 44, 38), 3 if st.tall else 2)
+    logo = st.logo(*((270, 72) if st.tall else (92, 60)))
+    title, y2 = st.words(430 if st.tall else 212, d["title"], (68, 62, 56, 50, 44, 38), 3 if st.tall else 2)
     lead, y3 = st.words(y2 + 14, d["lead"], (34, 32, 30, 27), 3, bold=False, fill=SUB) if d["lead"] else (None, y2)
-    calm = st.pill(max(y3 + 44, st.h * (.74 if st.tall else .8)), CALM, 27)
+    calm = st.pill(max(y3 + 44, st.h * (.74 if st.tall else .83)), CALM, 27)
     at, total = beats(snd, _cover_says(d), [.25, .6, 1.1] if lead else [.25, 1.1], 3.6)
     for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
-        face.put(img, ease(t / .3), -7 * np.sin(t * 3.2), pop(t / .5))
+        logo.put(img, ease(t / .3))
         rise(title, img, t, min(at[0], .25))
         if lead:
             rise(lead, img, t, at[1])
@@ -488,9 +478,8 @@ def _check(st: Stage, photo: Path, no, total, s, snd):
 
 def _end(st: Stage, d: dict, snd):
     done = d["done_when"].strip()
-    y = st.h * (.24 if done else .3) if st.tall else 60 if done else 130
-    face = st.face(st.cx, y + 58, 58)
-    title, y = st.words(y + 138, "これで、ひととおりです", (54,), 1)
+    y = (380 if done else 460) if st.tall else 130 if done else 220
+    title, y = st.words(y, "これで、ひととおりです", (54,), 1)
     parts = []
     if done:
         w = 620 if st.tall else 860
@@ -508,9 +497,10 @@ def _end(st: Stage, d: dict, snd):
     parts.append(st.words(y + 34, ASK, (34, 32, 30), 2, 600 if st.tall else 1000, False, SUB)[0])
     at, total = beats(snd, _end_says(d), [.2, .6, 1.1] if done else [.2, .6], 3.4 + len(done) / READ, tail=1.8)
     credit = st.words(st.h - (64 if st.tall else 44), f"声　{voice.CREDIT}", (22,), 1, bold=False, fill=SUB)[0] if snd.voiced else None
+    logo = st.logo(*((1090, 52) if st.tall else (616, 40)))
     for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
-        face.put(img, ease(t / .3), -7 * np.sin(t * 3.2), pop(t / .5))
+        logo.put(img, ease(t / .3))
         rise(title, img, t, min(at[0], .2))
         for p, t0 in zip(parts, at[1:]):
             rise(p, img, t, t0)

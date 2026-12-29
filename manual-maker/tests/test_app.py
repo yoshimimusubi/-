@@ -153,6 +153,30 @@ def test_movie_text_is_never_cut():
             assert s.x + x0 >= 0 and s.x + x1 <= st.w and s.y + y0 >= 0 and s.y + y1 <= st.h
 
 
+def test_logo_is_shown_and_overlaps_nothing(client, made):
+    """公式ロゴが、手順書・道具の画面・動画の表紙とおわりに出る。長い文でも重ならず、形もゆがまない。"""
+    url, mid = made
+    for path in ("/", url, f"{url}/preview"):
+        assert 'src="/static/sketter.png"' in client.get(path).text
+    assert client.get("/static/sketter.png").status_code == client.get("/static/icon.png").status_code == 200
+    d = {"title": "食堂のテーブルふきと、いすの整とんと、床そうじの準備", "done_when": "青いかごが空になったら終わりです。" * 4,
+         "lead": "お昼ごはんのあとに、食堂のテーブルを水ぶきして、いすをきれいに並べ直してもらうお仕事です。終わったら職員に知らせます"}
+    for size in ((1280, 720), (720, 1280)):
+        st, seen = movie.Stage(*size), []
+        put = lambda s, *_, **__: seen.append(s)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(movie.Sprite, "put", put)
+            for scene in (movie._cover, movie._end):
+                seen.clear()
+                next(scene(st, d, sound.Track(False, False)))
+                logo, *rest = seen
+                h, w = logo.a.shape[:2]
+                assert abs(w / h - 771 / 161) < .1 and logo.y > 0 and logo.y + h < st.h
+                for s in rest:
+                    ys = np.argwhere(s.a[:, :, 0] > .5)[:, 0] + s.y
+                    assert ys.min() > logo.y + h + 16 or ys.max() < logo.y - 16
+
+
 def test_voice_follows_the_captions(client, made, monkeypatch):
     """読み上げは字幕と同じ順で、重ならず、動画の終わりまでに読み切る。読み方の決まりも効く。声と音楽は別々に切れる。"""
     url, mid = made
