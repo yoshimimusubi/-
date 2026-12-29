@@ -1,0 +1,14 @@
+{# 町の助けあいの動く絵。絵は static/town/、動きと時間は static/town.css。止めても、動きを減らす設定でも、最後の場面が見える #}
+{% macro one(name, w, h, cls='', blink=true, turn=false) %}<span class="who {{ cls }}"><i></i><span class="act"><span class="bob"><img src="/static/town/{{ name }}.webp" width="{{ w }}" height="{{ h }}" alt=""{% if turn %} class="turn"{% endif %}>{% if blink %}<img class="wink" src="/static/town/{{ name }}-b.webp" width="{{ w }}" height="{{ h }}" alt="">{% endif %}</span></span></span>{% endmacro %}
+{% macro thing(name, w, h, cls='') %}<span class="who {{ cls }}"><i></i><span class="act"><img src="/static/town/{{ name }}.webp" width="{{ w }}" height="{{ h }}" alt=""></span></span>{% endmacro %}
+{% macro heart(cls) %}<img class="heart {{ cls }}" src="/static/town/heart.webp" width="210" height="180" alt="">{% endmacro %}
+<figure class="town" role="group" aria-label="スケッターのしくみを紹介する動く絵">
+<div class="view" aria-hidden="true"><span class="hill"></span>
+<div class="sc s1">{{ thing("home1", 438, 420, "a-home") }}{{ thing("tree", 380, 420, "a-tree") }}{{ one("cat", 232, 260, "a-cat") }}{{ one("wave", 334, 520, "a-hi") }}{{ one("walk", 300, 520, "a-go") }}</div>
+<div class="sc s2">{{ thing("care", 666, 520, "b-care") }}{{ one("granny", 316, 500, "b-gran") }}{{ one("tea", 311, 520, "b-tea") }}<svg class="steam" viewBox="0 0 40 60"><path d="M12 56q-10-12 0-24t0-24M28 56q-10-12 0-24t0-24"/></svg>{{ heart("b-h1") }}{{ heart("b-h2") }}</div>
+<div class="sc s3"><span class="glow"></span>{{ one("wave", 334, 520, "c-wait") }}{{ one("thanks", 273, 520, "c-got", false) }}{{ one("staff", 299, 540, "c-staff") }}<span class="balloon">ありがとう！</span><img class="gift" src="/static/town/envelope.webp" width="307" height="190" alt="">{{ heart("c-h1") }}{{ heart("c-h2") }}{{ heart("c-h3") }}</div>
+<div class="sc s4">{{ thing("home1", 438, 420, "d-h1") }}{{ thing("home2", 437, 420, "d-h2") }}{{ thing("care", 666, 520, "d-care") }}<svg class="rope" viewBox="0 0 1600 900"><path pathLength="1" d="M254 346Q430 418 588 262"/><path pathLength="1" d="M1346 356Q1170 418 1012 262"/></svg>{{ heart("d-k1") }}{{ heart("d-k2") }}{{ heart("d-k3") }}{{ one("granny", 316, 500, "d-gran") }}{{ one("wave", 334, 520, "d-me") }}{{ one("staff", 299, 540, "d-staff") }}{{ one("cat", 232, 260, "d-cat") }}</div>
+</div>
+<button type="button" class="still" data-still aria-label="絵の動きを止める"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M9 6v12M15 6v12"/><path class="p2" d="M8 5l11 7-11 7Z"/></svg></button>
+<figcaption><p><b>ご近所の人が、空いた時間に</b>資格がなくても、できることから。</p><p><b>介護の現場で、ちょっとお手伝い</b>お茶出しも、洗濯物も、りっぱな助けです。</p><p><b>「ありがとう」と、謝礼を受け取る</b>謝礼のある、有償ボランティアです。</p><p><b>助けあいが、町を支える</b>スケッターは、地域の互助インフラです。</p></figcaption>
+</figure>

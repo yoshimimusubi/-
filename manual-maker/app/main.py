@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, movie, people, pipeline, store, voice
+from . import config, draft, media, movie, people, pipeline, store, views, voice
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -66,7 +66,7 @@ def base(req: Request) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 def home(req: Request):
-    return T.TemplateResponse(req, "message.html", {"title": "手順書メーカー", "text": "事業所の方は、お渡しした専用リンクを開いてください。", "admin": True})
+    return T.TemplateResponse(req, "message.html", {"title": "手順書メーカー", "text": "事業所の方は、お渡しした専用リンクを開いてください。", "home": True})
 
 
 # --- 運営 ---
@@ -81,9 +81,9 @@ def admin(req: Request):
 
 @app.get("/admin", response_class=HTMLResponse, dependencies=[Depends(admin)])
 def admin_page(req: Request):
-    f = store.facilities()
-    return T.TemplateResponse(req, "admin.html", {"facilities": f, "manuals": store.manuals(), "base": base(req),
-                                                  "free": pipeline.disk_free_gb(), "keep": config.KEEP_DAYS})
+    f, ms = store.facilities(), [m for m in store.manuals() if m["status"] != "uploading"]
+    return T.TemplateResponse(req, "admin.html", {"facilities": views.facilities(f, ms, base(req)), "free": pipeline.disk_free_gb(), "keep": config.KEEP_DAYS,
+                                                  "manuals": [views.row(m, base(req), f.get(m["facility"], {}).get("name", "")) for m in ms]})
 
 
 @app.post("/admin/facilities", dependencies=[Depends(admin)])
@@ -110,9 +110,14 @@ def own(token: str, mid: str) -> dict:
 
 @app.get("/f/{token}", response_class=HTMLResponse)
 def facility_page(req: Request, token: str):
-    return T.TemplateResponse(req, "facility.html", {"f": facility(token), "token": token, "keep": config.KEEP_DAYS,
-                                                     "minutes": config.MAX_MINUTES, "max_bytes": config.MAX_BYTES,
-                                                     "manuals": [m for m in store.manuals(token) if m["status"] != "uploading"]})
+    return T.TemplateResponse(req, "facility.html", {"f": facility(token), "token": token,
+                                                     "manuals": [views.row(m, base(req)) for m in store.manuals(token) if m["status"] != "uploading"]})
+
+
+@app.get("/f/{token}/new", response_class=HTMLResponse)
+def new_page(req: Request, token: str):
+    return T.TemplateResponse(req, "new.html", {"f": facility(token), "token": token, "keep": config.KEEP_DAYS,
+                                                "minutes": config.MAX_MINUTES, "max_bytes": config.MAX_BYTES})
 
 
 @app.post("/f/{token}/manuals")
@@ -172,7 +177,7 @@ def retry(token: str, mid: str):
 def status(token: str, mid: str):
     m = own(token, mid)
     return {k: m.get(k) for k in ("status", "progress", "error", "media", "digest")} | {"made": m.get("digest_sound"),
-        "busy": bool(m.get("render_busy") or m.get("render_wanted")), "warnings": draft.warnings(m["draft"]) if m["draft"] else []}
+        "busy": bool(m.get("render_busy") or m.get("render_wanted")), "changed": store.changed(m), "warnings": draft.warnings(m["draft"]) if m["draft"] else []}
 
 
 @app.get("/f/{token}/manuals/{mid}", response_class=HTMLResponse)
@@ -182,8 +187,8 @@ def manual_page(req: Request, token: str, mid: str):
         return T.TemplateResponse(req, "progress.html", {"m": m, "token": token, "f": facility(token)})
     url = f"{base(req)}/m/{m['public_id']}"
     data = {"draft": m["draft"], "media": m["media"], "digest": m["digest"], "blur": m["blur_faces"], "sound": sound_of(m), "made": m.get("digest_sound"), "video": m["video"],
-            "videoDeleted": m["video_deleted"], "published": m["published_at"], "url": url, "warnings": draft.warnings(m["draft"])}
-    return T.TemplateResponse(req, "edit.html", {"m": m, "token": token, "f": facility(token), "data": data, "url": url})
+            "videoDeleted": m["video_deleted"], "published": m["published_at"], "changed": store.changed(m), "url": url, "warnings": draft.warnings(m["draft"])}
+    return T.TemplateResponse(req, "edit.html", {"m": m, "token": token, "f": facility(token), "data": data, "url": url, "qr": code(url)})
 
 
 @app.put("/f/{token}/manuals/{mid}/draft")
@@ -201,6 +206,10 @@ def save(token: str, mid: str, d: draft.Draft, blur: bool = True, voice: bool = 
             s["end"] = min(max(s["end"], s["start"] + 1), s["start"] + 30, dur)
             s["photo"] = min(s["photo"], max(0, dur - .2))
             s["masks"] = [x for x in map(draft.clean_mask, s["masks"]) if x]
+            s["checks"] = [x.strip() for x in s["checks"] if x.strip()]
+        new["staff_only"] = [x.strip() for x in new["staff_only"] if x.strip()]  # 足したまま書かなかった行は残さない
+        new["items"] = [x for x in new["items"] if x["name"].strip()]
+        new["yomi"] = [x for x in new["yomi"] if x["word"].strip() and x["read"].strip()]
         _apply(m, new, blur, {"voice": voice, "bgm": bgm})
     return {"warnings": draft.warnings(new)}
 
@@ -311,6 +320,10 @@ def _file(folder: Path, name: str):
     return FileResponse(p)
 
 
+def code(url: str) -> str:
+    return segno.make(url, error="m").svg_data_uri(border=1)
+
+
 def tall(m) -> bool:
     return m["video"]["h"] > m["video"]["w"]
 
@@ -318,7 +331,7 @@ def tall(m) -> bool:
 def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False, sound=None):
     url = f"{base(req)}/m/{pid}"
     return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall, "sound": sound or {}, "credit": voice.CREDIT,
-                                                   "preview": is_preview, "qr": segno.make(url, error="m").svg_data_uri(border=1)})
+                                                   "preview": is_preview, "qr": code(url), "origin": base(req)})
 
 
 @app.get("/m/{pid}", response_class=HTMLResponse)

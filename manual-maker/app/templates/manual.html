@@ -1,5 +1,10 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}{{ d.title }}｜{{ name }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/manual.css"><link rel="stylesheet" href="/static/town.css">{% endblock %}
+{% block head %}<meta name="description" content="{{ d.lead }}">{% if not preview %}
+<meta property="og:type" content="article"><meta property="og:title" content="{{ d.title }}｜{{ name }}"><meta property="og:description" content="{{ d.lead }}"><meta property="og:url" content="{{ url }}">
+<meta property="og:image" content="{{ origin }}{{ media }}/{{ digest[:-3] }}jpg"><meta name="twitter:card" content="summary_large_image">{% endif %}{% endblock %}
 {% block body %}manual{% if tall %} tall{% endif %}{% endblock %}
 {% block brand %}{% endblock %}
 {% block main %}
@@ -23,7 +28,8 @@
 {% if d.ask %}<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>{{ d.ask }}</p></div>{% endif %}
 {% if d.staff_only %}<div class="staff"><h2>職員にまかせること</h2><ul>{% for x in d.staff_only %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
 </section>
-<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。{% if sound.voice %}<br>解説動画の声　{{ credit }}{% endif %}</p><button type="button" class="btn" id="print">印刷する</button></footer>
+<section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>{% include "_town.html" %}</section>
+<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。{% if sound.voice %}<br>解説動画の声　{{ credit }}{% endif %}</p><button type="button" class="btn" id="print">{{ ui.i("print") }}印刷する</button></footer>
 </main>
-<script src="/static/manual.js"></script>
 {% endblock %}
+{% block script %}<script src="/static/manual.js"></script>{% endblock %}

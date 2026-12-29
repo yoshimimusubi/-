@@ -1,20 +1,24 @@
 {% extends "base.html" %}
-{% block title %}作成中 | {{ f.name }}{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ '作れませんでした' if m.status == 'failed' else '作成中' }} | {{ f.name }}{% endblock %}
+{% block where %}<p class="at">{{ ui.i("house") }}{{ f.name }}</p>{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/town.css">{% endblock %}
 {% block main %}
 <main class="narrow" id="prog" data-base="/f/{{ token }}/manuals/{{ m.id }}" data-status="{{ m.status }}" data-progress="{{ m.progress }}">
-<p class="who"><a href="/f/{{ token }}">{{ f.name }}</a></p>
-{% if m.status == 'failed' %}
-<h1>手順書を作れませんでした</h1><p>{{ m.error }}</p>
-<p class="acts"><button class="primary" id="retry">やり直す</button><a class="btn" href="/f/{{ token }}">別の動画を送る</a></p>
-{% elif m.status == 'uploading' %}
-<h1>動画が最後まで届いていません</h1><p>お手数ですが、もう一度送ってください。</p><p><a class="btn" href="/f/{{ token }}">動画を送る</a></p>
+<p class="crumb"><a href="/f/{{ token }}">{{ ui.i("back") }}手順書の一覧</a></p>
+{% if m.status == 'failed' or m.status == 'uploading' %}
+<section class="panel notice"><span class="pict bad">{{ ui.i("alert") }}</span>
+{% if m.status == 'failed' %}<h1>手順書を作れませんでした</h1><p>{{ m.error }}</p>
+<p class="acts"><button class="primary" id="retry">{{ ui.i("undo") }}もう一度作る</button><a class="btn" href="/f/{{ token }}/new">別の動画を送る</a></p>
+{% else %}<h1>動画が最後まで届いていません</h1><p>お手数ですが、もう一度送ってください。</p><p class="acts"><a class="btn primary" href="/f/{{ token }}/new">動画を送る</a></p>{% endif %}</section>
 {% else %}
-<h1>手順書を作っています</h1>
-<p>数分かかります。この画面は閉じても大丈夫です。あとで同じリンクを開くと、できあがっています。</p>
+<section class="panel"><p class="who">{{ m.form.job or '新しい手順書' }}</p><h1>手順書を作っています</h1>
 <ol class="stages">
-<li data-s="queued converting">動画を受け取りました</li><li data-s="transcribing">話した内容を文字にする</li><li data-s="drafting">手順にまとめる</li><li data-s="rendering">写真と短い動画を作る</li>
+<li data-s="queued converting"><b>動画を受け取る</b><span>見やすい形に整えます</span></li><li data-s="transcribing"><b>話した内容を文字にする</b><span>言い間違いや、電話の中断は取り除きます</span></li><li data-s="drafting"><b>手順にまとめる</b><span>順番に並べ、足りない点を質問にします</span></li><li data-s="rendering"><b>写真と動画を作る</b><span>映った顔をぼかし、解説の動画にします</span></li>
 </ol>
+<p class="tipline">{{ ui.i("clock") }}<span>数分かかります。<b>この画面は閉じても大丈夫です。</b>一覧を開くと、できあがっています。</span></p></section>
+{% include "_town.html" %}
 {% endif %}
 </main>
-<script src="/static/progress.js"></script>
 {% endblock %}
+{% block script %}<script src="/static/progress.js"></script>{% endblock %}

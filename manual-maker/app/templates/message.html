@@ -1,2 +1,9 @@
 {% extends "base.html" %}
-{% block main %}<main class="narrow"><h1>{{ title }}</h1><p>{{ text }}</p>{% if admin %}<p><a href="/admin">運営の方はこちら</a></p>{% endif %}</main>{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/town.css">{% endblock %}
+{% block main %}{% if home %}<main class="wide"><section class="hello"><h1>作業の動画が、<span class="nb">そのまま手順書に</span></h1><p>職員が話しながら撮った動画から、初めて来る方に向けた、写真と動画つきの手順書を作ります。</p>
+{% include "_town.html" %}
+{{ ui.flow() }}
+<p class="tipline">{{ ui.i("link") }}<span>{{ text }}</span></p><p><a href="/admin">運営の方はこちら</a></p></section></main>
+{% else %}<main class="narrow"><section class="panel notice"><span class="pict">{{ ui.i("search") }}</span><h1>{{ title }}</h1><p>{{ text }}</p></section></main>{% endif %}{% endblock %}

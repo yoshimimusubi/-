@@ -1,0 +1,3 @@
+<div class="filter" id="filter"><div class="chips" role="group" aria-label="状態でしぼる"><button type="button" aria-pressed="true" data-f="">すべて<b>{{ manuals | length }}</b></button>
+{% for k, w in (('check', '確認待ち'), ('making', '作成中'), ('live', '公開中'), ('failed', '作れなかった')) %}{% set n = manuals | selectattr('group', 'equalto', k) | list | length %}{% if n %}<button type="button" aria-pressed="false" data-f="{{ k }}">{{ w }}<b>{{ n }}</b></button>{% endif %}{% endfor %}</div>
+{% if manuals | length > 5 %}<label class="find">{{ ui.i("search") }}<input type="search" id="q" aria-label="名前でさがす" placeholder="名前でさがす"></label>{% endif %}</div>

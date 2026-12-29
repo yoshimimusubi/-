@@ -1,1 +1,0 @@
-{% if m.status == 'failed' %}<span class="tag bad">作れませんでした</span>{% elif m.status != 'ready' %}<span class="tag">作成中</span>{% elif m.published_at %}<span class="tag good">公開中</span>{% else %}<span class="tag warn">確認待ち</span>{% endif %}

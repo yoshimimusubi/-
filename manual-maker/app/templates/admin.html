@@ -1,24 +1,28 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}管理 | 手順書メーカー{% endblock %}
+{% block where %}<p class="at">{{ ui.i("shield") }}運営の管理画面</p>{% endblock %}
 {% block main %}
 <main class="wide">
-<h1>管理</h1>
-<section>
-<h2>事業所の専用リンク</h2>
-<p>事業所ごとに1つ作り、メールなどで渡してください。リンクを知っている人は、その事業所の手順書を作成・編集できます。</p>
-<form method="post" action="/admin/facilities" class="inline"><label for="name">事業所名</label><input id="name" name="name" required maxlength="60"><button class="primary">リンクを作る</button></form>
-<ul class="rows">
-{% for t, f in facilities.items() %}<li><strong>{{ f.name }}</strong><a class="url" href="/f/{{ t }}">{{ base }}/f/{{ t }}</a></li>
-{% else %}<li>まだありません。上の欄に事業所名を入れて作ってください。</li>{% endfor %}
-</ul>
-</section>
-<section>
-<h2>手順書</h2>
-<ul class="rows">
-{% for m in manuals %}<li><a href="/f/{{ m.facility }}/manuals/{{ m.id }}">{{ m.draft.title if m.draft else (m.form.job or '（作成中）') }}</a><span>{{ facilities.get(m.facility, {}).get('name', '') }}</span>{% include "_state.html" %}</li>
-{% else %}<li>まだありません。</li>{% endfor %}
-</ul>
-<p class="note">動画の控えは{{ keep }}日で自動的に消えます。保存場所の空き: 約{{ '%.0f' | format(free) }}GB</p>
-</section>
+<div class="head"><h1>管理</h1><dl class="sums"><div><dt>事業所</dt><dd>{{ facilities | length }}</dd></div><div><dt>手順書</dt><dd>{{ manuals | length }}</dd></div><div><dt>公開中</dt><dd>{{ manuals | selectattr('group', 'equalto', 'live') | list | length }}</dd></div><div><dt>確認待ち</dt><dd>{{ manuals | selectattr('group', 'equalto', 'check') | list | length }}</dd></div></dl></div>
+
+<section class="panel"><h2>事業所</h2>
+<p>専用リンクを知っている人は、その事業所の手順書を作ったり直したりできます。事業所の担当の方だけに渡してください。</p>
+<form method="post" action="/admin/facilities" class="add"><div class="field"><label for="name">新しい事業所の名前</label><input id="name" name="name" required maxlength="60" placeholder="例：デイサービスひだまり"></div><button class="primary">{{ ui.i("plus") }}専用リンクを作る</button></form>
+<ul class="table facs">
+{% for x in facilities %}<li><div class="main"><b>{{ x.name }}</b>{% if x.new %}<span class="tag check">作ったばかり</span>{% endif %}<span class="sub">手順書{{ x.count }}件{% if x.live %}（公開中{{ x.live }}件）{% endif %}・{{ '最後に作った日 ' ~ x.last if x.last else 'まだ使われていません' }}</span></div>
+<p class="acts"><button type="button" class="btn small" data-copy="{{ x.url }}">{{ ui.i("link") }}リンク</button><button type="button" class="btn small" data-copy="{{ x.invite }}" data-done="案内文をコピーしました。メールなどに貼って渡せます。">{{ ui.i("text") }}案内文</button><a class="btn small" href="/f/{{ x.token }}" aria-label="{{ x.name }}のページを開く">開く{{ ui.i("next") }}</a></p></li>
+{% else %}<li class="none">まだありません。上の欄に事業所の名前を入れて、専用リンクを作ってください。</li>{% endfor %}
+</ul></section>
+
+<section class="panel"><h2>すべての手順書</h2>
+{% if manuals %}{% include "_filter.html" %}
+<ul class="table" id="list">
+{% for m in manuals %}<li data-state="{{ m.state }}" data-text="{{ m.title }} {{ m.facility }}"><a class="mini" href="{{ m.href }}" tabindex="-1" aria-hidden="true">{% if m.thumb %}<img src="{{ m.thumb }}" alt="" loading="lazy">{% else %}{{ ui.i("alert" if m.state == 'failed' else "film") }}{% endif %}</a>
+<div class="main"><a href="{{ m.href }}"><b>{{ m.title }}</b></a><span class="sub">{{ m.facility }}・{{ m.when }}</span></div>{{ ui.tag(m) }}</li>{% endfor %}
+</ul><p class="none" id="none" hidden>あてはまる手順書がありません。</p>
+{% else %}<p class="none">まだありません。</p>{% endif %}</section>
+<p class="hint">動画の控えは{{ keep }}日で自動的に消えます。保存場所の空きは約{{ '%.0f' | format(free) }}GBです。</p>
 </main>
 {% endblock %}
+{% block script %}<script src="/static/list.js"></script>{% endblock %}

@@ -1,39 +1,29 @@
 {% extends "base.html" %}
-{% block title %}{{ f.name }} | 手順書メーカー{% endblock %}
+{% import "_ui.html" as ui %}
+{% block title %}手順書 | {{ f.name }}{% endblock %}
+{% block where %}<p class="at">{{ ui.i("house") }}{{ f.name }}</p>{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/town.css">{% endblock %}
 {% block main %}
-<main class="narrow">
-<p class="who">{{ f.name }}</p>
-<h1>動画を送ると、手順書になります</h1>
-<p>いつもの作業を、声で説明しながらスマホで撮ってください。きれいに撮る必要はありません。言い間違いや電話の中断は、あとで取り除きます。</p>
-
-<form id="send" data-token="{{ token }}" data-max="{{ max_bytes }}">
-<label class="drop" id="drop" for="files"><span class="big">動画をえらぶ</span><span id="picked">いくつかに分けて撮った動画は、まとめて選べます（合計{{ minutes }}分まで）</span></label>
-<input id="files" type="file" accept="video/*" multiple class="hide">
-<label for="job">仕事の名前<small>空欄でもかまいません</small></label>
-<input id="job" maxlength="60" placeholder="例：タオルたたみ">
-<label for="ask">困ったときに声をかける人<small>名前ではなく、役割で</small></label>
-<input id="ask" maxlength="120" placeholder="例：1階の職員室にいる、緑のエプロンの職員">
-<label class="check"><input type="checkbox" id="ok" required>身体介助や、利用者さんが映る場面は撮っていません</label>
-<button class="primary full" id="go">手順書を作る</button>
-<div id="bar" class="bar" hidden><i></i></div>
-<p id="msg" role="status"></p>
-</form>
-
-<details class="tips"><summary>うまくいく撮り方</summary>
-<ul>
-<li>「まず」「次に」と声に出しながら、実際にやって見せる</li>
-<li>手元と、物の置き場所が映るようにする</li>
-<li>1つの動画で1つの仕事にする（5分くらいが目安）</li>
-<li>「こうなっていれば大丈夫」という目印を、見せながら話す（チェックポイントになります）</li>
-<li>最後に「ここまでできたら終わり」「終わったら誰に伝えるか」を話す</li>
-<li>名札、名前の書いてある物、利用者さんは映さない。映った顔は自動でぼかします</li>
-</ul></details>
-
+<main class="wide">
 {% if manuals %}
-<h2>これまでの手順書</h2>
-<ul class="rows">{% for m in manuals %}<li><a href="/f/{{ token }}/manuals/{{ m.id }}">{{ m.draft.title if m.draft else (m.form.job or '（作成中）') }}</a>{% include "_state.html" %}</li>{% endfor %}</ul>
+<div class="head"><h1>お手伝いの手順書</h1><a class="btn primary" href="/f/{{ token }}/new">{{ ui.i("plus") }}動画から新しく作る</a></div>
+{% include "_filter.html" %}
+<ul class="cards" id="list">
+{% for m in manuals %}<li data-state="{{ m.state }}" data-text="{{ m.title }}"{% if m.state == 'making' %} data-wait="{{ m.href }}/status"{% endif %}>
+<a class="cover" href="{{ m.href }}">{% if m.thumb %}<img src="{{ m.thumb }}" alt="" loading="lazy">{% else %}<span class="blank">{{ ui.i("alert" if m.state == 'failed' else "film") }}</span>{% endif %}</a>
+<div class="body"><p class="meta">{{ ui.tag(m) }}<span>{{ m.when }}</span></p><h2><a href="{{ m.href }}">{{ m.title }}</a></h2><p class="next">{{ m.note }}</p></div>
+{% if m.url %}<p class="foot"><a class="btn small" href="{{ m.url }}" target="_blank" rel="noopener">{{ ui.i("open") }}ページを見る</a><button class="btn small" type="button" data-copy="{{ m.url }}">{{ ui.i("link") }}リンクをコピー</button></p>
+{% elif m.state == 'check' %}<p class="foot"><a class="btn small primary" href="{{ m.href }}">内容を確かめる{{ ui.i("next") }}</a></p>
+{% elif m.state == 'failed' %}<p class="foot"><a class="btn small" href="{{ m.href }}">くわしく見る{{ ui.i("next") }}</a></p>{% endif %}
+</li>{% endfor %}
+</ul>
+<p class="none" id="none" hidden>あてはまる手順書がありません。</p>
+{% else %}
+<section class="hello"><h1>作業の動画が、<span class="nb">そのまま手順書に</span></h1><p>初めてお手伝いに来る方が、当日のようすを思い浮かべられるページを作ります。</p>
+<a class="btn primary big" href="/f/{{ token }}/new">{{ ui.i("plus") }}最初の手順書を作る</a>
+{% include "_town.html" %}
+{{ ui.flow() }}</section>
 {% endif %}
-<p class="note">送った動画は、手順書を作るためだけに使います。文字起こしの内容と場面写真を AI（Claude）に渡します。見つかった顔はぼかしてから渡しますが、見落とした顔を探すために、ぼけていない顔が渡ることがあります。動画の控えは{{ keep }}日で自動的に消えます。</p>
 </main>
-<script src="/static/send.js"></script>
 {% endblock %}
+{% block script %}<script src="/static/list.js"></script>{% endblock %}

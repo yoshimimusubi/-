@@ -1,0 +1,73 @@
+/* 町の助けあいの動く絵（templates/_town.html）。ひと回り 22 秒を 4 場面に分ける。
+   大きさはすべて絵の横幅が基準（cqw）。何も動かさないときの姿が、最後の場面になる */
+.town{--t:22s;margin:0;position:relative;border-radius:24px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.town .view{position:relative;aspect-ratio:16/9;overflow:hidden;container-type:inline-size;background:radial-gradient(circle at 50% 12%,#fffdf6,#fff1d2 72%)}
+.town .hill{position:absolute;left:-20%;right:-20%;top:66%;height:90%;border-radius:50%;background:radial-gradient(ellipse at 50% 0,#d9ebc4,#a9cd8c 58%);box-shadow:inset 0 1.4cqw 2.4cqw rgba(255,255,255,.75),0 -1cqw 4cqw rgba(120,150,80,.16)}
+.town .sc{position:absolute;inset:0;opacity:0}.town .s4{opacity:1}
+/* 登場するもの：--x 左右の中心、--y 足もと、--w 大きさ */
+.town .who{position:absolute;left:var(--x);bottom:var(--y);width:var(--w);translate:-50% 0;display:block}
+.town .who img{display:block;width:100%;height:auto;max-width:none}.town .who .turn{scale:-1 1}
+.town .act,.town .bob{display:block;position:relative;transform-origin:50% 100%}
+.town .who>i{position:absolute;left:4%;right:4%;bottom:-2.4%;height:0;padding-top:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(74,84,40,.42),rgba(74,84,40,.16) 62%,transparent)}
+.town .wink{position:absolute;inset:0;opacity:0}
+.town .heart,.town .gift,.town .steam,.town .rope,.town .balloon,.town .glow{position:absolute;height:auto;max-width:none}
+.town .heart{left:var(--x);top:var(--y);width:var(--w);translate:-50% -50%;filter:drop-shadow(0 .5cqw .5cqw rgba(150,60,50,.22))}
+.a-home{--x:21%;--y:20%;--w:31%}.a-tree{--x:87%;--y:21%;--w:17%}.a-cat{--x:12%;--y:8%;--w:9.5%}.a-hi,.a-go{--x:40%;--y:10%;--w:20%}.a-go{--w:18%}
+.b-care{--x:50%;--y:21%;--w:47%}.b-gran{--x:28%;--y:8%;--w:19.5%}.b-tea{--x:62%;--y:8%;--w:19.5%}
+.c-wait,.c-got{--x:31%;--y:9%;--w:23.5%}.c-got{--w:19.2%}.c-staff{--x:69%;--y:9%;--w:20%}
+.d-h1{--x:16%;--y:24%;--w:22%}.d-h2{--x:84%;--y:24%;--w:22%}.d-care{--x:50%;--y:23%;--w:36%}.d-gran{--x:27%;--y:7%;--w:12.5%}.d-me{--x:45%;--y:5%;--w:14.5%}.d-staff{--x:63%;--y:6%;--w:12%}.d-cat{--x:78%;--y:7%;--w:8.5%}
+.b-h1{--x:43%;--y:36%;--w:7%}.b-h2{--x:49%;--y:25%;--w:4.6%}.c-h1{--x:18%;--y:28%;--w:6%}.c-h2{--x:44%;--y:20%;--w:7.5%}.c-h3{--x:50%;--y:38%;--w:4.4%}.d-k1{--x:25.8%;--y:42.5%;--w:5%}.d-k2{--x:50%;--y:15%;--w:9.5%}.d-k3{--x:74.2%;--y:42.5%;--w:5%}
+.town .steam{left:53%;top:50%;width:3.6%;fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;opacity:.9;filter:drop-shadow(0 0 .4cqw rgba(150,120,80,.35))}
+.town .glow{left:50%;top:50%;width:78%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,#fff,rgba(255,255,255,0))}
+.town .gift{left:48%;top:55.5%;width:14.5%;filter:drop-shadow(0 .7cqw .8cqw rgba(110,80,50,.28));opacity:0}
+.town .balloon{left:69%;top:8.5%;translate:-50% 0;background:#fff;border-radius:99px;padding:1.6cqw 3.4cqw;font-size:max(16px,3.5cqw);line-height:1.3;font-weight:700;white-space:nowrap;color:#4a4338;box-shadow:0 .8cqw 2.4cqw rgba(110,80,50,.18),inset 0 -.5cqw .8cqw rgba(230,210,170,.4)}
+.town .balloon::after{content:"";position:absolute;left:46%;top:92%;border:1.4cqw solid transparent;border-top-color:#fff;border-bottom:0}
+.town .rope{inset:0;width:100%;height:100%;fill:none;stroke:#f7b9ab;stroke-width:13;stroke-linecap:round;stroke-dasharray:1;filter:drop-shadow(0 .4cqw .3cqw rgba(150,70,50,.28))}
+.town figcaption{display:grid;padding:16px 24px;text-align:center;border-top:1px solid var(--line)}
+.town figcaption p{grid-area:1/1;margin:0;font-size:16px;line-height:1.6;color:var(--sub);opacity:0}.town figcaption p:last-child{opacity:1}.town figcaption b{display:block;font-size:20px;line-height:1.5;color:var(--ink)}
+.town .still{position:absolute;right:12px;top:12px;width:44px;min-height:44px;padding:0;border:0;background:rgba(255,255,255,.92);color:var(--ink);border-radius:50%}.town .p2,.town.off .p1{display:none}.town.off .p2{display:inline}
+
+@media (prefers-reduced-motion:no-preference){
+/* 場面の切りかえ。--n は何番めの場面か */
+.town .sc,.town figcaption p{opacity:0;animation:tw-sc var(--t) linear calc(var(--t)/4*var(--n)) infinite backwards}
+.s1,.town p:nth-child(1){--n:0}.s2,.town p:nth-child(2){--n:1}.s3,.town p:nth-child(3){--n:2}.s4,.town p:nth-child(4){--n:3}
+@keyframes tw-sc{0%{opacity:0}2.2%,23.2%{opacity:1}25.4%,100%{opacity:0}}
+/* 場面の中の動き。はじまりは場面の頭から --s 秒後 */
+.town :is(.act,.heart,.gift,.balloon,.rope path,.steam){animation:var(--k,none) var(--t) cubic-bezier(.35,0,.3,1) calc(var(--t)/4*var(--n) + var(--s,0s)) infinite backwards}
+.town .who{animation:var(--m,none) var(--t) cubic-bezier(.45,.05,.45,.95) calc(var(--t)/4*var(--n)) infinite backwards}
+.town .bob{animation:tw-bob 1.5s ease-in-out var(--b,0s) infinite alternate}
+@keyframes tw-bob{0%{transform:scale(1.012,.985)}100%{transform:scale(.99,1.018)}}
+.town .wink{animation:tw-wink 3.4s step-end var(--b,0s) infinite}@keyframes tw-wink{0%,46%{opacity:0}47.5%{opacity:1}52%,100%{opacity:0}}
+/* 足もとの影は、出てくるものに合わせて */
+.town .who>i{animation:tw-shade var(--t) linear calc(var(--t)/4*var(--n) + var(--s,0s)) infinite backwards}@keyframes tw-shade{0%{opacity:0}2.4%,28%{opacity:1}28.1%,100%{opacity:0}}
+/* ぽんと出る／ハートが浮かぶ */
+@keyframes tw-pop{0%{transform:scale(0)}1.7%{transform:scale(.9,1.14)}2.7%{transform:scale(1.07,.93)}3.6%{transform:scale(.98,1.02)}4.4%,28%{transform:none}28.1%,100%{transform:scale(0)}}
+@keyframes tw-up{0%{transform:translateY(4cqw) scale(0)}2%{transform:translateY(0) scale(1.2)}3.2%{transform:scale(1)}7%{transform:translateY(-1.4cqw) rotate(-7deg)}11%{transform:rotate(6deg)}16%{transform:translateY(-1.4cqw) rotate(-5deg)}20%,28%{transform:none}28.1%,100%{transform:translateY(4cqw) scale(0)}}
+.town .heart{--k:tw-up}
+/* 1 家を出て、歩いていく */
+.a-home,.a-tree{--k:tw-pop}.a-tree{--s:.25s}
+.a-hi{--m:tw-hi}@keyframes tw-hi{0%,1.6%{left:27%;opacity:0;scale:.5}3.4%{left:40%;opacity:1;scale:1}9.6%{left:40%;opacity:1}9.61%,100%{left:40%;opacity:0}}
+.a-hi .act{--k:tw-wave;--s:.6s}@keyframes tw-wave{0%{transform:none}2%{transform:rotate(-5deg)}3.4%{transform:rotate(4deg)}4.8%{transform:rotate(-4deg)}6.2%{transform:rotate(3deg)}7.4%,100%{transform:none}}
+.a-go{--m:tw-go}@keyframes tw-go{0%,9.6%{left:41%;opacity:0}9.61%{left:41%;opacity:1;animation-timing-function:linear}24.6%{left:92%;opacity:1}25.5%,100%{left:94%;opacity:0}}
+.a-go .act,.a-cat .act{animation:tw-hop .56s ease-in-out infinite}@keyframes tw-hop{0%,100%{transform:rotate(-3deg) scale(1.03,.97)}25%{transform:translateY(-2.1cqw) rotate(0) scale(.98,1.03)}50%{transform:rotate(3deg) scale(1.03,.97)}75%{transform:translateY(-2.1cqw) rotate(0) scale(.98,1.03)}}
+.a-cat{--m:tw-cat}@keyframes tw-cat{0%,11%{left:12%;animation-timing-function:linear}24.6%,100%{left:72%}}.a-cat .act{animation-duration:.8s;animation-delay:2.5s}
+/* 2 お茶をどうぞ */
+.b-care{--k:tw-pop}.b-gran{--b:-.6s}.b-gran .act{--k:tw-glad;--s:2.4s}@keyframes tw-glad{0%{transform:none}1.2%{transform:scale(1.05,.94)}2.6%{transform:translateY(-1.6cqw) scale(.97,1.05)}4%{transform:scale(1.04,.96)}5.4%{transform:translateY(-.9cqw)}6.8%,100%{transform:none}}
+.b-tea{--m:tw-tea}@keyframes tw-tea{0%{left:96%}8.6%,100%{left:62%}}.b-tea .act{--k:tw-come}@keyframes tw-come{0%{transform:rotate(3deg)}1.2%{transform:translateY(-1.6cqw)}2.4%{transform:rotate(-3deg)}3.6%{transform:translateY(-1.6cqw)}4.8%{transform:rotate(3deg)}6%{transform:translateY(-1.4cqw)}7.2%{transform:rotate(-2deg)}8.6%{transform:none}10.4%{transform:rotate(-5deg)}14%{transform:rotate(-5deg)}16%,100%{transform:none}}
+.town .steam{--k:tw-steam}@keyframes tw-steam{0%,8.6%{opacity:0;transform:translateY(1.4cqw)}10.5%{opacity:.95;transform:none}13%{transform:translateY(-.6cqw)}16%{transform:none}19%{transform:translateY(-.6cqw)}23%,100%{opacity:.95;transform:none}}
+.b-h1{--s:2.7s}.b-h2{--s:3.1s}
+/* 3 ありがとう、と謝礼を手わたす */
+.c-staff .act{--k:tw-give;--s:.9s}@keyframes tw-give{0%{transform:none}1.6%{transform:rotate(-7deg)}5.6%{transform:rotate(-7deg)}7.4%{transform:rotate(1deg)}8.6%,100%{transform:none}}
+.town .balloon{--k:tw-pop;--s:.5s}
+.town .gift{opacity:1;--k:tw-gift}@keyframes tw-gift{0%,5.6%{transform:none;opacity:1}7.6%{transform:translate(-8cqw,-10cqw) rotate(-14deg) scale(1.1)}9.8%{transform:translate(-19cqw,-4cqw) rotate(-6deg) scale(.5);opacity:1}10%,100%{transform:translate(-19cqw,-4cqw) scale(.4);opacity:0}}
+.c-wait{--m:tw-wait}@keyframes tw-wait{0%,9.75%{opacity:1}9.76%,100%{opacity:0}}
+.c-got{--m:tw-got}@keyframes tw-got{0%,9.75%{opacity:0}9.76%,100%{opacity:1}}.c-got .act{--k:tw-joy;--s:2.15s}@keyframes tw-joy{0%{transform:scale(1.1,.88)}1.6%{transform:translateY(-3.4cqw) scale(.95,1.07)}3.2%{transform:scale(1.07,.93)}4.6%{transform:translateY(-1.6cqw)}6%,100%{transform:none}}
+.c-h1{--s:2.5s}.c-h2{--s:2.3s}.c-h3{--s:2.8s}
+/* 4 町がつながる */
+.d-care{--k:tw-pop}.d-h1{--k:tw-pop;--s:.2s}.d-h2{--k:tw-pop;--s:.35s}
+.town .rope path{--k:tw-rope;--s:.8s}@keyframes tw-rope{0%{stroke-dashoffset:1;opacity:0}.3%{opacity:1}6%,28%{stroke-dashoffset:0;opacity:1}28.1%,100%{stroke-dashoffset:1;opacity:0}}
+.d-k1{--s:1.2s}.d-k2{--s:1.6s}.d-k3{--s:2s}
+.d-gran .act,.d-me .act,.d-staff .act,.d-cat .act{--k:tw-pop}.d-gran{--s:1.3s;--b:-.4s}.d-me{--s:1.5s}.d-staff{--s:1.7s;--b:-.9s}.d-cat{--s:1.9s;--b:-.2s}
+}
+/* 止めたとき。上の指定より強くする */
+.town.off *{animation-play-state:paused!important}

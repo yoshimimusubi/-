@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -273,6 +274,44 @@ def test_publish_needs_checks_and_is_a_snapshot(client, made):
     assert client.get(f"{pub}/media/draft.json").status_code == client.get(f"{pub}/media/..%2F..%2Fmanual.json").status_code == 404
     client.post(url + "/unpublish")
     assert client.get(pub).status_code == 404
+
+
+def test_lists_tell_what_to_do_next(client, made):
+    """一覧と管理画面に、いまの状態が出る。公開したあとに直したら、まだ公開されていないと分かる。書かずに残した行は捨てる。"""
+    url, mid = made
+    home, seen = url.split("/manuals")[0], lambda: client.get(url + "/status").json()["changed"]
+    d = store.load(mid)["draft"]
+    assert "確認待ち</span>" in client.get(home).text and not seen()
+    d["items"].append({"name": " ", "place": ""})
+    d["staff_only"].append("")
+    assert client.put(url + "/draft", json=d).status_code == 200
+    wait(client, url)
+    d = store.load(mid)["draft"]
+    assert all(i["name"].strip() for i in d["items"]) and all(d["staff_only"])
+    assert client.post(url + "/publish", json={"checks": [True] * 3}).status_code == 200
+    pid = store.load(mid)["public_id"]
+    assert "公開中</span>" in client.get(home).text and f"/m/{pid}" in client.get(home).text and not seen()
+    assert f'property="og:image" content="http://testserver/m/{pid}/media/' in client.get(f"/m/{pid}").text and "og:image" not in client.get(url + "/preview").text
+    d["questions"][0]["done"] = True  # 質問に印をつけただけなら、見える内容は変わらない
+    client.put(url + "/draft", json=d)
+    assert not seen()
+    d["ask"] = "受付の職員"
+    client.put(url + "/draft", json=d)
+    wait(client, url)
+    assert seen() and "公開中・直しあり</span>" in client.get(home).text and "公開中・直しあり</span>" in client.get("/admin", auth=("admin", "pw")).text
+    client.post(url + "/unpublish")
+    assert not seen() and "確認待ち</span>" in client.get(home).text
+
+
+def test_moving_picture_is_on_the_pages(client, made):
+    """助けあいの動く絵が、入口・まだ何もない事業所・来る方の手順書に出る。使う画像はすべてそろっている。"""
+    empty = f"/f/{store.add_facility('できたての園')}"
+    for path in ("/", empty, made[0] + "/preview"):
+        page = client.get(path).text
+        assert 'class="town"' in page and "有償ボランティア" in page and "互助インフラ" in page
+    for src in set(re.findall(r'/static/[^"]+', page)):
+        assert client.get(src).status_code == 200, src
+    assert client.get(empty + "/new").status_code == 200 and client.get("/f/nope/new").status_code == 404
 
 
 def test_other_facility_cannot_touch(client, made):

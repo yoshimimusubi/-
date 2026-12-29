@@ -110,6 +110,15 @@ def publish(mid: str):
         update(mid, published_at=time.time())
 
 
+def changed(m: dict) -> bool:
+    """公開したあとで、見える内容を直したか。"""
+    if not m["published_at"]:
+        return False
+    pub = _read(folder(m["id"]) / "pub" / "draft.json", {})
+    seen = lambda x: ({k: v for k, v in (x.get("draft") or {}).items() if k not in ("questions", "cuts")}, x.get("media"), x.get("digest"))
+    return seen(pub) != seen(m)
+
+
 def unpublish(mid: str):
     with LOCK:
         shutil.rmtree(folder(mid) / "pub", ignore_errors=True)
