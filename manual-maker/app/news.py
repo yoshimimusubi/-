@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import config, draft
+from . import config, draft, media
 
 log = logging.getLogger("manual-maker.news")
 SITE, NOTE = "https://www.sketter.jp", "https://note.com/sketter/rss"
@@ -108,16 +108,26 @@ def numbers() -> list[dict]:
     return [{"kind": "num", "reports": a, "events": b, "url": SITE + "/events", "at": f"{datetime.now(JST):%Y-%m-%d}"}] if a and b else []
 
 
+def insta() -> list[dict]:
+    """公式 Instagram の投稿。自動では集めず、運営が data/insta.json に書いたもの（title・text・url・at）を出す。"""
+    p = config.DATA / "insta.json"
+    return [{"kind": "insta", **{k: str(x.get(k, "")) for k in ("title", "text", "url", "at")}} for x in json.loads(p.read_text("utf-8"))[:3]] if p.exists() else []
+
+
 def picture(url: str, folder: Path) -> str:
-    """記事の見出しの写真を、手元に置く。"""
+    """記事の見出しの写真を、手元に置く。人の顔が写っているものは使わず、手描きの絵にまかせる。"""
     if not url.startswith("https://assets.st-note.com/"):
         return ""
     name = hashlib.sha256(url.encode()).hexdigest()[:20] + ".jpg"
     if not (folder / name).exists():
-        from PIL import Image
         import io
+
+        import numpy as np
+        from PIL import Image
         im = Image.open(io.BytesIO(grab(url))).convert("RGB")
         im.thumbnail((800, 800))
+        if media.faces(np.asarray(im)[:, :, ::-1].copy()):
+            return ""
         folder.mkdir(parents=True, exist_ok=True)
         im.save(folder / name, quality=82)
     return name
@@ -125,7 +135,7 @@ def picture(url: str, folder: Path) -> str:
 
 def collect(folder: Path) -> dict:
     items = []
-    for f in (reports, notes, numbers):
+    for f in (reports, notes, insta, numbers):
         try:
             items += f()
         except Exception as e:  # 片方が止まっていても、もう片方は出す

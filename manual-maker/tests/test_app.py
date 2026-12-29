@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 os.environ.update(MM_DATA=tempfile.mkdtemp(), MM_ENGINE="api", MM_VOICE="off", MM_NEWS="off", MM_ADMIN_PASSWORD="pw", ANTHROPIC_API_KEY="test")
 
+import cv2
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -525,6 +526,10 @@ def test_news(monkeypatch, tmp_path):
     got = news.collect(tmp_path)["items"]
     assert [i["place"] for i in got if i["kind"] == "report"] == ["ひだまりの家", "さくら園"]
     assert got[0] == {"kind": "report", "place": "ひだまりの家", "area": "関東", "type": "デイサービス", "title": "楽しかったです", "text": LONG, "url": news.SITE + "/reports/1", "at": "2026-12-29"}
+    from skimage import data as sample
+    ok, buf = cv2.imencode(".jpg", sample.astronaut()[:, :, ::-1])
+    monkeypatch.setattr(news, "grab", lambda url: buf.tobytes())
+    assert news.picture("https://assets.st-note.com/a.jpg", tmp_path) == "" and news.picture("https://example.com/a.jpg", tmp_path) == ""  # 顔の写った写真と、よその写真は使わない
     assert (got[-1]["reports"], got[-1]["events"]) == (3665, 1969) and "かいた人" not in str(got)
     assert not news.named("利用者さんとスタッフさん、おばあさんのご家族さま") and news.named("げんたさん") and news.named("鈴木さん")
 
