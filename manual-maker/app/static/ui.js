@@ -5,9 +5,10 @@ window.icon = (n) => { const s = document.createElementNS(NS, "svg"), u = docume
 let timer;
 window.toast = (text, undo) => {
   let t = document.getElementById("toast");
-  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); if ("popover" in t) t.popover = "manual"; document.body.append(t); }
   clearTimeout(timer); t.hidden = false; t.replaceChildren(Object.assign(document.createElement("span"), { textContent: text }));
   if (undo) { const b = Object.assign(document.createElement("button"), { type: "button", onclick: () => { t.hidden = true; undo(); } }); b.append(icon("undo"), "元にもどす"); t.append(b); }
+  try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {} // 開いている小窓より上に出す。出せない端末では、ふつうに重ねる
   timer = setTimeout(() => (t.hidden = true), undo ? 8000 : 3500);
 };
 window.copy = async (text, done = "コピーしました") => { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("コピーできませんでした。文字を選んでコピーしてください。"); } };

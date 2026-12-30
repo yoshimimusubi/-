@@ -1,0 +1,67 @@
+{# 棚（はじめの画面）・作業台・アニメの画面。動きは static/studio/ の部品をまとめた studio.js、見た目は static/studio/studio.css #}
+{% macro card(name) %}<svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{ {'video': '<path d="M4 6h11v12H4zM15 10.5l5-3v9l-5-3z"/>', 'pen': '<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z"/>'}[name] | safe }}</svg>{% endmacro %}
+<div id="studio">
+<main id="v-home" class="view" hidden>
+  <section class="mat">
+    <div class="wrap">
+      <header class="top"><span class="label"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"></span><p>{{ f.name }}</p></header>
+      <div class="lead">
+        <h1 aria-label="手順書メーカー">{% for c in '手順書メーカー' %}<span aria-hidden="true">{{ c }}</span>{% endfor %}</h1>
+        <p class="catch"><span>3回教えるより、</span><span>1枚渡そう。</span></p>
+        <div class="ways">
+          <a class="way sun" href="#new">{{ card('video') }}<b>動画から作る</b><small>話しながら撮った動画を送ると、文と写真、解説の動画がそろいます</small></a>
+          <button type="button" class="way" id="by-memo">{{ card('pen') }}<b>声・メモ・写真から作る</b><small>その場で1枚にまとまります。PDFや、スマホ用の画像にもなります</small></button>
+        </div>
+        <figure id="hero">
+          <div class="screen"><canvas id="h-cv" width="1280" height="720" role="img"></canvas><button type="button" class="ic" id="h-play"></button></div>
+          <figcaption>「有償ボランティアって何？」に答えるアニメ<button type="button" class="text" id="h-use">言葉を変えて、動画にする</button></figcaption>
+        </figure>
+      </div>
+      <div id="mine" hidden>
+        <div class="shelf-h"><h2>手順書の棚</h2><div id="sift" hidden></div></div>
+        <p id="shelfmsg" role="status" hidden></p>
+        <ul class="papers grid" id="shelf"></ul>
+      </div>
+    </div>
+    <div id="samples-a"></div>
+    <canvas id="parade" aria-hidden="true"></canvas>
+  </section>
+  <section class="wrap under">
+    <div id="samples-b"></div>
+    <div class="foot">
+      <p id="where"></p>
+      <button type="button" class="text" id="restore">控えのファイルから戻す</button><input type="file" id="restorefile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+
+<main id="v-work" class="view" hidden><div id="work" data-tab="text">
+  <header class="bar">
+    <button type="button" class="ic" id="back" aria-label="前の画面へ戻る"></button>
+    <div class="name"><b id="barname"></b><span id="state" role="status"></span></div>
+    <button type="button" class="ic" id="undo" aria-label="元に戻す"></button><button type="button" class="ic" id="s-redo" aria-label="やり直す"></button>
+    <button type="button" class="go small" id="out">保存・送る</button>
+  </header>
+  <section id="side" aria-label="編集">
+    <nav class="tabs" aria-label="編集の切りかえ"><button type="button" data-tab="text">内容</button><button type="button" data-tab="look">見た目</button><button type="button" data-tab="done">仕上がり</button></nav>
+    <form id="s-text" autocomplete="off"></form>
+    <div id="look"></div>
+  </section>
+  <section id="view" aria-label="仕上がり"><button type="button" id="g-open"><canvas aria-hidden="true"></canvas><span><b>動く手順書で見る</b><small>町の人が歩きながら教えます</small></span></button><p id="note" role="status"></p><div id="pages"></div></section>
+</div></main>
+
+<main id="v-film" class="view" hidden><div id="s-movie">
+  <header class="bar">
+    <button type="button" class="ic" id="m-back" aria-label="前の画面へ戻る"></button>
+    <div class="name"><b id="m-name">助け合いのアニメ</b><span id="m-state" role="status"></span></div>
+    <button type="button" class="go small" id="m-save">保存する</button>
+  </header>
+  <form id="m-form" autocomplete="off" aria-label="言葉と色"></form>
+  <section id="m-view" aria-label="アニメ">
+    <div class="screen"><canvas id="m-cv" width="1280" height="720" role="img"></canvas></div>
+    <div class="ctl"><button type="button" class="ic" id="m-play"></button><input type="range" id="m-seek" min="0" max="39.9" step="0.1" value="0" aria-label="再生の位置"><span id="m-time"></span></div>
+  </section>
+</div></main>
+
+<dialog id="s-dlg"></dialog>
+</div>

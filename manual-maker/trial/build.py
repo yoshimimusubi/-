@@ -14,9 +14,10 @@ from jinja2 import Environment, FileSystemLoader
 
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent / "app"
+sys.path.insert(0, str(APP))
+import studio  # noqa: E402
 BUNNY = "https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz"  # 動画を端末の中で軽くする部品（MPL-2.0）
 F = {"name": "自分だけが使えるお試し版"}
-FAKE = {"title": "", "state": "", "group": "check", "href": "", "thumb": "", "when": "", "note": "", "url": "", "label": ""}
 
 env = Environment(loader=FileSystemLoader(APP / "templates"), autoescape=True)
 env.filters["tojson"] = lambda x: "null"
@@ -38,14 +39,10 @@ def part(name, **c):
 
 
 def page():
-    row = {**FAKE, "group": "check"}
-    site, listing = part("facility.html", manuals=[row])
-    listing = re.sub(r'(<ul class="cards fresh" id="list">).*?(</ul>)', r"\1\2", listing, flags=re.S)
-    listing = re.sub(r'(<div class="chips"[^>]*>).*?(</div>)', r"\1\2", listing, flags=re.S)
-    _, hello = part("facility.html", manuals=[])
-    hello = once(hello, "リンクを渡せば、だれでも見られます。", "できたページは、自分で共有するまで、ほかの人には見えません。")
+    desk = env.get_template("_studio.html").render(f=F).replace("/static/", "")
+    town = env.get_template("_town.html").render()
 
-    _, new = part("new.html", max_bytes=0, minutes=10, keep=0)
+    site, new = part("new.html", max_bytes=0, minutes=10, keep=0)
     new = once(new, '<button class="primary big" id="go">手順書を作る</button>', '<button class="primary big" id="go">動画を送る</button>')
     new = once(new, '<div class="field"><label for="job">', '<div class="field"><label for="site">事業所の名前<small>空欄でもかまいません</small></label><input id="site" maxlength="60" placeholder="例：ひだまりの家"></div>\n<div class="field"><label for="job">')
     new = once(new, "<b>動画を送っています</b><br>", '<b id="what">動画を準備しています</b><br>')
@@ -77,10 +74,14 @@ def page():
     check = re.sub(r'<button type="button" class="small quiet" id="unpub">.*?</button>', "", check)
     check = once(check, "ぼかしたい所を、写真の上でなぞって囲みます。同じ場所が動画でもぼけます。", "ぼかしたい所を、写真の上でなぞって囲みます。同じ場所が動画でもぼけます。顔は、できあがりで自動でぼかします（この画面では、まだぼけていません）。")
 
+    check = once(check, '<p class="end"><button type="button" class="quiet danger" id="del">', """<section class="panel sec" id="paper"><span class="a4" hidden><img alt=""></span><div><header><h2>紙や画像でも渡す</h2><p>見た目と色を選んで、A4のPDF、スマホ用の画像、町の人が案内する「動く手順書」にできます。英語やベトナム語などにも訳せます。</p></header><a class="btn" href="#">見た目を選ぶ</a></div></section>
+<p class="end"><button type="button" class="quiet danger" id="del">""")
+
     out = (HERE / "shell.html").read_text("utf-8")
-    out = once(out, "<!--SITE-->", site, 6)
-    for k, v in dict(ICONS=icons, LIST=listing, HELLO=hello, NEW=new, WAIT=wait, CHECK=check).items():
+    out = once(out, "<!--SITE-->", site, 3)
+    for k, v in dict(ICONS=icons, STUDIO=desk, TOWN=town, NEW=new, WAIT=wait, CHECK=check).items():
         out = once(out, f"<!--{k}-->", v)
+    out = out.replace("手順書の一覧", "手順書の棚")
     assert "/f/t" not in out and "公開" not in check.split('<dialog')[0].replace("公開の前", ""), re.findall(".{30}(?:/f/t|公開).{20}", out)
     return out
 
@@ -122,7 +123,12 @@ def main(out: Path):
         shutil.copy(HERE / n, out / n)
     for n in ("app.css", "manual.css", "town.css", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(APP / "static" / n, out / n)
-    shutil.rmtree(out / "town", ignore_errors=True)
+    (out / "studio.js").write_text(studio.bundle(), "utf-8")
+    shutil.rmtree(out / "studio", ignore_errors=True)
+    (out / "studio").mkdir()
+    for f in studio.DIR.iterdir():
+        if f.suffix != ".js" or f.stem not in studio.PARTS:
+            shutil.copy(f, out / "studio" / f.name.replace(".md", ".txt"))
     if not (out / "mediabunny.js").exists():
         with tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen(BUNNY, timeout=60).read())) as t:
             (out / "mediabunny.js").write_bytes(t.extractfile("package/dist/bundles/mediabunny.min.mjs").read())

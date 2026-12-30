@@ -67,6 +67,13 @@ python start.py --lan    # 同じ Wi-Fi のスマホからも開く
 
 Claude のページから動画を送り、Claude のセッションが同じ処理で手順書にして返す、1 人用のお試し版がある。手順は `trial/README.md`。事業所への貸し出しには使わない。
 
+お試し版には「手順書アトリエ」（`manual-studio/`）の機能も入っている。**サーバー版（`app/main.py`）には、まだつないでいない。**
+
+- **声・メモ・写真から作る** — 話した言葉やメモを、その場で手順に分ける。見た目6種類と色を選び、A4のPDF、スマホ用の縦長画像、文章で保存する。外国語版も作れる
+- **紙や画像でも渡す** — 動画から作った手順書を、同じ紙や画像に組む。写真は、顔をぼかし終えたものだけを写しとって使う。あとで動画のほうの文を直したら、紙にも入れるか聞く
+- **動く手順書・助け合いのアニメ** — 町の人が手順を案内する動画と、有償ボランティアを紹介する動画。言葉と色を変えて、mp4 で保存する
+- **手順書の棚** — 動画から作ったものも、メモから作ったものも、紙の形で1つの棚に並ぶ
+
 ## 確認
 
 ```bash
@@ -91,13 +98,14 @@ python -m pytest tests -q
 | `app/store.py` | 保存と公開 |
 | `app/news.py` | 「スケッターだより」の新着を、公式サイトと公式 note から集める |
 | `trial/` | サーバーなしで、手元の動画を送って試すページ（1 人用）と、その動かし方 |
+| `app/studio.py` `app/static/studio/` | 棚・作業台・アニメの部品。`home.js`（棚と、動画の手順書を紙にする所）のほかは `manual-studio/` の写しで、画面の行き来と色を合わせてある。`studio.py` が1つのファイルにまとめる |
 | `app/views.py` | 一覧と管理画面に出す内容（状態の札、次にすること、事業所へ送る案内文） |
 | `app/templates/` `app/static/` | 画面。職員の画面は `app.css`、来る方の手順書は `manual.css`、手描きの動く絵は `pen.js`（人・猫・道具）と `town.js`（紹介のアニメ、待つ道、行進）、待っている間の「スケッターだより」は `news.js` |
 
 スケッターのロゴ（`app/static/sketter.png`、`icon.png`）は、プラスロボ社の公式ロゴ（Google ドライブの `Sketter_logo_20191227`）。色と形は変えずに使う。ほかの団体向けに使うときは差し替える。
 
 書体は Zen Maru Gothic（SIL Open Font License、`app/fonts/OFL.txt`）。文節での改行は BudouX（Apache-2.0）。顔の検出は deface（MIT）の CenterFace。
-画面の線の絵は Lucide（ISC License、`app/static/icons-LICENSE.txt`）。
+画面の線の絵は Lucide（ISC License、`app/static/icons-LICENSE.txt`）。紙面の立体の絵、動画の書き出し、紙面の書体の出どころは `app/static/studio/LICENSES.md`。
 見出しの手書き文字は Yusei Magic（SIL Open Font License）。画面では Google Fonts から読み込む。
 動く絵の人・猫・町は、このツールのためにプログラムで描いた架空のもの。写真や、ほかの人の絵は使っていない。
 待っている間の「スケッターだより」は、公式サイトの体験レポートと公式 note の新着を 6 時間ごとに集め、短く引いて、もとのページへ案内する。書いた人の名前と、顔の写った写真は出さない。Instagram は自動では集めない。流したい公式の投稿があれば `data/insta.json` に `[{"title": "", "text": "", "url": "https://www.instagram.com/p/…", "at": "2026-12-29"}]` の形で書く。止めるときは `MM_NEWS=off`。貸し出す前に、記事と写真をここで使ってよいか、プラスロボ社に確かめる。

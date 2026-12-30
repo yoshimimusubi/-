@@ -10,7 +10,8 @@
 
 - ページは `app/` のひな形をそのまま使い、サーバーとのやりとりだけを差し替えたもの（`build.py`）
 - 30MB を超える動画と、iPhone の形式（.mov）は、送る人の端末の中で mp4 に直し、分けて送る（`shrink.js`。[Mediabunny](https://mediabunny.dev/)・MPL-2.0）
-- 手順書を作るのは、本番と同じ `app/pipeline.py`。Claude のセッションが `worker.py` で動かす。**そのセッションがないと進まない**
+- 「声・メモ・写真から作る」と、紙・画像・アニメの保存は、ページの中だけで終わる。セッションがなくても使える
+- 動画から手順書を作るのは、本番と同じ `app/pipeline.py`。Claude のセッションが `worker.py` で動かす。**そのセッションがないと進まない**
 
 ## 保存場所の中身
 
@@ -22,6 +23,8 @@
 | `asks/<id>` | 頼みごと。通し番号 `n` と `kind`（make / answers / remake / page） |
 | `edits/<id>` | 画面で直した内容。`base` が `results` の `rev` と同じときだけ有効 |
 | `results/<id>` | `now`（いま処理中の番号）`stage` `p`、終わったら `done`・下書き・ファイルの番号 `files`・ページの `url` |
+| `manuals/<id>` | 声やメモから作った手順書と、動画の手順書を紙にしたもの（`job-<受付番号>`）。ページだけが読み書きする |
+| `settings/film` | 助け合いのアニメの言葉と色。ページだけが読み書きする |
 | `news/now` | 待っている画面で流す「スケッターだより」の新着。Claude が書く |
 
 `asks.n` が `results.done` より大きければ、まだ応えていない頼みごと。
@@ -46,4 +49,4 @@ source trial/setup.sh $DATA   # 部品をそろえて、$W を使えるように
 7. **新着を入れ替える** `$W news 出力先` でスケッター公式の新しい体験レポートと記事を集め、`news.json` を `news/now` に `set` する。写真が並んだら、先に `upload_asset` で送り、番号を付けてもう一度。頼みごとに応えるたびに、作りはじめる前に行う（6 時間以内に入れ替えていれば飛ばす）
 8. 知らせのスレッドに、終わったことを短く返す
 
-ページを直したら `python trial/build.py 出力先` で組み立て、`publish_files` で載せる。必要な機能は `assets`・`db`（読み書きは admin だけ）・`comments`。
+ページを直したら `python trial/build.py 出力先` で組み立て、`publish_files` で載せる。必要な機能は `assets`・`db`（読み書きは admin だけ）・`comments`・`sample`（画像も渡す）・`dictation`・`downloads`。あとの3つは、メモからの下書き・声の入力・保存に使う。使えない場所では、そのボタンが出ないだけで、ほかは動く。機能を足すときは、ページより先に宣言を直す。

@@ -4,10 +4,10 @@ const el = (tag, p = {}, ...k) => { const e = Object.assign(document.createEleme
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), svg = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const size = (b) => Math.max(1, Math.round(b / 1e6)) + "MB", mmss = (t) => `${Math.floor(t / 60)}分${String(Math.floor(t % 60)).padStart(2, "0")}秒`, blob = (id) => "/_blob/" + id;
 const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-const NAMES = ["load", "list", "hello", "new", "wait", "stop", "check", "manual"], MINUTES = 10, CREDIT = "VOICEVOX:冥鳴ひまり";
-let db, assets, comments, kids = {}, view = "", at = "", run = 0;
+const NAMES = ["home", "work", "film", "new", "wait", "stop", "check", "manual"], MINUTES = 10, CREDIT = "VOICEVOX:冥鳴ひまり";
+let db, assets, comments, studio, kids = {}, view = "home", at = "", run = 0;
 let news = null; // スケッターだより
-const got = { jobs: null, asks: null, results: null }; // // 受付・頼みごと・できたもの。どれも 手順書の番号 → 中身
+const got = { jobs: null, asks: null, results: null }; // 受付・頼みごと・できたもの。どれも 手順書の番号 → 中身
 const cache = {}; // 確かめている途中の中身
 
 // --- 頼む。頼みごとを書いてから、Claude に知らせる ---
@@ -61,26 +61,19 @@ const stale = (id) => { const r = got.results[id], S = cache[id]?.S; return !!r.
 // --- 一覧 ---
 const LABEL = { check: "確認待ち", making: "作成中", live: "ページあり", stale: "ページあり・直しあり", failed: "作れなかった", half: "送りかけ", sending: "送っています", ready2ask: "これから作る" };
 const GROUP = { stale: "live", half: "failed", sending: "making", ready2ask: "check" }, TAG = { half: "failed", sending: "making", ready2ask: "check" };
-const day = (t) => { const d = new Date(t); return (d.getFullYear() === new Date().getFullYear() ? "" : d.getFullYear() + "年") + `${d.getMonth() + 1}月${d.getDate()}日`; };
-let filter = "";
-const list = () => {
-  const v = $("v-list"), ids = Object.keys(got.jobs).sort((a, b) => got.jobs[b].created - got.jobs[a].created), q = v.querySelector("#q")?.value || "";
-  if (!v.children.length) { v.replaceChildren(...copyOf("list")); TOWN.start(v); setTimeout(() => v.querySelector("#list").classList.remove("fresh"), 1000); }
-  const rows = ids.map((id) => {
-    const j = got.jobs[id], r = got.results[id], s = state(id), left = r?.draft ? r.draft.questions.filter((x) => !x.done).length : 0, first = r?.draft && r.files[r.media[r.draft.steps[0].id] + ".jpg"];
-    const note = { check: left ? `答えてほしいことが${left}件あります。` : "内容を確かめて、手順書のページを作ってください。", making: "画面を閉じても大丈夫です。", live: "ページの「共有」で、見られる人を選べます。", stale: "直した内容は、まだページに入っていません。", failed: r?.error || "もう一度作れます。", half: "動画が最後まで届いていません。", sending: "この画面を開いたままにしてください。", ready2ask: "動画は届いています。" }[s];
-    return { s, g: GROUP[s] || s, title: r?.draft?.title || j.job || "新しい手順書", html: (t) => `<li data-state="${s}"><a class="cover" href="#j-${esc(id)}">${first ? `<img src="${esc(blob(first))}" alt="" loading="lazy">` : `<span class="blank">${svg(s === "failed" || s === "half" ? "alert" : "film")}</span>`}</a>
-<div class="body"><p class="meta"><span class="tag ${TAG[s] || s}">${LABEL[s]}</span><span>${day(j.created)}</span></p><h2><a href="#j-${esc(id)}">${esc(t)}</a></h2><p class="next">${esc(note)}</p></div>
-${s === "live" || s === "stale" ? `<p class="foot"><a class="btn small" href="${esc(r.url)}" target="_blank" rel="noopener">${svg("open")}ページを見る</a><button class="btn small" type="button" data-copy="${esc(r.url)}">${svg("link")}リンクをコピー</button></p>` : s === "check" ? `<p class="foot"><a class="btn small primary" href="#j-${esc(id)}">内容を確かめる${svg("next")}</a></p>` : ""}</li>` };
-  });
-  const n = (g) => rows.filter((r) => r.g === g).length;
-  if (filter && !n(filter)) filter = "";
-  v.querySelector(".chips").innerHTML = [["", "すべて", rows.length], ["check", "確認待ち", n("check")], ["making", "作成中", n("making")], ["live", "ページあり", n("live")], ["failed", "作れなかった", n("failed")]].filter(([k, , c]) => !k || c).map(([k, w, c]) => `<button type="button" aria-pressed="${k === filter}" data-f="${k}">${w}<b>${c}</b></button>`).join("");
-  const shown = rows.filter((r) => (!filter || r.g === filter) && r.title.toLowerCase().includes(q.trim().toLowerCase()));
-  v.querySelector("#list").innerHTML = shown.map((r) => r.html(r.title)).join(""); v.querySelector("#none").hidden = !!shown.length;
-  v.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { filter = b.dataset.f; list(); v.querySelector(`[data-f="${filter}"]`).focus(); }));
-  const box = v.querySelector("#q"); if (box) box.oninput = list;
-};
+const ready = () => !!(got.jobs && got.asks && got.results);
+/** 棚に並べる、動画から作った手順書。まだ読めていないあいだは null */
+const jobs = () => ready() ? Object.keys(got.jobs).map((id) => {
+  const j = got.jobs[id], r = got.results[id], s = state(id), left = r?.draft ? r.draft.questions.filter((x) => !x.done).length : 0, first = r?.draft && r.files[r.media[r.draft.steps[0].id] + ".jpg"];
+  const note = { check: left ? `質問${left}件` : "", stale: "", half: "" }[s] || "";
+  return { id, at: j.created, title: r?.draft?.title || j.job || "新しい手順書", group: GROUP[s] || s, tag: TAG[s] || s, label: LABEL[s], note, url: r?.url || "", rev: r?.rev, draft: r?.draft || null, facility: j.facility, cover: first ? blob(first) : "", photo: photoOf(id) };
+}) : null;
+/** できあがりの写真の番号。写真やぼかしを直したあとは、動画を作り直すまで使わない（隠したい物が写っているかもしれない） */
+const photoOf = (id) => (s) => { const r = got.results[id], was = r.draft.steps.find((x) => x.id === s.id); return (was && look(was) === look(s) && r.files[r.media[s.id] + ".jpg"]) || ""; };
+const job = async (id) => { if (!got.results[id]?.draft) return null; const { S } = await load(id); return { id, draft: S.draft, facility: got.jobs[id].facility, photo: photoOf(id) }; };
+// 棚を開いているあいだにできあがったら、知らせる
+const last = {};
+const news1 = () => { for (const id of Object.keys(got.jobs)) { const s = state(id); if (last[id] === "making" && s !== "making" && view === "home") { if (s === "failed") toast("手順書を作れませんでした"); else { studio.Stage.cheer(); toast(`「${got.results[id].draft.title}」ができあがりました`); } } last[id] = s; } };
 
 // --- 送る ---
 let uploading = null, keep = null; // keep は、途中で切れたときに続きから送るための控え
@@ -160,6 +153,7 @@ addEventListener("beforeunload", (e) => uploading && e.preventDefault());
 const drop1 = async (id) => {
   const j = got.jobs[id], r = got.results[id], all = [...(j?.parts || []).map((p) => p.id), ...Object.values(r?.files || {})];
   for (const a of new Set(all)) for (let t = 0; ; t++) { try { await assets.delete(a); break; } catch (e) { if (e?.code !== "rate_limited" || t > 4) { if (e?.code === "invalid_request") break; throw new Error(says(e)); } await sleep(2000); } }
+  await studio.dropJob(id);
   for (const c of ["asks", "edits", "results", "jobs"]) await db.doc(`${c}/${id}`).delete();
   delete cache[id];
 };
@@ -251,6 +245,8 @@ const shots = async (id) => { // 選び直した写真を、この端末の中�
     S.media = { ...S.media, [s.id]: k };
   }
 };
+/** 紙にしたときの、小さな見本 */
+const mini = (id) => { const src = studio.paperOf(id), b = view === "check" && at === id && $("v-check").querySelector("#paper .a4"); if (b) { b.hidden = !src; if (src) b.firstChild.src = src; } };
 const check = async (id) => {
   const mine = ++run, c = await load(id);
   if (mine !== run) return;
@@ -268,6 +264,8 @@ const check = async (id) => {
   v.querySelector("[data-back]").onclick = async () => { await flush().catch(() => {}); location.hash = "list"; };
   v.querySelector("#redo button").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await flush(); await want(id, "remake"); } catch (x) { toast(x.message); b.disabled = false; } };
   if (S.url) { const u = v.querySelector("#done .url"); u.href = u.textContent = S.url; v.querySelector("#done [data-copy]").dataset.copy = S.url; v.querySelector("#done img").src = r.qr; }
+  const open = v.querySelector("#paper a"); open.href = "#d-job-" + id; mini(id); studio.home();
+  open.onclick = async (e) => { e.preventDefault(); await flush().catch(() => {}); location.hash = "d-job-" + id; };
   v.dataset.k = id + "/" + r.rev; redo();
   if (r.error) toast(r.error);
 };
@@ -287,7 +285,7 @@ const manual = async (id) => {
 <section><h2>手順</h2><ol class="steps">${li(d.steps, (s, i) => { const k = S.media[s.id], j = k ? src(k + ".jpg") : "", c = r.media[s.id]; return `<li><div class="pic">${c ? `<video src="${esc(src(c + ".mp4"))}" poster="${esc(j)}" muted loop playsinline preload="none"></video><button type="button" aria-label="${esc(s.title)}を動画で見る"><span>動きを見る</span></button>` : `<video poster="${esc(j)}" preload="none"></video>`}</div>
 <div class="say"><span class="no">${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>${when(s.checks.length, `<div class="point"><b>チェックポイント</b><ul>${li(s.checks, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}${when(s.caution, `<p class="care">${esc(s.caution)}</p>`)}</div></li>`; })}</ol></section>
 <section class="ends">${when(d.done_when, `<div class="fin"><h2>ここまでできたら終わり</h2><p>${esc(d.done_when)}</p></div>`)}${when(d.ask, `<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>${esc(d.ask)}</p></div>`)}${when(d.staff_only.length, `<div class="staff"><h2>職員にまかせること</h2><ul>${li(d.staff_only, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}</section>
-<section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>${kids.hello.querySelector(".town").outerHTML}</section>
+<section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>${$("town").innerHTML}</section>
 <footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。${when(S.made?.voice, `<br>解説動画の声　${CREDIT}`)}</p></footer></main>`;
   TOWN.start($("v-manual"));
   $("v-manual").querySelectorAll(".steps .pic").forEach((p) => {
@@ -307,46 +305,56 @@ const stopped = (id, s) => {
 
 // --- 画面の切りかえ ---
 const copyOf = (n) => [...kids[n].cloneNode(true).childNodes];
+const DESK = ["home", "work", "film"]; // 棚・作業台・アニメ。studio.js が受けもつ
 const show = (n, id = "") => {
-  const moved = view !== n || at !== id; view = n; at = id;
-  if (moved) { run++; document.querySelectorAll("video").forEach((v) => v.pause()); document.querySelectorAll("dialog[open]").forEach((d) => d.close()); }
+  const moved = view !== n || at !== id, was = view; view = n; at = id;
+  if (moved) { run++; document.querySelectorAll("video").forEach((v) => v.pause()); document.querySelectorAll("dialog[open]").forEach((d) => d.id !== "s-dlg" && d.close()); }
+  if (was === "film" && n !== "film") studio.leaveMovie();
+  if ((was === "work" || was === "film") && n !== "work" && n !== "film") studio.leaveDoc();
   NAMES.forEach((x) => ($("v-" + x).hidden = x !== n));
-  $("css-staff").media = n === "manual" ? "not all" : "all"; $("css-guest").media = n === "manual" ? "all" : "not all"; // 来る方の手順書だけ、見た目の決まりが別
+  const css = DESK.includes(n) ? "desk" : n === "manual" ? "guest" : "staff"; for (const c of ["desk", "guest", "staff"]) $("css-" + c).media = c === css ? "all" : "not all"; // 見た目の決まりは3つ。いつも1つだけを使う
   if (moved) scrollTo(0, 0);
   return moved;
 };
 const route = () => {
-  if (!got.jobs || !got.asks || !got.results) return;
-  const h = location.hash.slice(1), [k, id] = [h.slice(0, 2), h.slice(2)];
-  if (h === "new") { if (show("new")) if (!uploading) newPage(); return; }
-  if ((k === "j-" || k === "m-") && got.jobs[id]) {
-    const s = state(id);
-    if (s === "making") { show("wait", id); return wait(); }
-    if (s === "failed" || s === "half" || s === "ready2ask" || s === "sending") { show("stop", id); return stopped(id, s); }
-    if (told === id) { told = null; if (!got.results[id].error) { TOWN.cheer(); toast("できあがりました！"); } }
-    if (k === "m-") { if (show("manual", id)) manual(id); return; }
-    if (show("check", id) || $("v-check").dataset.k !== id + "/" + got.results[id].rev) check(id);
-    return;
+  const h = location.hash.slice(1), k = h.slice(0, 2), id = h.slice(2);
+  if (h === "film") { if (!studio.film) return studio.openMovie(); show("film"); return; }
+  if ((k === "d-" || k === "g-") && studio.ready && (!id.startsWith("job-") || ready())) {
+    if (studio.doc?.id === id && k === "g-") { if (!studio.film) return studio.openGuide(); show("film", id); return; }
+    if (studio.doc?.id === id || (id.startsWith("job-") && got.jobs[id.slice(4)])) { show("work", id); studio.openId(id); return; }
+    if (studio.openId(id)) return;
   }
-  show(Object.keys(got.jobs).length ? "list" : "hello"); if (view === "list") list(); else if (!$("v-hello").children.length) { $("v-hello").replaceChildren(...copyOf("hello")); TOWN.start($("v-hello")); }
+  if (ready()) {
+    if (h === "new") { if (show("new")) if (!uploading) newPage(); return; }
+    if ((k === "j-" || k === "m-") && got.jobs[id]) {
+      const s = state(id);
+      if (s === "making") { show("wait", id); return wait(); }
+      if (s === "failed" || s === "half" || s === "ready2ask" || s === "sending") { show("stop", id); return stopped(id, s); }
+      if (told === id) { told = null; if (!got.results[id].error) { TOWN.cheer(); toast("できあがりました！"); } }
+      if (k === "m-") { if (show("manual", id)) manual(id); return; }
+      if (show("check", id) || $("v-check").dataset.k !== id + "/" + got.results[id].rev) check(id);
+      return;
+    }
+  }
+  show("home"); studio.home();
 };
 
 const boot = async () => {
-  for (const n of ["list", "hello", "new", "wait", "check"]) { kids[n] = $("v-" + n).cloneNode(true); $("v-" + n).replaceChildren(); }
-  const c = window.claude, no = (t) => ($("load").textContent = t);
-  if (!c?.use) return no("この画面は、claude.ai で開いてください。");
+  for (const n of ["new", "wait", "check"]) { kids[n] = $("v-" + n).cloneNode(true); $("v-" + n).replaceChildren(); }
+  const c = window.claude, host = { base: "studio/", get: store.get, set: store.set, trouble: "", view: () => view, jobs, job, go: (h) => { if (location.hash.slice(1) !== h) location.hash = h; route(); }, changed: () => studio && route(), drawn: (id) => mini(id) }, no = (t) => { host.trouble = t; studio.home(); };
+  studio = STUDIO(host); show("home"); studio.begin();
+  addEventListener("hashchange", route);
+  if (!c?.use) return no("動画から作るには、このページを claude.ai で開いてください。");
   const late = setTimeout(() => no("つながりにくいようです。電波のよい所で、少し待ってください。"), 10000);
   [db, assets] = await Promise.all([c.use("db"), c.use("assets")]);
-  if (!db || !assets) { clearTimeout(late); return no("この画面は、作った人だけが使えます。"); }
+  if (!db || !assets) { clearTimeout(late); return no("動画から作れるのは、このページを作った人だけです。"); }
   db.collection("news").onSnapshot((s) => { const d = s.docs.find((x) => x.id === "now")?.data(); if (d || !s.metadata.fromCache) { news = d || { at: 0, items: [] }; tayori(); } }, () => { news ||= { at: 0, items: [] }; tayori(); });
   c.use("comments").then((x) => { comments = x; });
-  addEventListener("hashchange", route);
   for (const n of Object.keys(got)) db.collection(n).onSnapshot((s) => {
     if (!got[n] && s.metadata.fromCache && s.empty) return; // まだ確かめられていない「空」は信じない
     got[n] = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
-    if (got.jobs && got.asks && got.results) clearTimeout(late);
-    route();
-  }, (e) => { clearTimeout(late); console.warn(n, e?.code); if (got.jobs && view !== "load") toast("つながりが切れました。ページを読み込みなおしてください。"); else no("読み込めませんでした。ページを開きなおしてください。"); });
+    if (ready()) { clearTimeout(late); host.trouble = ""; news1(); route(); }
+  }, (e) => { clearTimeout(late); console.warn(n, e?.code); if (got.jobs && view !== "home") toast("つながりが切れました。ページを読み込みなおしてください。"); else no("棚を読みこめませんでした。ページを開きなおしてください。"); });
 };
 boot();
 }
