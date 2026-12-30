@@ -335,6 +335,21 @@ def test_rejects_non_video(client):
     assert client.post(f"{base}/{mid}/start").status_code == 409
 
 
+def test_answer_is_used_even_if_ticked_first(monkeypatch):
+    """答えを書いてから「確認ずみ」にしても、書き入れる。同じ答えを 2 回は書き入れない。"""
+    asked = []
+    monkeypatch.setattr(draft, "ask", lambda system, schema, content: asked.append(content[0]["text"]) or {"steps": []})
+    q = {"kind": "missing", "text": "どの猫ですか", "at": -1, "done": True, "answer": "くろねこ", "used": ""}
+    d = {k: "" for k in ("lead", "scope", "minutes", "items", "done_when", "staff_only", "ask")} | {"steps": []}
+    new = draft.apply_answers(d | {"questions": [q, q | {"text": "写ってよいですか", "answer": ""}]})
+    assert "くろねこ" in asked[0] and "写ってよいですか" not in asked[0]
+    assert new["questions"][0]["used"] == "くろねこ" and draft.unread(new) == []
+    new["questions"][0]["answer"] = "しろねこ"
+    assert len(draft.unread(new)) == 1
+    old = {k: v for k, v in q.items() if k != "used"}  # used のない古い下書き
+    assert draft.unread({"questions": [old]}) == [] and len(draft.unread({"questions": [old | {"done": False}]})) == 1
+
+
 def test_warnings():
     d = {"steps": [{"title": "着替えの手伝い", "text": "鈴木さんに渡します"}], "scope": "利用者さんの部屋", "ask": "", "questions": []}
     w = "".join(draft.warnings(d))

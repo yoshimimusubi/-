@@ -112,7 +112,7 @@ def redo(job_file, result_file, edits_file, *flags):
         e = {k: r[k] for k in ("draft", "blur", "sound")}
     m, dur = store.load(mid), store.load(mid)["video"]["duration"]
     new = main.tidy(draft.Draft.model_validate(e["draft"]).model_dump(), dur)
-    if "--answers" in flags and any(q["answer"].strip() and not q["done"] for q in new["questions"]):
+    if "--answers" in flags and draft.unread(new):
         print("     drafting", flush=True)
         new = draft.apply_answers(new)
         new["yomi"] = voice.check(movie.narration(new), new.get("yomi", []))

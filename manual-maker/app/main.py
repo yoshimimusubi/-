@@ -256,7 +256,7 @@ _answering = threading.Lock()
 def answers(token: str, mid: str):
     """職員の答えを AI が手順書に書き入れる。"""
     m = own(token, mid)
-    if not any(q["answer"].strip() and not q["done"] for q in m["draft"]["questions"]):
+    if not draft.unread(m["draft"]):
         raise HTTPException(409, "答えを1つ以上書いてください。")
     with _answering:
         try:

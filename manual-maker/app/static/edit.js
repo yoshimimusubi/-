@@ -108,14 +108,16 @@ $("add").hidden = S.videoDeleted;
 
 // --- 答えてほしいこと ---
 const KIND = { missing: "足りない情報", privacy: "個人情報", not_allowed: "お願いできない仕事", unclear: "聞き取りにくい所" }, asks = (q) => q.kind === "missing" || q.kind === "unclear";
+// まだ文に書き入れていない答え。先に「確認ずみ」にしても、書いてあれば拾う（app/draft.py の unread と同じ決まり）
+const unread = (q) => !!q.answer.trim() && (q.used == null ? !q.done : q.answer.trim() !== q.used.trim());
 const questions = () => {
-  const left = D.questions.filter((q) => !q.done);
-  $("ask").classList.toggle("clear", !left.length);
-  $("askp").replaceChildren(...(left.length ? [el("b", { className: "count", textContent: `あと${left.length}件` }), "　動画だけでは分からなかった点です。答えを書いてボタンを押すと、文に書き入れます。"] : [D.questions.length ? "すべて確認ずみです。" : "ありません。動画の説明だけで、手順書ができました。"]));
-  $("answer").hidden = !left.some(asks);
+  const left = D.questions.filter((q) => !q.done), wait = D.questions.some(unread);
+  $("ask").classList.toggle("clear", !left.length && !wait);
+  $("askp").replaceChildren(...(left.length ? [el("b", { className: "count", textContent: `あと${left.length}件` }), "　動画だけでは分からなかった点です。答えを書いてボタンを押すと、文に書き入れます。"] : [wait ? "書いた答えが、まだ文に入っていません。下のボタンを押すと、書き入れます。" : D.questions.length ? "すべて確認ずみです。" : "ありません。動画の説明だけで、手順書ができました。"]));
+  $("answer").hidden = !wait && !left.some(asks);
   $("qs").replaceChildren(...D.questions.map((q) => {
     const row = el("div", { className: "q" + (q.done ? " done" : "") }, el("span", { className: "kind", textContent: KIND[q.kind] || "確認" }), el("p", { textContent: q.text }));
-    if (asks(q) && !q.done) { const i = el("input", { value: q.answer, ariaLabel: "答え：" + q.text, placeholder: "答え（分からなければ空欄のまま）" }); i.oninput = () => { q.answer = i.value; save(); }; row.append(i); }
+    if (asks(q) && (!q.done || unread(q))) { const i = el("input", { value: q.answer, ariaLabel: "答え：" + q.text, placeholder: "答え（分からなければ空欄のまま）" }); i.oninput = () => { q.answer = i.value; save(); }; row.append(i); }
     const c = el("input", { type: "checkbox", checked: q.done });
     c.onchange = () => { q.done = c.checked; save(); questions(); state(); };
     row.append(el("div", { className: "row" }, el("label", { className: "check" }, c, "確認ずみにする"), ...(q.at >= 0 && !S.videoDeleted ? [btn("btn", "play", `動画の${mmss(q.at)}を見る`, () => peek(q.at - 1))] : [])));
@@ -126,7 +128,7 @@ const peek = (t) => { const v = $("peekv"); if (!v.getAttribute("src")) v.src = 
 $("peek").addEventListener("close", () => $("peekv").pause());
 $("answer").onclick = async () => {
   const b = $("answer"), m = $("amsg");
-  if (!D.questions.some((q) => !q.done && q.answer.trim())) { m.textContent = "先に、答えを1つ以上書いてください。"; return; }
+  if (!D.questions.some(unread)) { m.textContent = "先に、答えを1つ以上書いてください。"; return; }
   b.disabled = true; m.textContent = "書き入れています…（1分ほどかかります）";
   try {
     dirty = true; await flush();

@@ -228,7 +228,7 @@ def shape(d: dict, frames, form, duration) -> dict:
     return {"title": form.get("job") or d["title"], "lead": d["lead"], "scope": d["scope"], "minutes": max(0, d["minutes"]),
             "items": d["items"], "steps": steps, "done_when": d["done_when"], "staff_only": d["staff_only"],
             "ask": form.get("ask", ""),
-            "questions": [{**q, "done": False, "answer": ""} for q in d["questions"]], "cuts": d["cuts"]}
+            "questions": [{**q, "done": False, "answer": "", "used": ""} for q in d["questions"]], "cuts": d["cuts"]}
 
 
 def clean_checks(xs) -> list[str]:
@@ -281,6 +281,7 @@ class SavedQuestion(M):
     at: float
     done: bool
     answer: str = Field("", max_length=400)
+    used: str | None = Field(None, max_length=400)  # 文に書き入れたときの答え
 
 
 class Yomi(M):
@@ -354,8 +355,13 @@ REVISE = SYSTEM.split("# 質問の数")[0] + """# 今回の作業
 - 答えが「なし」「大丈夫」などで、書き足すことがなければ何も変えない"""
 
 
+def unread(d: dict) -> list[dict]:
+    """まだ文に書き入れていない答え。「確認ずみ」の印だけ先に付いていても、書いてあれば拾う（used のない古い下書きは、印で見分ける）。"""
+    return [q for q in d["questions"] if (a := q["answer"].strip()) and (not q["done"] if q.get("used") is None else a != q["used"].strip())]
+
+
 def apply_answers(d: dict) -> dict:
-    qa = [q for q in d["questions"] if q["answer"].strip() and not q["done"]]
+    qa = unread(d)
     now = {k: d[k] for k in ("lead", "scope", "minutes", "items", "done_when", "staff_only", "ask")}
     now["steps"] = [{"checks": [], **{k: v for k, v in s.items() if k in TextStep.model_fields}} for s in d["steps"]]
     text = ("<手順書>\n" + json.dumps(now, ensure_ascii=False, indent=1) + "\n</手順書>\n\n<職員の答え>\n"
@@ -365,7 +371,7 @@ def apply_answers(d: dict) -> dict:
     for s in new.values():
         s["checks"] = clean_checks(s["checks"])
     steps = [{**s, **new[s["id"]]} if s["id"] in new else s for s in d["steps"]]
-    return {**d, **r, "steps": steps, "questions": [{**q, "done": q["done"] or q in qa} for q in d["questions"]]}
+    return {**d, **r, "steps": steps, "questions": [{**q, "done": True, "used": q["answer"]} if q in qa else q for q in d["questions"]]}
 
 
 def markdown(d: dict, url: str) -> str:
