@@ -77,7 +77,7 @@ function shelfRows() {
   const ds = Store.rows.filter(r => !r.id.startsWith(JOB) || !js.some(j => JOB + j.key === r.id)).map(r => ({ key: r.id, to: 'd-' + r.id, at: r.updated, title: r.title || '名前のない手順書', group: 'paper', sub: '', src: jpg(r.thumb) }));
   return [...js, ...ds].sort((a, b) => b.at - a.at);
 }
-const sheet = r => `<li data-id="${esc(r.key)}"><a href="#${esc(r.to)}"><span class="sheet${r.photo ? ' snap' : ''}">${r.busy ? '<canvas data-busy aria-hidden="true"></canvas>' : r.src ? `<img src="${esc(r.src)}" alt="">` : r.photo ? `<img src="${esc(r.photo)}" alt="">` : r.bad ? ic('bang') : ''}</span>${r.label ? `<i class="tag ${esc(r.tag)}">${esc(r.label)}</i>` : ''}<b>${esc(r.title)}</b><small>${esc([dayOf(r.at), r.sub].filter(Boolean).join('・'))}</small></a>${r.url ? `<a class="text" href="${esc(r.url)}" target="_blank" rel="noopener">ページを見る</a>` : ''}</li>`;
+const sheet = r => `<li data-id="${esc(r.key)}"><a href="#${esc(r.to)}"><span class="sheet${r.photo ? ' snap' : ''}">${r.busy ? '<canvas data-busy aria-hidden="true"></canvas>' : r.src ? `<img src="${esc(r.src)}" alt="">` : r.photo ? `<img src="${esc(r.photo)}" alt="">` : r.bad ? ic('bang') : ''}</span><span class="t">${r.label ? `<i class="tag ${esc(r.tag)}">${esc(r.label)}</i>` : ''}<b>${esc(r.title)}</b><small>${[dayOf(r.at), r.sub].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join('')}</small></span></a>${r.url ? `<a class="text" href="${esc(r.url)}" target="_blank" rel="noopener">ページを見る</a>` : ''}</li>`;
 /** はじめの画面を、いまの中身に合わせる。変わっていなければ何もしない */
 function home() {
   const all = shelfRows(), wait = mode === 'wait' || HOST.jobs() === null, had = +HOST.get('mm-shelf') || 0, has = all.length > 0 || wait && had > 0, at = has ? 'b' : 'a';
@@ -107,7 +107,6 @@ function begin() {
   AI.ready.then(() => { if (D) drawForm(); if (dlg.open && $('#blank') && AI.on) startNew(); });
   startFilm(); Stage.parade($('#parade')); Stage.walker($('#g-open canvas'), () => D && D.guide && GUIDE.WHO[D.guide.who] ? D.guide.who : 'sato'); $('#g-open').onclick = openGuide;
   Store.watch((rows, m) => { mode = m; home(); HOST.changed(); }); // その場で一度呼ばれるので、画面の用意ができてから
-  document.body.classList.add('hello'); setTimeout(() => document.body.classList.remove('hello'), 2600);
   const hot = self.claude && claude.hot, start = s => { if (s && s.memo) memo = s.memo; if (s && s.doc) try { openDoc(parse(s.doc), s.tab || 'text', true); } catch { /* 棚から開ける */ } if (s && s.movie) s.movie === 'guide' ? D && openGuide() : openMovie(); };
   if (hot && hot.snapshot) hot.snapshot(() => ({ memo, doc: D ? JSON.stringify(D) : '', tab: $('#work').dataset.tab, movie: HOST.view() === 'film' && (G ? 'guide' : true) }));
   hot && hot.ready ? hot.ready(start) : start(hot && hot.data);

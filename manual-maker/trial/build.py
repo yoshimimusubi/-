@@ -46,7 +46,7 @@ def page():
     new = once(new, '<button class="primary big" id="go">手順書を作る</button>', '<button class="primary big" id="go">動画を送る</button>')
     new = once(new, '<div class="field"><label for="job">', '<div class="field"><label for="site">事業所の名前<small>空欄でもかまいません</small></label><input id="site" maxlength="60" placeholder="例：ひだまりの家"></div>\n<div class="field"><label for="job">')
     new = once(new, "<b>動画を送っています</b><br>", '<b id="what">動画を準備しています</b><br>')
-    new = once(new, "</form>", f"""<div class="arrived" id="arrived" hidden><span class="pict">{icon("check")}</span><h2>動画が届きました</h2>
+    new = once(new, "</form>", f"""<div class="arrived" id="arrived" hidden><h2>動画が届きました</h2>
 <p>ボタンを押すと Claude に知らせて、手順書を作りはじめます。確認の画面が出たら、許可してください。</p><button type="button" class="primary big" id="start">{icon("send")}手順書を作ってもらう</button></div>
 </form>""")
     new = re.sub(r'<details><summary>動画を消す時期</summary>.*?</details>', "<details><summary>動画を消す時期</summary><p>送った動画は、自分だけが開けるこのページの中に残ります。手順書を削除すると、動画もいっしょに消えます。</p></details>", new, flags=re.S)
@@ -74,7 +74,7 @@ def page():
     check = re.sub(r'<button type="button" class="small quiet" id="unpub">.*?</button>', "", check)
     check = once(check, "ぼかしたい所を、写真の上でなぞって囲みます。同じ場所が動画でもぼけます。", "ぼかしたい所を、写真の上でなぞって囲みます。同じ場所が動画でもぼけます。顔は、できあがりで自動でぼかします（この画面では、まだぼけていません）。")
 
-    check = once(check, '<p class="end"><button type="button" class="quiet danger" id="del">', """<section class="panel sec" id="paper"><span class="a4" hidden><img alt=""></span><div><header><h2>紙や画像でも渡す</h2><p>見た目と色を選んで、A4のPDF、スマホ用の画像、町の人が案内する「動く手順書」にできます。英語やベトナム語などにも訳せます。</p></header><a class="btn" href="#">見た目を選ぶ</a></div></section>
+    check = once(check, '<p class="end"><button type="button" class="quiet danger" id="del">', """<section class="sec" id="paper"><span class="a4" hidden><img alt=""></span><div><header><h2>紙や画像でも渡す</h2><p>見た目と色を選んで、A4のPDF、スマホ用の画像、町の人が案内する「動く手順書」にできます。英語やベトナム語などにも訳せます。</p></header><a class="btn" href="#">見た目を選ぶ</a></div></section>
 <p class="end"><button type="button" class="quiet danger" id="del">""")
 
     out = (HERE / "shell.html").read_text("utf-8")

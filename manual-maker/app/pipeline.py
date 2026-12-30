@@ -38,7 +38,7 @@ def _loop():
         except media.MediaError as e:
             _fail(mid, "この動画を読み取れませんでした。別の動画で試すか、撮り直してください。", e)
         except Exception as e:  # 1 本の失敗で全体を止めない
-            _fail(mid, "処理中にエラーが起きました。「やり直す」を押しても直らないときは、運営にお知らせください。", e)
+            _fail(mid, "処理中にエラーが起きました。「もう一度作る」を押しても直らないときは、運営にお知らせください。", e)
 
 
 def _fail(mid, message, e):

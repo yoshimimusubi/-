@@ -165,13 +165,13 @@ def _via_api(system, model, content) -> dict:
     except anthropic.AuthenticationError as e:
         raise DraftError("AI の利用設定（API キー）が正しくありません。運営にお知らせください。") from e
     except anthropic.RateLimitError as e:
-        raise DraftError("AI が混み合っています。数分おいて「やり直す」を押してください。") from e
+        raise DraftError("AI が混み合っています。数分おいて「もう一度作る」を押してください。") from e
     except anthropic.APIStatusError as e:
-        raise DraftError("AI でエラーが起きました。数分おいて「やり直す」を押してください。") from e
+        raise DraftError("AI でエラーが起きました。数分おいて「もう一度作る」を押してください。") from e
     except anthropic.APIConnectionError as e:
         raise DraftError("AI に接続できませんでした。インターネット接続を確認してください。") from e
     if msg.stop_reason != "end_turn":
-        raise DraftError("AI が手順書を作れませんでした。「やり直す」を押すか、短く撮り直してください。")
+        raise DraftError("AI が手順書を作れませんでした。「もう一度作る」を押すか、短く撮り直してください。")
     return json.loads(next(b.text for b in msg.content if b.type == "text"))
 
 
@@ -193,7 +193,7 @@ def _via_claude_code(system, model, content) -> dict:
             if r.get("structured_output"):
                 return r["structured_output"]
             break
-    raise DraftError("Claude Code が手順書を作れませんでした。ログインの状態を確認して「やり直す」を押してください。")
+    raise DraftError("Claude Code が手順書を作れませんでした。ログインの状態を確認して「もう一度作る」を押してください。")
 
 
 def ask(system: str, model: type[M], content: list[dict]) -> dict:

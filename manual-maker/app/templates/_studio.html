@@ -1,16 +1,15 @@
 {# 棚（はじめの画面）・作業台・アニメの画面。動きは static/studio/ の部品をまとめた studio.js、見た目は static/studio/studio.css #}
-{% macro card(name) %}<svg class="i" viewBox="0 0 24 24" aria-hidden="true">{{ {'video': '<path d="M4 6h11v12H4zM15 10.5l5-3v9l-5-3z"/>', 'pen': '<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z"/>'}[name] | safe }}</svg>{% endmacro %}
 <div id="studio">
 <main id="v-home" class="view" hidden>
   <section class="mat">
     <div class="wrap">
       <header class="top"><span class="label"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"></span><p>{{ f.name }}</p></header>
       <div class="lead">
-        <h1 aria-label="お手伝いずかん">{% for w in ('お手伝い', 'ずかん') %}{% set n = loop.index0 * 4 %}<b aria-hidden="true">{% for c in w %}<span style="--n:{{ n + loop.index0 }}">{{ c }}</span>{% endfor %}</b>{% endfor %}</h1>
+        <h1>お手伝い<b>ずかん</b></h1>
         <p class="catch"><span>いつもの仕事が、</span><span>図鑑の1ページに。</span></p>
         <div class="ways">
-          <a class="way sun" href="#new">{{ card('video') }}<b>動画から作る</b><small>話しながら撮った動画が、写真と解説動画つきの手順書になります</small></a>
-          <button type="button" class="way" id="by-memo">{{ card('pen') }}<b>声・メモ・写真から作る</b><small>その場で1枚の手順書に。PDFやスマホ用の画像で保存できます</small></button>
+          <a class="way sun" href="#new"><b>動画から作る</b><small>話しながら撮った動画が、写真と解説動画つきの手順書になります。</small></a>
+          <button type="button" class="way" id="by-memo"><b>声・メモ・写真から作る</b><small>その場で1枚の手順書に。PDFやスマホ用の画像で保存できます。</small></button>
         </div>
         <figure id="hero">
           <div class="screen"><canvas id="h-cv" width="1280" height="720" role="img"></canvas><button type="button" class="ic" id="h-play"></button></div>

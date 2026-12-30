@@ -2,10 +2,9 @@
 {% import "_ui.html" as ui %}
 {% block title %}{{ title }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/town.css">{% endblock %}
-{% block main %}{% if home %}{% call ui.board("hello", false) %}<div><h1>作業の動画が、<span class="nb"><mark>そのまま手順書に</mark></span></h1><p>職員が話しながら撮った動画から、初めて来る方に向けた、写真と動画つきの手順書を作ります。</p></div>
+{% block main %}{% if home %}{% call ui.board("hello", false) %}<div><h1>作業の動画が、<span class="nb">そのまま手順書に</span></h1><p>職員が話しながら撮った動画から、初めて来る方に向けた、写真と動画つきの手順書を作ります。</p></div>
 {% include "_town.html" %}{% endcall %}
-<main class="wide"><h2 class="lead">作り方は、3つだけ</h2>
-{{ ui.flow() }}
+<main class="wide">{{ ui.flow() }}
 <div class="after"><p class="tipline">{{ ui.i("link") }}<span>{{ text }}</span></p><p><a href="/admin">運営の方はこちら</a></p></div></main>
-{% else %}<main class="narrow"><section class="panel notice"><span class="pict">{{ ui.i("search") }}</span><h1>{{ title }}</h1><p>{{ text }}</p></section></main>{% endif %}{% endblock %}
+{% else %}<main class="narrow"><section class="notice"><span class="pict">{{ ui.i("search") }}</span><h1>{{ title }}</h1><p>{{ text }}</p></section></main>{% endif %}{% endblock %}
 {% block script %}{% if home %}<script src="/static/pen.js"></script><script src="/static/town.js"></script>{% endif %}{% endblock %}

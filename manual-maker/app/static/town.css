@@ -1,9 +1,10 @@
 /* スケッターのしくみを紹介する手描きのアニメ（templates/_town.html）。絵は pen.js と town.js が描く */
-.town{margin:0;position:relative;text-align:center}
-.town .view{position:relative;aspect-ratio:2/1;background:#fffef8;border:8px solid #fffef8;border-radius:12px;box-shadow:0 12px 32px rgba(20,48,14,.24);overflow:hidden}.town canvas{display:block;width:100%;height:100%}
-.town figcaption{display:grid;margin-top:16px}.town figcaption p{grid-area:1/1;margin:0;line-height:1.7;color:inherit;visibility:hidden;opacity:0;translate:0 8px;transition:opacity .4s,translate .4s}.town figcaption p.on{visibility:visible;opacity:1;translate:0 0}
-.town figcaption b{display:block;font:400 22px/1.5 "Yusei Magic","Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif}
-.town .dots{display:flex;justify-content:center;gap:4px;margin-top:4px}.town .dots button{color:inherit;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;background:none;box-shadow:none;border-radius:50%}.town .dots button::before{content:"";width:10px;height:10px;border-radius:99px;background:currentColor;opacity:.45;transition:width .3s,opacity .3s}.town .dots [aria-current]::before{width:26px;opacity:1}
-.town .still{position:absolute;right:8px;bottom:8px;width:44px;height:44px;min-width:0;padding:0;border-radius:12px;border:0;background:rgba(47,95,39,.9);color:#fff}.town .still:hover{background:#2f5f27}.town .still .i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4}.town .still .p2,.town.off .still .p1{display:none}.town.off .still .p2{display:inline}
-@media(max-width:720px){.town .view{aspect-ratio:4/3;border-width:4px}.town figcaption b{font-size:20px}}
+.town{margin:0;position:relative}
+.town .view{position:relative;aspect-ratio:2/1;background:#fffef8;overflow:hidden}.town canvas{display:block;width:100%;height:100%}
+.town figcaption{display:grid;margin-top:16px}.town figcaption p{grid-area:1/1;margin:0;line-height:1.7;color:inherit;visibility:hidden;opacity:0;transition:opacity .2s ease}.town figcaption p.on{visibility:visible;opacity:1}
+.town figcaption b{display:block;font:700 22px/1.5 "Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:-.02em}
+.town .dots{display:flex;gap:4px;margin:8px 0 0 -4px}.town .dots button{color:inherit;width:32px;height:32px;min-width:0;min-height:0;padding:0;border:0;background:none;border-radius:0}.town .dots button::before{content:"";width:24px;height:2px;background:currentColor;opacity:.35;transition:opacity .2s ease}.town .dots [aria-current]::before{opacity:1}
+.town .still{position:absolute;right:0;bottom:0;width:48px;height:48px;min-width:0;padding:0;border-radius:0;border:0;background:#2f6426;color:#fff}.town .still:hover{background:#234c1c}.town .still .i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2}.town .still .p2,.town.off .still .p1{display:none}.town.off .still .p2{display:inline}
+@media(max-width:720px){.town .view{aspect-ratio:4/3}.town figcaption b{font-size:20px}}
+@media(max-width:679px){.hello .town :is(figcaption,.dots){padding-inline:max(clamp(16px,3.2vw,40px),env(safe-area-inset-left))}}
 @media(prefers-reduced-motion:reduce){.town .still{display:none}.town figcaption p{transition:none}}

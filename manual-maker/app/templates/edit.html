@@ -16,28 +16,28 @@
 <li><button type="button" data-go="text"><span class="no">3</span><span>文と写真</span></button></li>
 <li><button type="button" data-go="publish"><span class="no">4</span><span>公開する</span></button></li></ol></nav>
 
-<section class="panel sec" id="film"><header><h2>できた動画</h2><p>文と写真から作った、解説の動画です。文を直すと、動画も自動で作り直します。</p></header>
+<section class="sec" id="film"><header><h2>できた動画</h2><p>文と写真から作った、解説の動画です。文を直すと、動画も自動で作り直します。</p></header>
 <div class="film" id="box"><video id="movie" controls playsinline preload="metadata" aria-label="できた解説動画"></video><p class="wait"><span class="spin"></span>動画を作り直しています</p></div>
 <div class="sound"><label class="switch"><input type="checkbox" id="voice">読み上げの声</label><label class="switch"><input type="checkbox" id="bgm">音楽</label></div>
 <p class="hint" id="novoice" hidden>読み上げの部品が用意できていないため、いまの動画には声が入っていません。インターネットにつないで、お手伝いずかんを起動しなおしてください。</p>
 <details class="more"><summary>読み間違いを直す</summary><div id="yomi"></div></details></section></div>
 <div class="flow">
 
-<section class="panel sec ask" id="ask"><header><h2>答えてほしいこと</h2><p id="askp"></p></header><div id="qs"></div>
+<section class="sec ask" id="ask"><header><h2>答えてほしいこと</h2><p id="askp"></p></header><div id="qs"></div>
 <p class="acts"><button type="button" class="primary" id="answer">{{ ui.i("pen") }}答えを手順書に入れる</button><span id="amsg" class="note2" role="status"></span></p></section>
 
 <section class="sec" id="text"><header><h2>文と写真</h2><p>文は、そのまま書き直せます。写真を押すと、別の瞬間に変えたり、ぼかしたりできます。緑の印は「こうなっていれば大丈夫」の目印です。</p></header>
-<div class="panel"><h3>はじめに</h3><div class="fields" id="head"></div></div>
+<div class="bit"><h3>はじめに</h3><div class="fields" id="head"></div></div>
 <ol id="steps"></ol><button type="button" class="add2 mid" id="add">{{ ui.i("plus") }}手順を足す</button>
-<div class="panel"><h3>おわりに</h3><div class="fields" id="foot"></div></div>
-<div class="panel"><h3>写真と動画のぼかし</h3><label class="switch"><input type="checkbox" id="blur">顔と名札を自動でぼかす</label>
+<div class="bit"><h3>おわりに</h3><div class="fields" id="foot"></div></div>
+<div class="bit"><h3>写真と動画のぼかし</h3><label class="switch"><input type="checkbox" id="blur">顔と名札を自動でぼかす</label>
 <details class="more" id="cutbox"><summary>動画から外した部分</summary><ul class="cuts" id="cuts"></ul></details></div></section>
 
-<section class="panel sec" id="publish"><header><h2>公開する</h2><p>公開すると、リンクを知っている人が見られるようになります。検索には出ません。</p></header>
+<section class="sec" id="publish"><header><h2>公開する</h2><p>公開すると、リンクを知っている人が見られるようになります。検索には出ません。</p></header>
 <div id="warn"></div>
-<div id="checks"><label class="check box"><input type="checkbox" class="pc"><span>手順と注意が、実際のやり方と合っている</span></label>
-<label class="check box"><input type="checkbox" class="pc"><span>写真と動画に、顔や名前が映っていない（「見え方を見る」で最後まで見て、読み上げも聞いた）</span></label>
-<label class="check box"><input type="checkbox" class="pc"><span>体に触れる介助や、服薬に関わる仕事が入っていない</span></label></div>
+<div id="checks"><label class="check"><input type="checkbox" class="pc"><span>手順と注意が、実際のやり方と合っている</span></label>
+<label class="check"><input type="checkbox" class="pc"><span>写真と動画に、顔や名前が映っていない（「見え方を見る」で最後まで見て、読み上げも聞いた）</span></label>
+<label class="check"><input type="checkbox" class="pc"><span>体に触れる介助や、服薬に関わる仕事が入っていない</span></label></div>
 <div class="acts pubs"><button type="button" class="primary big" id="pub"></button><span id="pmsg" class="note2" role="status"></span></div>
 <div id="done" hidden><img src="{{ qr }}" alt="手順書を開く二次元コード" width="128" height="128"><div><p><b>公開中です</b></p><p><a class="url" href="{{ url }}" target="_blank" rel="noopener">{{ url }}</a></p>
 <p class="acts"><button type="button" class="btn small" data-copy="{{ url }}">{{ ui.i("link") }}リンクをコピー</button><button type="button" class="btn small" id="copytext">{{ ui.i("text") }}Notion用の文章をコピー</button><button type="button" class="small quiet" id="unpub">公開をやめる</button></p></div></div></section>
