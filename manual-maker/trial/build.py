@@ -64,8 +64,8 @@ def page():
     check = re.sub(r'<a class="btn ico" href="#list" aria-label="[^"]*">(.*?)</a>', r'<button type="button" class="ico" data-back aria-label="手順書の一覧にもどる">\1</button>', check, count=1)
     check = re.sub(r'<a class="btn" href="/f/t[^"]*"[^>]*id="preview">(.*?)</a>', r'<button type="button" class="btn" id="preview">\1</button>', check, count=1)
     check = check.replace(' data-base="/f/t/manuals/t"', "")
-    check = once(check, "下の内容を直すと、動画も自動で作り直します。", "下の内容を直したら、動画も作り直せます。")
-    check = once(check, '<div class="sound">', '<div class="acts" id="redo" hidden><p>直した内容は、まだこの動画に入っていません。</p><button type="button">この内容で動画を作り直す</button></div>\n<div class="sound">')
+    check = once(check, "文を直すと、動画も自動で作り直します。", "文を直したら、動画も作り直せます。")
+    check = once(check, '<div class="sound">', '<div class="acts" id="redo" hidden><p>直した内容は、まだ動画に入っていません。</p><button type="button">この内容で動画を作り直す</button></div>\n<div class="sound">')
     check = once(check, "<h2>公開する</h2><p>公開すると、リンクを知っている人が見られるようになります。検索には出ません。</p>",
                  "<h2>手順書のページを作る</h2><p>来る方に渡す、専用のページを作ります。はじめは自分だけが見られます。だれに見せるかは、あとで選べます。</p>")
     check = once(check, "<span>公開する</span>", "<span>ページを作る</span>")

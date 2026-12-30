@@ -22,17 +22,17 @@
 <div class="sending" id="sending" hidden><p class="pct" id="pct">0%</p><div class="walkbar"><canvas id="carry" aria-hidden="true"></canvas><div class="bar" id="bar"><i></i></div></div><p><b>動画を送っています</b><br>終わるまで、この画面を開いたままにしてください。</p><button type="button" class="btn" id="stop">送るのをやめる</button></div>
 </form>
 <aside>
-<section><h2>うまくいく撮り方</h2><ul class="tips">
+<details class="note tipbox" data-fold open><summary><h2>{{ ui.i("video") }}うまくいく撮り方</h2></summary><ul class="tips">
 <li>「まず」「次に」と声に出しながら、実際にやって見せる</li>
 <li>手元と、物の置き場所が映るようにする</li>
 <li>1つの動画で1つの仕事にする（5分くらいが目安）</li>
 <li>「こうなっていれば大丈夫」という目印を、見せながら話す</li>
 <li>最後に「ここまでできたら終わり」「終わったら誰に伝えるか」を話す</li>
-<li>名札、名前の書いてある物、利用者さんは映さない</li></ul></section>
-<section class="care"><h2>{{ ui.i("shield") }}送った動画の扱い</h2>
+<li>名札、名前の書いてある物、利用者さんは映さない</li></ul></details>
+<details class="note care" data-fold open><summary><h2>{{ ui.i("shield") }}送った動画の扱い</h2></summary>
 <p>手順書を作るためだけに使います。撮ったときの声は公開しません。映った顔は自動でぼかします。</p>
 <details><summary>AI に渡すもの</summary><p>文字起こしの内容と場面写真を AI（Claude）に渡します。見つかった顔はぼかしてから渡しますが、見落とした顔を探すために、ぼけていない顔が渡ることがあります。</p></details>
-<details><summary>動画を消す時期</summary><p>動画の控えは{{ keep }}日で自動的に消えます。手順書を削除すると、その場で消えます。</p></details></section>
+<details><summary>動画を消す時期</summary><p>動画の控えは{{ keep }}日で自動的に消えます。手順書を削除すると、その場で消えます。</p></details></details>
 </aside></div>
 </main>
 {% endblock %}

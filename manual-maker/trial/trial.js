@@ -44,6 +44,7 @@ const says = (e) => ({ quota_or_state: "保存場所がいっぱいです。使�
   rate_limited: "少し待ってから、もう一度押してください。", resource_exhausted: "少し待ってから、もう一度押してください。", upstream_auth: "ページを読み込みなおしてから、もう一度押してください。", unsupported_type: e?.message })[e?.code] || (e?.shown ? e.message : "うまく送れませんでした。電波のよい所で、もう一度押してください。");
 
 // --- 状態 ---
+const slim = matchMedia("(max-width:1023px)"); // 確認の画面を、1段ずつ見せる幅
 const pending = (id) => { const a = got.asks[id]; return !!a && a.n > (got.results[id]?.done || 0); };
 const state = (id) => {
   const j = got.jobs[id], r = got.results[id];
@@ -78,7 +79,7 @@ const news1 = () => { for (const id of Object.keys(got.jobs)) { const s = state(
 // --- 送る ---
 let uploading = null, keep = null; // keep は、途中で切れたときに続きから送るための控え
 const newPage = () => {
-  const v = $("v-new"); v.replaceChildren(...copyOf("new"));
+  const v = $("v-new"); v.replaceChildren(...copyOf("new")); fold(v);
   const q = (s) => v.querySelector(s), msg = q("#msg"), drop = q("#drop"), files = q("#files");
   let picked = [], len = new Map(), stop, part = 0, walk; const cat = TOWN.cat(q("[data-cat]")); TOWN.start(v);
   q("#site").value = store.get("mm-site"); q("#ask").value = store.get("mm-ask");
@@ -250,10 +251,12 @@ const mini = (id) => { const src = studio.paperOf(id), b = view === "check" && a
 const check = async (id) => {
   const mine = ++run, c = await load(id);
   if (mine !== run) return;
-  const v = $("v-check"), { S } = c, r = got.results[id]; v.replaceChildren(...copyOf("check"));
+  const v = $("v-check"), { S } = c, r = got.results[id], was = v.dataset.k === id + "/" + r.rev && v.querySelector("#app")?.dataset.at; v.replaceChildren(...copyOf("check"));
+  if (was) v.querySelector("#app").dataset.at = was; // 見え方や紙から戻ったら、さっきの段へ
   v.classList.toggle("tall", S.video.h > S.video.w);
   S.warnings = warnings(S.draft);
-  const redo = () => { const off = S.busy || same(S, r); v.querySelector("#redo").hidden = off; };
+  // 「動画を作り直す」の案内は、広い画面では動画のすぐ下。せまい画面は1段ずつ見せるので、直し終わる所（文のあと・ページ作りの前）に置く
+  const bar = v.querySelector("#redo"), redo = () => { bar.hidden = S.busy || same(S, r); if (slim.matches) v.querySelector("#publish").before(bar); else v.querySelector(".sound").before(bar); };
   const server = {
     status: async () => { redo(); return { status: "ready", media: S.media, made: S.made, digest: r.digest, busy: false, changed: stale(id) }; },
     save: async () => { await db.doc("edits/" + id).set({ base: r.rev, draft: clone(S.draft), blur: S.blur, sound: { ...S.sound } }).catch((e) => { throw new Error(e?.code === "revoked" ? "保存できません。ページを読み込みなおしてください。" : "保存できませんでした。もう一度直すと、保存しなおします。"); }); await shots(id); return { warnings: warnings(S.draft) }; },
@@ -266,7 +269,7 @@ const check = async (id) => {
   if (S.url) { const u = v.querySelector("#done .url"); u.href = u.textContent = S.url; v.querySelector("#done [data-copy]").dataset.copy = S.url; v.querySelector("#done img").src = r.qr; }
   const open = v.querySelector("#paper a"); open.href = "#d-job-" + id; mini(id); studio.home();
   open.onclick = async (e) => { e.preventDefault(); await flush().catch(() => {}); location.hash = "d-job-" + id; };
-  v.dataset.k = id + "/" + r.rev; redo();
+  v.dataset.k = id + "/" + r.rev; redo(); slim.onchange = redo;
   if (r.error) toast(r.error);
 };
 

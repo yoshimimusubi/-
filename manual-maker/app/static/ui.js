@@ -11,6 +11,10 @@ window.toast = (text, undo) => {
   try { t.hidePopover(); } catch {} try { t.showPopover(); } catch {} // 開いている小窓より上に出す。出せない端末では、ふつうに重ねる
   timer = setTimeout(() => (t.hidden = true), undo ? 8000 : 3500);
 };
+// 広い画面では開いておき、せまい画面では閉じておく説明
+const wide = matchMedia("(min-width:960px)");
+window.fold = (at = document) => at.querySelectorAll("[data-fold]").forEach((d) => (d.open = wide.matches));
+wide.addEventListener("change", () => fold()); fold();
 window.copy = async (text, done = "コピーしました") => { try { await navigator.clipboard.writeText(text); toast(done); } catch { toast("コピーできませんでした。文字を選んでコピーしてください。"); } };
 document.addEventListener("click", (e) => {
   const c = e.target.closest("[data-copy]");

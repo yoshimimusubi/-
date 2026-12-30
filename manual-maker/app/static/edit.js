@@ -28,7 +28,7 @@ const flush = () => {
   clearTimeout(timer);
   if (!dirty) return saving;
   dirty = false; say("保存しています…");
-  saving = saving.catch(() => {}).then(server.save).then((r) => { say("保存しました"); warn(r.warnings); poll(); }, (e) => { dirty = true; say(e.message); throw e; });
+  saving = saving.catch(() => {}).then(server.save).then((r) => { say("保存しました"); warn(r.warnings); poll(); }, (e) => { dirty = true; say(e.message); toast(e.message); throw e; });
   return saving;
 };
 const save = () => { dirty = true; say("入力中…"); clearTimeout(timer); timer = setTimeout(() => flush().catch(() => {}), 1000); };
@@ -63,14 +63,23 @@ const field = (label, obj, key, { long, hint, num, ph } = {}) => {
   return el("div", { className: "field" + (num ? " num" : "") }, l, i);
 };
 // 1行ずつ足したり消したりする欄。cols は [項目, 名前, 例]。項目が空なら、文字だけの一覧
-const rows = (label, list, cols, { hint, add, max = 20, cls = "", pre } = {}) => {
+const line = (value, label, ph, set) => {
+  const i = el("textarea", { rows: 1, value, ariaLabel: label, placeholder: ph || "" });
+  i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); };
+  i.oninput = () => { set(i.value.replace(/\n+/g, " ")); grow(i); save(); };
+  return i;
+};
+const rows = (label, list, cols, { hint, add, max = 20, cls = "", pre, at } = {}) => { // at は「足す」ボタンの置き場所。なければ、いちばん下
   const box = el("div", { className: "field " + cls }), lab = el("span", { className: "lab", textContent: label });
   const paint = (focus) => {
+    box.hidden = !!at && !list.length;
     if (hint) lab.replaceChildren(label, el("small", { textContent: hint }));
-    box.replaceChildren(...(label ? [lab] : []), ...list.map((v, n) => el("div", { className: "rw" }, ...(pre ? [icon(pre)] : []),
-      ...cols.map(([k, name, ph]) => { const i = el("textarea", { rows: 1, value: k ? v[k] : v, ariaLabel: `${label || name}${n + 1}${label ? " " + name : ""}`, placeholder: ph || "" }); i.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); }; i.oninput = () => { const x = i.value.replace(/\n+/g, " "); if (k) list[n][k] = x; else list[n] = x; grow(i); save(); }; return i; }),
+    box.replaceChildren(...(label && !at ? [lab] : []), ...list.map((v, n) => el("div", { className: "rw" }, ...(pre ? [icon(pre)] : []),
+      ...cols.map(([k, name, ph]) => line(k ? v[k] : v, `${label || name}${n + 1}${label && name ? " " + name : ""}`, ph, (x) => { if (k) list[n][k] = x; else list[n] = x; })),
       btn("ico", "x", "", () => { const [gone] = list.splice(n, 1); save(); paint(); toast("消しました", () => { list.splice(n, 0, gone); save(); paint(); }); }, { ariaLabel: `${n + 1}番めを消す` }))),
-      ...(list.length < max ? [btn("add2", "plus", add, () => { list.push(cols[0][0] ? Object.fromEntries(cols.map(([k]) => [k, ""])) : ""); paint(true); })] : []));
+      );
+    const more = list.length < max ? [btn("add2", "plus", add, () => { list.push(cols[0][0] ? Object.fromEntries(cols.map(([k]) => [k, ""])) : ""); paint(true); })] : [];
+    at ? at.replaceChildren(...more) : box.append(...more);
     box.querySelectorAll("textarea").forEach(grow);
     if (focus) [...box.querySelectorAll(".rw")].at(-1).querySelector("textarea").focus();
   };
@@ -89,14 +98,21 @@ const step = (s, n) => {
   const li = el("li"), mv = (d) => { D.steps.splice(n + d, 0, D.steps.splice(n, 1)[0]); save(); draw(); document.querySelectorAll("#steps > li")[n + d].scrollIntoView({ block: "center" }); };
   li.dataset.id = s.id;
   const label = el("span"); label.append(...(S.videoDeleted ? ["動画の保存期間を過ぎました"] : [icon("crop"), "写真と動画を直す"]));
-  const note = el("div");
-  const care = (open) => note.replaceChildren(s.caution || open ? field("注意", s, "caution", { long: true, hint: "いらなければ空欄に" }) : btn("add2", "plus", "注意を足す", () => { care(true); note.querySelector("textarea").focus(); }));
+  const note = el("div", { className: "field ticks" }), plus = el("span"), plus2 = el("span"), text = el("textarea", { rows: 1, value: s.text, ariaLabel: `手順${n + 1}のやること`, placeholder: "やること" });
+  text.oninput = () => { s.text = text.value; grow(text); save(); };
+  const care = (open) => {
+    const on = !!s.caution || open; note.hidden = !on;
+    note.replaceChildren(...(on ? [el("div", { className: "rw care" }, icon("alert"), line(s.caution, `手順${n + 1}の注意`, "気をつけること", (x) => (s.caution = x)), btn("ico", "x", "", () => { const gone = s.caution; s.caution = ""; save(); care(); if (gone) toast("消しました", () => { s.caution = gone; save(); care(); }); }, { ariaLabel: `手順${n + 1}の注意を消す` }))] : []));
+    plus2.replaceChildren(...(on ? [] : [btn("add2", "plus", "注意", () => { care(true); note.querySelector("textarea").focus(); }, { ariaLabel: "注意を足す" })]));
+    note.querySelectorAll("textarea").forEach(grow);
+  };
   care();
-  li.append(el("div", { className: "sh" }, el("div", {}, el("span", { className: "no", textContent: n + 1 }), "手順"),
-    el("div", { className: "tools" }, btn("ico", "up", "", () => mv(-1), { ariaLabel: `手順${n + 1}を上へ`, disabled: n === 0 }), btn("ico", "down", "", () => mv(1), { ariaLabel: `手順${n + 1}を下へ`, disabled: n === D.steps.length - 1 }),
-      btn("ico", "trash", "", () => { D.steps.splice(n, 1); save(); draw(); toast(`手順${n + 1}を消しました`, () => { D.steps.splice(n, 0, s); save(); draw(); }); }, { ariaLabel: `手順${n + 1}を消す`, disabled: D.steps.length === 1 }))),
-    el("button", { className: "thumb", type: "button", ariaLabel: `手順${n + 1}の写真と動画を直す`, onclick: () => open(s), disabled: S.videoDeleted }, el("img", { alt: "" }), label),
-    el("div", { className: "fields" }, field("見出し", s, "title"), field("やること", s, "text", { long: true }), rows("チェックポイント", s.checks, [["", "", "例：しずくが落ちていない"]], { cls: "ticks", pre: "check", hint: "「こうなっていれば大丈夫」", add: "チェックポイントを足す", max: 2 }), note));
+  const tools = el("div", { className: "tools" }, btn("ico", "up", "", () => mv(-1), { ariaLabel: `手順${n + 1}を上へ`, disabled: n === 0 }), btn("ico", "down", "", () => mv(1), { ariaLabel: `手順${n + 1}を下へ`, disabled: n === D.steps.length - 1 }),
+      btn("ico", "trash", "", () => { D.steps.splice(n, 1); save(); draw(); toast(`手順${n + 1}を消しました`, () => { D.steps.splice(n, 0, s); save(); draw(); }); }, { ariaLabel: `手順${n + 1}を消す`, disabled: D.steps.length === 1 }));
+  li.append(el("button", { className: "thumb", type: "button", ariaLabel: `手順${n + 1}の写真と動画を直す`, onclick: () => open(s), disabled: S.videoDeleted }, el("img", { alt: "" }), label),
+    el("div", { className: "sh" }, el("span", { className: "no", textContent: n + 1 }), line(s.title, `手順${n + 1}の見出し`, "見出し", (x) => (s.title = x))),
+    el("div", { className: "say" }, text, rows("チェックポイント", s.checks, [["", "", "例：しずくが落ちていない"]], { cls: "ticks", pre: "check", add: "チェック", max: 2, at: plus }), note),
+    el("div", { className: "adds" }, el("div", {}, plus, plus2), tools));
   return li;
 };
 $("add").onclick = () => {
@@ -120,7 +136,7 @@ const questions = () => {
     if (asks(q) && (!q.done || unread(q))) { const i = el("input", { value: q.answer, ariaLabel: "答え：" + q.text, placeholder: "答え（分からなければ空欄のまま）" }); i.oninput = () => { q.answer = i.value; save(); }; row.append(i); }
     const c = el("input", { type: "checkbox", checked: q.done });
     c.onchange = () => { q.done = c.checked; save(); questions(); state(); };
-    row.append(el("div", { className: "row" }, el("label", { className: "check" }, c, "確認ずみにする"), ...(q.at >= 0 && !S.videoDeleted ? [btn("btn", "play", `動画の${mmss(q.at)}を見る`, () => peek(q.at - 1))] : [])));
+    row.append(el("div", { className: "row" }, el("label", { className: "check" }, c, "確認ずみ"), ...(q.at >= 0 && !S.videoDeleted ? [btn("btn", "play", `${mmss(q.at)}を見る`, () => peek(q.at - 1), { ariaLabel: `送った動画の${mmss(q.at)}を見る` })] : [])));
     return row;
   }));
 };
@@ -181,7 +197,15 @@ $("dlg").addEventListener("close", () => $("src").pause());
 }
 
 // --- 公開と、画面全体の状態 ---
-const pcs = [...document.querySelectorAll(".pc")], go = (id) => $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+// 広い画面では、左に動画、右に続きを並べる。せまい画面では、4つの段を1つずつ見せる
+const pcs = [...document.querySelectorAll(".pc")], app = $("app"), slim = matchMedia("(max-width:1023px)");
+app.dataset.at ||= S.published && !S.changed ? "publish" : "film"; // 公開ずみなら、リンクのある所から
+const go = (id) => {
+  if (!slim.matches) return (id === "film" ? app : $(id)).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  app.dataset.at = id; if (id !== "film") $("movie").pause();
+  fit(); state(); where();
+  const top = app.getBoundingClientRect().top + scrollY; if (scrollY > top) scrollTo(0, top);
+};
 const warn = (w) => { const p = el("p"); p.append(icon("alert"), "公開の前に、もう一度見てください"); $("warn").replaceChildren(...(w.length ? [p, el("ul", {}, ...w.map((x) => el("li", { textContent: x })))] : [])); };
 const seen = "mm-seen" + base; let played = false;
 try { played = localStorage.getItem(seen) === "1"; } catch {}
@@ -200,17 +224,18 @@ const state = () => {
   // 流れ
   const fin = { film: played || up, ask: !left, text: pcs[0].checked || up, publish: up }, now = Object.keys(fin).find((x) => !fin[x]);
   document.querySelectorAll("[data-go]").forEach((b) => { const id = b.dataset.go; b.className = fin[id] ? "ok" : id === now ? "now" : ""; const m = b.querySelector("small"); if (m) m.textContent = left ? `あと${left}件` : D.questions.length ? "すべて確認ずみ" : "ありません"; });
-  const nx = $("next"), [ic, text, fn] = up ? ["link", "リンクをコピー", () => copy(S.url, "リンクをコピーしました")] : left ? ["help", `質問に答える（${left}）`, () => go("ask")] : ["send", live ? "公開しなおす" : "公開へ進む", () => go("publish")];
-  nx.replaceChildren(icon(ic), text); nx.onclick = fn;
+  const nx = $("next"), here = app.dataset.at, ask = ["help", `質問に答える（${left}）`, () => go("ask")], out = ["send", live ? "公開しなおす" : "公開へ進む", () => go("publish")], read = ["text", "文と写真へ進む", () => go("text")];
+  const [ic, text, fn] = up ? ["link", "リンクをコピー", () => copy(S.url, "リンクをコピーしました")] : slim.matches ? { film: left ? ask : read, ask: read }[here] || out : left ? ask : out;
+  nx.hidden = !up && slim.matches && here === "publish"; nx.replaceChildren(icon(ic), text); nx.onclick = fn;
 };
 $("movie").addEventListener("play", () => { if (!played) { played = true; try { localStorage.setItem(seen, "1"); } catch {} state(); } });
 document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
 const PLACE = ["film", "ask", "text", "publish"];
-const where = () => { // いま見ている所。いちばん下まで来たら「公開する」
-  const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 80, at = end ? "publish" : PLACE.filter((id) => $(id).getBoundingClientRect().top < innerHeight * .35).at(-1) || "film";
+const where = () => { // いま見ている所。広い画面では、いちばん下まで来たら最後の段
+  const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 80, at = slim.matches ? app.dataset.at : end ? "publish" : PLACE.filter((id) => $(id).getBoundingClientRect().top < innerHeight * .35).at(-1) || "film";
   document.querySelectorAll("[data-go]").forEach((b) => (b.dataset.go === at ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
 };
-addEventListener("scroll", where, { passive: true }); where();
+addEventListener("scroll", where, { passive: true }); where(); slim.addEventListener("change", () => { fit(); state(); where(); });
 pcs.forEach((c) => (c.onchange = state));
 $("pub").onclick = async () => {
   const b = $("pub"); b.disabled = true;
@@ -232,7 +257,7 @@ for (const k of ["voice", "bgm"]) { $(k).checked = S.sound[k]; $(k).onchange = (
 const draw = () => {
   D.staff_only ||= []; D.yomi ||= [];
   questions(); $("name").textContent = D.title || "名前のない手順書";
-  $("head").replaceChildren(field("仕事の名前", D, "title"), field("ひとこと", D, "lead", { long: true }), field("お願いすること", D, "scope", { long: true }), field("目安の時間（分）", D, "minutes", { num: true, hint: "分からなければ空欄" }), rows("使う物と置き場所", D.items, [["name", "使う物", "使う物"], ["place", "置き場所", "置き場所"]], { cls: "c2", add: "使う物を足す" }));
+  $("head").replaceChildren(field("仕事の名前", D, "title"), field("目安の時間（分）", D, "minutes", { num: true, ph: "空欄でもよい" }), field("ひとこと", D, "lead", { long: true }), field("お願いすること", D, "scope", { long: true }), rows("使う物と置き場所", D.items, [["name", "使う物", "使う物"], ["place", "置き場所", "置き場所"]], { cls: "c2", add: "使う物を足す" }));
   $("steps").replaceChildren(...D.steps.map(step));
   $("foot").replaceChildren(field("終わりの目安と、報告する人", D, "done_when", { long: true }), field("困ったときに声をかける人・場所", D, "ask", { long: true }), rows("職員にまかせること", D.staff_only, [["", "", "例：利用者さんの体に触れる介助"]], { hint: "来た方がしないこと", add: "職員にまかせることを足す" }));
   $("yomi").replaceChildren(rows("", D.yomi, [["word", "言葉", "言葉　例：柄"], ["read", "読み方", "読み方　例：がら"]], { cls: "c2", add: "読み方を足す", max: 40 }));

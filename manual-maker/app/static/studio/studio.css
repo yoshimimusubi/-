@@ -5,7 +5,9 @@
   --bg: #f7f9f5; --panel: #ffffff; --field: #f1f4ee; --rule: #d5dcd0;
   --ink: #33392f; --sub: #5d6558; --deep: #2f6426;
   --cut: #ffc233; --cutink: #33290a; --bad: #b3372b;
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --r: 16px; --hand: "Yusei Magic", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --r: 16px;
+  --page: 1240px; --gut: max(clamp(16px, 3.2vw, 40px), env(safe-area-inset-left), env(safe-area-inset-right)); /* 中身の幅と、左右の余白。app.css・manual.css と同じ */
+  --hand: "Yusei Magic", "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", sans-serif;
 }
 * { box-sizing: border-box; min-width: 0 }
 html, body { height: 100% }
@@ -16,7 +18,7 @@ button, input, textarea, select { font: inherit; color: inherit }
 button { cursor: pointer; border: 0; background: none; padding: 0; touch-action: manipulation }
 button:disabled { opacity: .35; cursor: default }
 :focus-visible { outline: 3px solid var(--cut); outline-offset: 2px; box-shadow: 0 0 0 2px #33392f }
-.wrap { max-width: 1240px; margin: auto; padding: 0 max(16px, 4vw, env(safe-area-inset-right)) 0 max(16px, 4vw, env(safe-area-inset-left)) }
+.wrap { max-width: calc(var(--page) + 2 * var(--gut)); margin: auto; padding: 0 var(--gut) }
 .go { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); background: var(--cut); color: var(--cutink); font-weight: 700; font-size: 18px; min-height: 56px; padding: 0 var(--s6); border-radius: 99px; box-shadow: 0 4px 0 #d99a00; text-decoration: none } .go:active { box-shadow: 0 1px 0 #d99a00; translate: 0 3px }
 .go:hover { background: #ffd052 } .go.small { font-size: 16px; min-height: 44px; padding: 0 var(--s4) }
 .line { min-height: 44px; padding: var(--s2) var(--s4); border: 1.5px solid #a9c3a2; border-radius: 99px; font-weight: 700; background: var(--panel); color: var(--deep) }
@@ -27,29 +29,29 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 /* ---- 棚 ---- */
 .mat, #view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px), linear-gradient(var(--mat2) 1px, #0000 1px), linear-gradient(90deg, var(--mat2) 1px, #0000 1px); background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px }
 .mat { color: #fff; padding: env(safe-area-inset-top) 0 0; overflow-x: clip }
-.top { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); padding: var(--s4) 0; font-size: 14px } .label { background: #fffef8; border-radius: 4px; padding: var(--s2) var(--s4); box-shadow: 0 2px 4px #0003; transform: rotate(-1.5deg) } .label img { display: block; width: 112px; height: auto }
-.lead { display: grid; grid-template-columns: 1fr auto; gap: var(--s3) var(--s5); align-items: end; padding-bottom: var(--s6) }
-.lead h1 { font: 400 clamp(64px, 19vw, 96px)/1.2 var(--hand); grid-column: 1 / -1 } .lead h1 span { display: inline-block } .lead h1 span:last-child { color: var(--cut) }
-.lead .catch { font: 400 clamp(24px, 6.4vw, 32px)/1.5 var(--hand); grid-column: 1 / -1 } .catch span { display: inline-block; background: linear-gradient(#b4d44f66, #b4d44f66) no-repeat 0 88% / 100% 24% }
+.top { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: 64px; font-size: 14px } .top p { text-align: right } .label { background: #fffef8; border-radius: 4px; padding: var(--s2) var(--s4); box-shadow: 0 2px 4px #0003; transform: rotate(-1.5deg); flex: none } .label img { display: block; width: 112px; height: auto }
+.lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3) var(--s6); padding: var(--s2) 0 var(--s6) }
+.lead h1 { font: 400 clamp(64px, 19vw, 88px)/1.2 var(--hand) } .lead h1 span { display: inline-block } .lead h1 span:last-child { color: var(--cut) }
+.lead .catch { font: 400 clamp(24px, 6.4vw, 30px)/1.5 var(--hand) } .catch span { display: inline-block; background: linear-gradient(#b4d44f66, #b4d44f66) no-repeat 0 88% / 100% 24% }
 .mat h2 { font-size: 20px; line-height: 1.5; margin-bottom: var(--s4) } #mine { padding-bottom: var(--s5) }
-.papers.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s5) var(--s4) }
+.papers.grid { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: var(--s5) var(--s4) }
 .papers button { display: block; width: 100%; text-align: left }
 .papers .sheet { display: block; aspect-ratio: 210 / 297; background: #fff; box-shadow: 0 2px 4px #0003, 0 10px 24px #0004; overflow: hidden }
 .papers .sheet img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top }
 .papers b { display: block; font-size: 16px; line-height: 1.5; margin-top: var(--s3); overflow-wrap: anywhere } .papers small { font-size: 14px; opacity: .85 }
-.row { display: flex; gap: var(--s5); overflow-x: auto; scroll-snap-type: x proximity; padding: var(--s2) max(16px, 4vw) var(--s5); max-width: 1240px; margin: auto; scrollbar-width: thin }
-.row li { flex: 0 0 clamp(200px, 27vw, 290px); scroll-snap-align: center }
+.row { display: flex; gap: var(--s4); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gut); padding: var(--s2) var(--gut) var(--s5); scrollbar-width: thin }
+.row li { flex: 0 0 clamp(168px, 26vw, 232px); scroll-snap-align: start }
 .sample-h { padding-bottom: var(--s2) }
-.under { padding-block: var(--s7) var(--s8) } .under .row { margin-inline: calc(max(16px, 4vw) * -1); padding-inline: max(16px, 4vw) }
+.under { padding-block: var(--s7) var(--s8) } .under .row { margin-inline: calc(var(--gut) * -1) }
 .under h2 { font-size: 20px } .under .wrap { padding: 0 }
 .foot { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: center; color: var(--sub); font-size: 14px; border-top: 1px solid var(--rule); padding-top: var(--s4) } .foot p { flex: 1 1 320px }
 
 /* 作り方の入口。紙のカードを2枚 */
-.ways { display: grid; gap: var(--s3); align-items: start } .lead .ways { grid-column: 1 / -1 }
+.ways { display: grid; gap: var(--s4) } .lead .ways { margin-top: var(--s2) }
 .way { display: grid; grid-template-columns: 48px 1fr; gap: 0 var(--s4); align-items: center; padding: var(--s4) var(--s5) var(--s4) var(--s4); background: #fffef8; color: var(--ink); border-radius: 16px; text-align: left; text-decoration: none; box-shadow: 0 4px 0 #d9dfcb, 0 12px 24px #0003 }
 .way.sun { background: var(--cut); color: var(--cutink); box-shadow: 0 4px 0 #d99a00, 0 12px 24px #0003 } .way:active { translate: 0 3px }
 .way svg { grid-row: 1 / 3; width: 48px; height: 48px; padding: 12px; border-radius: 50%; background: #eaf3e6; color: var(--deep) } .way.sun svg { background: #fff6df; color: #7a5200 }
-.way b { font: 400 22px/1.5 var(--hand) } .way small { font-size: 14px; line-height: 1.6; text-wrap: balance; word-break: auto-phrase }
+.way b { font: 400 clamp(19px, 5.6vw, 22px)/1.5 var(--hand); text-wrap: balance; word-break: auto-phrase } .way small { font-size: 14px; line-height: 1.6; text-wrap: balance; word-break: auto-phrase }
 /* 棚に並ぶ紙 */
 .shelf-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s5); margin-bottom: var(--s4) } .mat .shelf-h h2 { margin: 0 }
 #sift { display: flex; flex-wrap: wrap; gap: var(--s2) } #sift button { min-height: 40px; padding: 0 var(--s4); border-radius: 99px; border: 1.5px solid #ffffff80; font-weight: 700; font-size: 14px } #sift button b { margin-left: var(--s1) } #sift [aria-pressed=true] { background: #fffef8; color: var(--deep) } #sift input { width: 200px; min-height: 40px; border-radius: 99px; background: #fffef8; color: var(--ink) }
@@ -71,8 +73,25 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 @media (hover: hover) { :is(.papers button, .papers a):hover .sheet { animation: sway .9s ease-in-out infinite } .go:hover, .way:hover, #g-open:hover { animation: nudge .45s } }
 .screen { position: relative; background: #fffaf0; padding: 8px; box-shadow: 0 2px 4px #0003, 0 12px 32px #0005 } .screen canvas { display: block; width: 100%; height: auto; cursor: pointer }
 .screen .ic { position: absolute; right: 16px; bottom: 16px; background: #26301fd9; color: #fff } .screen .ic:hover:not(:disabled) { background: #26301f }
-#hero { grid-column: 1 / -1; margin-top: var(--s3) } #hero figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding-top: var(--s2); line-height: 1.6 }
-@media (min-width: 900px) { .lead { grid-template: auto auto auto 1fr / minmax(0, 1fr) minmax(0, 1.35fr); column-gap: var(--s7); align-items: start } .lead h1 { grid-column: 1; font-size: clamp(72px, 7.4vw, 104px) } .lead .catch, .lead .ways { grid-column: 1 } .lead .ways { margin-top: var(--s3) } #hero { grid-area: 1 / 2 / 5 / 3; margin: 0 } }
+#hero { margin-top: var(--s4) } #hero figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding-top: var(--s2); line-height: 1.6 }
+/* スマホ：棚の最後の1枚が余ったら、横長にして列をうめる */
+@media (max-width: 679px) {
+  #shelf > li:last-child:nth-child(odd):not(.none) { grid-column: 1 / -1 } #shelf > li:last-child:nth-child(odd) > a:first-child { display: grid; grid-template-columns: calc(50% - var(--s2)) 1fr; column-gap: var(--s4) }
+  #shelf > li:last-child:nth-child(odd) .sheet { grid-row: 1 / 3; aspect-ratio: 4 / 3 } #shelf > li:last-child:nth-child(odd) b { align-self: end } #shelf > li:last-child:nth-child(odd) > .text { position: absolute; left: calc(50% + var(--s2)); bottom: 0 }
+}
+/* タブレット・チャットの横の窓：名前の右にアニメ、その下に入口を2枚 */
+@media (min-width: 680px) {
+  .lead { grid-template: 1fr auto auto 1fr auto / minmax(0, 2fr) minmax(0, 3fr) } .lead h1 { grid-area: 2 / 1; font-size: clamp(72px, 11vw, 104px) } .lead .catch { grid-area: 3 / 1 } #hero { grid-area: 1 / 2 / 5 / 3; margin: 0 }
+  .lead .ways { grid-area: 5 / 1 / 6 / 3; grid-template-columns: 1fr 1fr; margin-top: var(--s4) }
+  .papers.grid { --n: 4 } .papers.grid:has(> :nth-child(5):last-child) { --n: 5 }
+}
+/* PC：左に名前と入口、右にアニメ。左右の上と下をそろえる */
+@media (min-width: 1100px) {
+  .lead { grid-template: auto auto 1fr / minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s7) } .lead h1 { grid-area: 1 / 1; font-size: clamp(80px, 7.2vw, 104px); line-height: 1.1 } .lead .catch { grid-area: 2 / 1; font-size: clamp(28px, 2.5vw, 34px) }
+  .lead .ways { grid-area: 3 / 1; grid-template-columns: 1fr; align-self: end } #hero { grid-area: 1 / 2 / 4 / 3 }
+  .papers.grid { --n: 6; column-gap: var(--s5) } .papers.grid:not(:has(> :nth-child(6))) { --n: 5 }
+  .row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s5); max-width: calc(var(--page) + 2 * var(--gut)); margin-inline: auto; overflow: visible }
+}
 #s-movie { display: grid; height: 100dvh; grid-template: auto minmax(0, 1fr) / minmax(400px, 460px) 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
 #m-form { overflow-y: auto; padding: var(--s5) var(--s4) var(--s8); border-right: 1px solid var(--rule); background: var(--panel); overscroll-behavior: contain } #m-form h2 { font-size: 18px; line-height: 1.5; margin: var(--s6) 0 var(--s3) } #m-form h2:first-child { margin-top: 0 }
 #m-view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px); background-size: 32px 32px; padding: var(--s5); display: grid; align-content: center; justify-items: center; gap: var(--s3); container-type: size }
@@ -85,9 +104,9 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 #work { display: grid; height: 100dvh; grid-template: auto 1fr / minmax(400px, 460px) 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
 .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s1); padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s3) var(--s2); border-bottom: 1px solid var(--rule); background: var(--panel) }
 .ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .ic:hover:not(:disabled) { background: var(--field) }
-.name { flex: 1; line-height: 1.4 } .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .name span { font-size: 14px; color: var(--sub); display: block; min-height: 20px }
+.name { flex: 1; line-height: 1.4 } .name b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .name span { font-size: 14px; color: var(--sub); display: block; min-height: 20px } .name span:empty { display: none }
 #side { overflow-y: auto; border-right: 1px solid var(--rule); background: var(--panel); overscroll-behavior: contain }
-#view { overflow-y: auto; padding: var(--s5) var(--s4) var(--s8) }
+#view { overflow-y: auto; padding: var(--s5) var(--s4) var(--s8); container-type: inline-size }
 .tabs { display: flex; position: sticky; top: 0; background: var(--panel); z-index: 3; border-bottom: 1px solid var(--rule) }
 .tabs button { flex: 1; min-height: 48px; font-weight: 700; color: var(--sub); border-bottom: 3px solid #0000 } .tabs button[aria-current] { color: var(--ink); border-color: var(--deep) }
 .tabs [data-tab=done] { display: none }
@@ -96,6 +115,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 #note { color: #fff; text-align: center; font-size: 14px } #note:not(:empty) { margin-bottom: var(--s4) }
 #pages { display: grid; gap: var(--s6); justify-items: center }
 #pages figure { width: 100%; max-width: 680px } #pages.phone figure { max-width: 380px }
+@container (min-width: 860px) { #pages:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 580px)); justify-content: center } #pages.phone:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 380px)) } #pages > :last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; max-width: calc(50% - var(--s6) / 2) } }
 #pages canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 2px 4px #0003, 0 12px 32px #0005 }
 figcaption { display: flex; justify-content: space-between; align-items: center; color: #fff; padding-top: var(--s2); font-size: 14px } figcaption button { color: #fff }
 
@@ -121,7 +141,7 @@ input[type=text]:focus, textarea:focus { outline: 0; box-shadow: none; border-co
 .looks b { display: block; font-size: 14px; line-height: 1.5; padding-top: var(--s1) } .looks [aria-pressed=true] .p, .pal [aria-pressed=true] span, .opt [aria-pressed=true] { outline: 3px solid var(--deep); outline-offset: 2px }
 #looknote { font-size: 14px; color: var(--sub); margin-top: var(--s3) }
 .pal { display: flex; flex-wrap: wrap; gap: var(--s4) } .pal button { font-size: 14px; font-weight: 700; text-align: center; min-width: 56px } .pal span { display: grid; grid-template-columns: 1fr 1fr; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; margin: 0 auto var(--s2); border: 1px solid var(--rule); transform: rotate(-30deg) }
-.opt { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3) } .opt.b { grid-template-columns: 1fr 1fr } .opt button { border: 1.5px solid var(--rule); border-radius: 8px; padding: var(--s3) var(--s2); font-weight: 700; font-size: 14px; line-height: 1.5; min-height: 48px } .opt svg { width: 48px; height: 48px; margin: 0 auto var(--s1); fill: var(--rule); display: block }
+.opt { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3) } .opt.b { grid-template-columns: 1fr 1fr } .opt button { text-wrap: balance; word-break: auto-phrase; border: 1.5px solid var(--rule); border-radius: 8px; padding: var(--s3) var(--s2); font-weight: 700; font-size: 14px; line-height: 1.5; min-height: 48px } .opt svg { width: 48px; height: 48px; margin: 0 auto var(--s1); fill: var(--rule); display: block }
 .sw { display: flex; align-items: center; gap: var(--s3); min-height: 48px; font-size: 16px; margin: 0; cursor: pointer } .sw input { appearance: none; width: 48px; height: 28px; border-radius: 99px; background: var(--rule); position: relative; flex: none; margin: 0; cursor: pointer } .sw input::after { content: ""; position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #fff; left: 4px; top: 4px; transition: left .15s } .sw input:checked { background: var(--deep) } .sw input:checked::after { left: 24px }
 
 /* ---- 小窓 ---- */
@@ -136,7 +156,6 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, 100vw - 3
 #toast { position: fixed; inset: auto; margin: 0; border: 0; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: var(--s3) var(--s5); border-radius: 16px; font-weight: 700; z-index: 20; width: max-content; max-width: calc(100vw - 32px); line-height: 1.6; box-shadow: 0 8px 32px #0006 }
 
 @media (max-width: 899px) {
-  .lead { grid-template-columns: 1fr } .way { padding-right: var(--s4) }
   #work { grid-template: auto auto 1fr / 1fr } .name span { font-size: 14px }
   #side { display: contents } .tabs { position: static; order: 1 } .tabs [data-tab=done] { display: block }
   .tabs, #s-text, #look, #view { grid-column: 1 } .tabs { grid-row: 2 } #s-text { grid-row: 3; overflow-y: auto; overscroll-behavior: contain }
@@ -145,8 +164,15 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(640px, 100vw - 3
   #work[data-tab=look] #pages { display: flex; flex: 1; min-height: 0; gap: var(--s4); justify-content: safe center } #work[data-tab=look] figure { width: auto; height: 100%; flex: none; max-width: none } #work[data-tab=look] canvas { height: 100%; width: auto } #work[data-tab=look] figcaption { display: none }
   #work[data-tab=look] #g-open { display: none } #parade { height: 176px }
   #s-movie { grid-template: auto minmax(0, 44dvh) minmax(0, 1fr) / 1fr } #m-view { grid-row: 2; padding: var(--s3) var(--s4); gap: var(--s2) } #m-form { grid-row: 3; border: 0; padding-top: var(--s4) } #m-view .screen { padding: 4px }
+  #s-movie:not([data-tall]) { grid-template-rows: auto min(44dvh, 56.25vw + 80px) minmax(0, 1fr) }
   #m-view .screen { width: min(100%, (100cqh - 52px) * 16 / 9) } #s-movie[data-tall] #m-view .screen { width: min(100%, (100cqh - 52px) * 9 / 16) }
-  dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: calc(100dvh - 32px) } .d { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 679px) { dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: calc(100dvh - 32px) } .d { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)) } }
+/* タブレット・チャットの横の窓：設定を横に並べて、上の紙やアニメを大きく見せる */
+@media (min-width: 680px) and (max-width: 899px) {
+  #s-text, #look, #m-form { padding-inline: var(--gut) } .looks { grid-template-columns: repeat(6, 1fr) } .looks .p { aspect-ratio: 3 / 4 }
+  #m-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); align-content: start; align-items: start } #m-form > * { grid-column: 1 / -1 } #m-form > .f { grid-column: auto }
+  #m-form > :is(h2:nth-of-type(1), h2:nth-of-type(1) + *) { grid-column: 1 } #m-form > :is(h2:nth-of-type(2), h2:nth-of-type(2) + *) { grid-column: 2 } #m-form > :is(h2:nth-of-type(1), h2:nth-of-type(2)) { grid-row: 1; margin-top: 0 } #m-form > :is(h2:nth-of-type(1) + *, h2:nth-of-type(2) + *) { grid-row: 2 }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 

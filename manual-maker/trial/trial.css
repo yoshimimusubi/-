@@ -5,5 +5,6 @@
 .arrived{text-align:center;display:grid;gap:var(--s4);justify-items:center;padding:var(--s6) 0}.arrived .pict{width:72px;height:72px}.arrived .i{width:32px;height:32px}
 #nudge{display:grid;margin-top:var(--s5);gap:var(--s3);background:var(--sun2);border-radius:16px;padding:var(--s4) var(--s5)}#nudge .phrase{background:#fff;border:1px solid var(--line);border-radius:12px;padding:var(--s3) var(--s4);user-select:all}#nudge .acts{margin:0}
 #redo{background:var(--sun2);border-radius:16px;padding:var(--s3) var(--s4);margin:0}#redo p{flex:1;min-width:200px}
-@media(max-width:720px){#toast{bottom:88px}}
+@media(max-width:1023px){#app[data-at="ask"] #redo{display:none}#v-check .flow>#redo{background:#fff;border:2px solid var(--sun)}}
+@media(max-width:679px){#toast{bottom:88px}#paper{gap:var(--s4)}#paper .a4{width:104px}#redo button{width:100%}}
 @media(prefers-reduced-motion:reduce){.bar.busy i{animation:none}}

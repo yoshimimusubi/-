@@ -109,6 +109,8 @@ python -m pytest tests -q
 スケッターのロゴ（`app/static/sketter.png`、`icon.png`）は、プラスロボ社の公式ロゴ（Google ドライブの `Sketter_logo_20191227`）。色と形は変えずに使う。ほかの団体向けに使うときは差し替える。
 
 書体は Zen Maru Gothic（SIL Open Font License、`app/fonts/OFL.txt`）。文節での改行は BudouX（Apache-2.0）。顔の検出は deface（MIT）の CenterFace。
+画面の並びは、スマホ（〜679px）、タブレットやチャットの横の窓（680px〜）、PC（1024px〜）で変わる。中身の幅は最大1240px、左右の余白は `--gut`。確認の画面は、せまい幅では4つの段を1つずつ見せ、PC では左に動画、右に続きを並べる（`app.css` の「画面の幅ごとの並び」と `edit.js` の `slim`）。
+
 画面の線の絵は Lucide（ISC License、`app/static/icons-LICENSE.txt`）。紙面の立体の絵、動画の書き出し、紙面の書体の出どころは `app/static/studio/LICENSES.md`。
 見出しの手書き文字は Yusei Magic（SIL Open Font License）。画面では Google Fonts から読み込む。
 動く絵の人・猫・町は、このツールのためにプログラムで描いた架空のもの。写真や、ほかの人の絵は使っていない。

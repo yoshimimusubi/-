@@ -10,23 +10,23 @@
 </div></header>{% endblock %}
 {% block main %}
 <main class="cols" id="app" data-base="/f/{{ token }}/manuals/{{ m.id }}">
-<nav class="todo" aria-label="公開までの流れ"><p>公開までの流れ</p><ol>
-<li><button type="button" data-go="film"><span class="no">1</span><span>できた動画を見る</span></button></li>
+<div class="watch"><nav class="todo" aria-label="公開までの流れ"><p>公開までの流れ</p><ol>
+<li><button type="button" data-go="film"><span class="no">1</span><span>動画を見る</span></button></li>
 <li><button type="button" data-go="ask"><span class="no">2</span><span>質問に答える<small></small></span></button></li>
-<li><button type="button" data-go="text"><span class="no">3</span><span>文と写真を確かめる</span></button></li>
+<li><button type="button" data-go="text"><span class="no">3</span><span>文と写真</span></button></li>
 <li><button type="button" data-go="publish"><span class="no">4</span><span>公開する</span></button></li></ol></nav>
-<div class="flow">
 
-<section class="panel sec" id="film"><header><h2>できた動画</h2><p>手順書の文と写真から作った、解説の動画です。下の内容を直すと、動画も自動で作り直します。</p></header>
+<section class="panel sec" id="film"><header><h2>できた動画</h2><p>文と写真から作った、解説の動画です。文を直すと、動画も自動で作り直します。</p></header>
 <div class="film" id="box"><video id="movie" controls playsinline preload="metadata" aria-label="できた解説動画"></video><p class="wait"><span class="spin"></span>動画を作り直しています</p></div>
 <div class="sound"><label class="switch"><input type="checkbox" id="voice">読み上げの声</label><label class="switch"><input type="checkbox" id="bgm">音楽</label></div>
 <p class="hint" id="novoice" hidden>読み上げの部品が用意できていないため、いまの動画には声が入っていません。インターネットにつないで、次の手を起動しなおしてください。</p>
-<details class="more"><summary>読み間違いを直す</summary><div id="yomi"></div></details></section>
+<details class="more"><summary>読み間違いを直す</summary><div id="yomi"></div></details></section></div>
+<div class="flow">
 
 <section class="panel sec ask" id="ask"><header><h2>答えてほしいこと</h2><p id="askp"></p></header><div id="qs"></div>
 <p class="acts"><button type="button" class="primary" id="answer">{{ ui.i("pen") }}答えを手順書に入れる</button><span id="amsg" class="note2" role="status"></span></p></section>
 
-<section class="sec" id="text"><header><h2>文と写真</h2><p>文は、そのまま書き直せます。写真を押すと、別の瞬間に変えたり、見せたくない所をぼかしたりできます。</p></header>
+<section class="sec" id="text"><header><h2>文と写真</h2><p>文は、そのまま書き直せます。写真を押すと、別の瞬間に変えたり、ぼかしたりできます。緑の印は「こうなっていれば大丈夫」の目印です。</p></header>
 <div class="panel"><h3>はじめに</h3><div class="fields" id="head"></div></div>
 <ol id="steps"></ol><button type="button" class="add2 mid" id="add">{{ ui.i("plus") }}手順を足す</button>
 <div class="panel"><h3>おわりに</h3><div class="fields" id="foot"></div></div>
