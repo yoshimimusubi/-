@@ -209,15 +209,17 @@ class K(Part):
         for i in range(4): x = a + (b - a) * i / 3; s.cyl((x, y - w * .4, zc), (x, y + w * .46, zc), r * .74, "gun", 20); s.lathe([(r * .4, 0), (r * .4, .05), (r * .2, .07)], (x, y + w * .46, zc), Y_, "p1", 12)
 
     # ---- 追加部品（12/28）
+    legs = (1, 1, 1)  # 虫脚の 横幅・張り出し・太さ の倍率
     def bugleg(s, h, deg, out=1.3, up=.8, down=.7, w=.5, d=.42, mat="p1", mat2=None, L=1.0, toes=3, claw="bone", zf=.34):
         """虫・カニの脚。h = 付け根、deg = 真横(+Y)から後ろへの角度。太ももは黒い機械、すねは装甲"""
-        a = math.radians(deg); e = A(math.sin(a), math.cos(a), 0); q = np.cross(e, Z_); h = A(*h); k = h + e * out + A(0, 0, up); f = k + e * down; f[2] = zf; g = unit(f - k); n = np.cross(q, g); n = n if n.dot(e) > 0 else -n
+        out, down, w = out * s.legs[0], down * s.legs[1], w * s.legs[2]; a = math.radians(deg); e = A(math.sin(a), math.cos(a), 0); q = np.cross(e, Z_); h = A(*h); k = h + e * out + A(0, 0, up); f = k + e * down; f[2] = zf; g = unit(f - k); n = np.cross(q, g); n = n if n.dot(e) > 0 else -n
         s.cyl(h - A(0, 0, .3), h + A(0, 0, .3), .3, "gun", 20); s.bone(h, k, .4, .34, "gun", .85, xd=Z_); s.piston(h + e * .15 + A(0, 0, .34), k - e * .1 + A(0, 0, .24), .1); [s.knob(h + (k - h) * t + q * o * .16, q * o, .13, .06, "steel") for t in (.35, .65) for o in (-1, 1)]
         s.cyl(k - q * d * .72, k + q * d * .72, .3, "gun", 22); [s.knob(k + q * d * .72 * o, q * o, .2, .08, "steel") for o in (-1, 1)]; s.bone(k, f, .26, d * .6, "gun", .9, xd=n); s.piston(k - n * .22 + g * .2, f - n * .2 - g * .15, .08)
         s.bone(k, f, w, d * 1.25, mat, .8, .05, xd=n, t0=-.16, t1=.5, off=n * w * .3); s.bone(k, f, w * .8, d * 1.15, mat2 or mat, .72, .05, xd=n, t0=.48, t1=.88, off=n * w * .3); s.bone(k, f, .1, d * .5, mat, .8, .02, xd=n, t0=.05, t1=.4, off=n * w * .58)
         s.cyl(f - q * d * .6, f + q * d * .6, .2, "gun", 18); M = frame((0, 0, 0), Z_, q); s.box(f - A(0, 0, zf * .55), (d * 1.5, .6 * L, zf * .7), claw, M, .05)
         for i in range(toes): t = (i - (toes - 1) / 2) * .42; v = e * math.cos(t) + q * math.sin(t); b = f - A(0, 0, zf * .5) + v * .2 * L; s.bone(b, b + v * .5 * L - A(0, 0, zf * .22), zf * .7, d * 1.25 / toes, claw, .7, xd=Z_)
         s.bone(f - A(0, 0, zf * .5) - e * .2 * L, f - A(0, 0, zf * .68) - e * .6 * L, zf * .5, d * .8, claw, .7, xd=Z_)
+        return f, e
     def shell(s, rings, mat, th=.12, skip=(), gap=.012, bolts=True, ctr=(0, 0, 0)):
         """輪切りの多角形 [(N×2 の点, z)] を下から順につないだ甲羅。skip = 作らない (段, 番号)。mat は色か (段, 番号)→色"""
         n = len(rings[0][0]); O = []; ctr = A(*ctr)
@@ -296,6 +298,72 @@ class K(Part):
         """x 方向に並べた丸い断面 [(x, 半幅, 上, 下)] をつなぐ、かまぼこ形の装甲"""
         an = np.radians(np.linspace(a0, 180 - a0, n + 1)); R = [(np.stack([w * np.cos(an), zb + (zt - zb) * np.sin(an)], 1), x) for x, w, zt, zb in st]; X0, y0 = s.X, s.sym; s.sym = False; T = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]]); s.X = T if X0 is None else X0 @ T
         s.shell(R, mat, th, [(j, n) for j in range(len(st) - 1)] + list(skip), gap, bolts, (0, np.mean([(q[2] * .35 + q[3] * .65) for q in st]), np.mean([q[0] for q in st]))); s.X, s.sym = X0, y0
+
+    # ---- 追加部品（12/29・虫）
+    def limb(s, pts, w=.3, d=.26, mats=("p1",), claw="steel", r=.15, mech="gun", cl=.35, nc=2):
+        """3D の点をつなぐ腕・脚。mats = 節ごとの装甲の色（None はなし）"""
+        P = [A(*q) for q in pts]; q = np.cross(P[1] - P[0], P[2] - P[1]) if len(P) > 2 else np.cross(P[1] - P[0], Z_); q = unit(q) if np.linalg.norm(q) > 1e-3 else Y_
+        for i, (a, b) in enumerate(zip(P[:-1], P[1:])):
+            f = 1 - .13 * i; n = unit(np.cross(q, b - a)); n = n if n[2] > -.2 else -n; m = mats[i % len(mats)]; s.bone(a, b, w * .55 * f, d * .6 * f, mech, .85, xd=n)
+            if m: s.bone(a, b, w * f, d * f, m, .78, .03, xd=n, t0=.12, t1=.86, off=n * w * .22 * f)
+            s.piston(a - n * w * .3 * f, b - n * w * .26 * f, r * .32); s.cyl(a - q * d * .7 * f, a + q * d * .7 * f, r * (1.1 - .1 * i), mech, 16); s.knob(a + q * d * .7 * f, q, r * .7, .05, "steel")
+        if claw:
+            e = P[-1]; u = unit(e - P[-2]); s.cyl(e - q * d * .4, e + q * d * .4, r * .7, mech, 14); v = np.cross(q, u)
+            for j in range(nc): o = (j - (nc - 1) / 2) * 1.0; s.bone(e + q * o * d * .5, e + u * cl * .55 + q * o * d * 1.1 + v * .04, r * 1.1, r * .8, claw, .85, xd=v); s.spike(e + u * cl * .5 + q * o * d * 1.1 + v * .04, e + u * cl * 1.15 + q * o * d * .8, r * .5, claw, 6)
+        return q
+    def truss(s, a, b, w, h, n, mat="p1", r=.05, w1=None, h1=None):
+        """四角い鉄骨"""
+        a, b = A(*a), A(*b); d = unit(b - a); sd = unit(np.cross(Z_, d)); up = np.cross(d, sd); w1, h1 = w1 or w, h1 or h; C = lambda t, i: a + (b - a) * t + sd * (w + (w1 - w) * t) / 2 * (1, 1, -1, -1)[i] + up * (h + (h1 - h) * t) / 2 * (1, -1, -1, 1)[i]
+        for i in range(4): s.bone(C(0, i), C(1, i), r * 2.2, r * 2.2, mat, 1, .01, xd=up)
+        for j in range(n + 1): [s.cyl(C(j / n, i), C(j / n, (i + 1) % 4), r * .8, mat, 7) for i in range(4)]
+        for j in range(n): [s.cyl(C((j + (i + j) % 2) / n, i), C((j + 1 - (i + j) % 2) / n, (i + 1) % 4), r * .8, mat, 7) for i in range(4)]
+    def tleg(s, h, k, f, w=.4, mat="p1", d=.2, foot=True, mech="gun"):
+        """肉抜きした鉄骨の長い脚。h=付け根 k=ひざ f=足首"""
+        h, k, f = A(*h), A(*k), A(*f); e = unit((f - h) * A(1, 1, 0)); q = np.cross(e, Z_)
+        for a, b, ww, wm in ((h, k, w * .8, mat), (k, f, w, mat)):
+            u = unit(b - a); n = np.cross(q, u); n = n if n @ (Z_ + e) > 0 else -n; L = np.linalg.norm(b - a); m = max(3, int(L / .55)); W = lambda t: ww * (1 - .35 * t) / 2
+            for o in (-1, 1): s.bone(a + n * W(0) * o, b + n * W(1) * o, .1, d, wm, .9, .012, xd=n)
+            for j in range(m): g = 1 if j % 2 else -1; t0, t1 = j / m, (j + 1) / m; s.bone(a + (b - a) * t0 + n * W(t0) * g, a + (b - a) * t1 - n * W(t1) * g, .08, d * .8, wm, 1, .01, xd=n)
+            s.bone(a, b, ww * .2, d * .3, mech, .9, xd=n); s.bone(a, b, ww * 1.15, d * 1.15, wm, .9, .03, xd=n, t0=-.03, t1=.16); s.bone(b, a, ww * .85, d * 1.15, wm, .9, .03, xd=n, t0=-.03, t1=.13)
+        for c, r in ((h, .2), (k, .22), (f, .13)): s.cyl(c - q * d, c + q * d, r, mech, 20); [s.knob(c + q * d * o, q * o, r * .7, .05, "steel") for o in (-1, 1)]
+        n = unit(f - k); s.bone(k + n * .1 + e * .1, k - n * .45 + e * .16, .3, d * 1.1, mat, .6, .03, xd=e); s.piston(k + (h - k) * .3 - A(0, 0, .22), k + (f - k) * .22 - e * .2, .06)
+        if foot:
+            g = A(f[0], f[1], .1); s.bone(f, g + e * .1, .16, .16, mech, .9)
+            for o in (-.5, .5): v = e * math.cos(o) + q * math.sin(o); s.bone(g + v * .1 + A(0, 0, .06), g + v * .7 - A(0, 0, .02), .15, .15, "bone", .6, xd=Z_)
+            s.bone(g + A(0, 0, .05), g - e * .4 - A(0, 0, .02), .13, .14, "bone", .7, xd=Z_)
+    def jaw(s, a, b, w, nrm, mat="steel", th=.12, n=5, side=1, back="p1"):
+        """歯のついたはさみの片刃。side = 歯の向き"""
+        a, b = A(*a), A(*b); L = np.linalg.norm(b - a); M = frame(a - unit(A(*nrm)) * th / 2, nrm, b - a); g = side; Q = lambda P, t, m, bv=.012: s.prism([(x * L, y * g * w) for x, y in P], t, M @ trans((0, 0, (th - t) / 2)), m, bv, .96)
+        Q([(-.05, -.3), (0, .4), (.72, .16), (.79, -.3), (.6, -.5), (.12, -.5)], th, mat); Q([(.68, -.44), (.92, -.14), (1.03, .55), (.68, .17)], th * .9, mat)
+        for i in range(n): x0, x1 = .12 + .56 * i / n, .12 + .56 * (i + 1) / n; Q([(x0, .1), (x1, .1), (x1 - .01, .56)], th * .8, mat, .006)
+        if back: s.prism([(L * .02, -g * w * .42), (L * .55, -g * w * .38), (L * .5, 0), (L * .02, g * w * .2)], th * 1.5, M @ trans((0, 0, -th * .25)), back, .012)
+        s.cyl(a - unit(A(*nrm)) * th * 1.1, a + unit(A(*nrm)) * th * 1.1, w * .34, "gun", 18); s.knob(a + unit(A(*nrm)) * th * 1.1, nrm, w * .22, .05, "steel")
+    def iwing(s, a, b, c, nrm, bk=(1, 0, 0), mat="wing", vein="gun", th=.025, r=.03, tint=None):
+        """虫の薄い羽。a=根本 b=先 c=幅"""
+        a, b = A(*a), A(*b); L = np.linalg.norm(b - a); u = (b - a) / L; nrm = A(*nrm); M = frame(a, nrm - u * u.dot(nrm), u); g = 1 if M[:3, 1] @ A(*bk) > 0 else -1; Q = lambda x, y: M[:3, :3] @ A(x * L, y * c * g, 0) + a; O = [(0, 0), (.3, -.05), (.6, -.06), (.88, .02), (.98, .16), (1, .3), (.93, .52), (.78, .8), (.6, .97), (.42, .96), (.22, .66), (.05, .16)]
+        s.prism([(x * L, y * c * g) for x, y in O], th, M @ trans((0, 0, -th / 2)), mat, 0); s.tube([Q(*q) for q in O[:5]], (r * 2.4, r * 1.2), vein, 8, 4); s.tube([Q(*q) for q in O[4:] + O[:1]], r * .8, vein, 6, 4)
+        J = [(.2, .06), (.36, .25), (.52, .34), (.68, .34), (.84, .3)]; s.tube([Q(0, 0)] + [Q(*q) for q in J] + [Q(1, .3)], r * .8, vein, 6, 3)
+        K = [(.3, .52), (.46, .64), (.62, .66), (.78, .56), (.9, .46)]; s.tube([Q(.05, .1)] + [Q(*q) for q in K], r * .7, vein, 6, 3)
+        for i, q in enumerate(J): s.cyl(Q(*q), Q(q[0] + .03, -.04), r * .6, vein, 6); s.cyl(Q(*q), Q(*K[i]), r * .6, vein, 6); s.cyl(Q(*K[i]), Q(*O[9 - i] if i < 4 else O[6]), r * .6, vein, 6)
+    def bands(s, st, mat=("p1",), th=.12, n=8, a0=4, over=.12, lip=True, skirt=0):
+        """1 帯ごとに重なる甲羅。st = [(x, 半幅, 上, 下)]"""
+        for i, (a, b) in enumerate(zip(st[:-1], st[1:])):
+            k = 1.0; g = lambda q, e: (q[0], q[1] + e, q[2] + e, q[3]); s.arch([g(a, over), g(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .02, (a[2] + b[2]) / 2 + .02, (a[3] + b[3]) / 2), over * .6), (b[0] + .06,) + g(b, 0)[1:]], mat[i % len(mat)], n, th, a0)
+            if lip: x, w, zt, zb = g(a, over); y, s.sym = s.sym, False; s.tube([(x, (w + th * .3) * math.cos(t), zb + (zt - zb + th * .3) * math.sin(t)) for t in np.radians(np.linspace(a0 - 2, 182 - a0, 15))], th * .42, mat[i % len(mat)], 7, 2); s.sym = y
+            if skirt: y, s.sym = s.sym, True; x0, x1 = a[0] + .02, b[0] + .1; w = (a[1] + b[1]) / 2 + over; zb = (a[3] + b[3]) / 2 + .1; s.prism([(x0, 0), (x1, 0), (x1 - .06, skirt), (x0 + .12, skirt)], .1, frame((0, w - .05, zb + .05), (0, .75, .66), X_) if frame((0, 0, 0), (0, .75, .66), X_)[1, 1] < 0 or frame((0, 0, 0), (0, .75, .66), X_)[2, 1] < 0 else np.array([[1, 0, 0, 0], [0, .66, .75, w - .05], [0, -.75, .66, zb + .05], [0, 0, 0, 1.]]), mat[i % len(mat)], .03); s.sym = y
+    def tank(s, a, b, r, mat="p1", rings=((.2, "haz"), (.8, "haz"))):
+        """両端の丸いタンク"""
+        a, b = A(*a), A(*b); d = unit(b - a); L = np.linalg.norm(b - a); s.lathe([(.01, 0), (r * .5, r * .1), (r * .85, r * .32), (r, r * .62), (r, L - r * .62), (r * .85, L - r * .32), (r * .5, L - r * .1), (.01, L)], a, d, mat, 32)
+        for t, m in rings: s.ring(a + (b - a) * t, d, r * 1.03, r * .42, .05, m, 32); [s.ring(a + (b - a) * t + d * o * r * .22, d, r * 1.05, .05, .06, mat, 32) for o in (-1, 1)]
+
+
+def wingmat(hexc="8a8f92", clear=.7):
+    glass("wing", hexc, clear)
+    for m in bpy.data.materials:
+        if m.name.startswith("wing"):
+            for n in m.node_tree.nodes:
+                if n.type == "BSDF_GLOSSY": n.inputs["Roughness"].default_value = .55
+
 
 def extra(name, hexc): paint(name, hexc, rough=.55, wear=.8, wearc="6b6258", dirt=1.0, tile=1.5, shade=.42, decal=.1)
 
