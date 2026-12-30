@@ -9,13 +9,15 @@
 @media(max-width:1023px){.actbar .tongue{margin-inline:0}.actbar .tongue span{display:none}}
 @media(max-width:679px){.top p{display:none}.site .tongue{margin-left:auto}.bar .tongue{margin-inline:0}.bar .tongue span{display:none}}
 @media(max-width:379px){.site{gap:12px}.site .tongue{margin-right:-12px}.site .tongue span{display:none}}
-/* 日本語でないとき。長い単語を途中で切らない。猫が見出しに重ならないよう右をあけ、上下に記号の付く文字は行の間を広げる */
+/* 日本語でないとき。長い単語を途中で切らない。猫が見出しに重ならないよう右をあけ、上下に記号の付く文字は行の間を広げる（下の :lang(my) :lang(ne)） */
 .bar .name{min-width:0;overflow:hidden}
 :root:not(:lang(ja)) :is(.dock .btn,.go,.line,.tabs button){overflow-wrap:break-word}:root:not(:lang(ja)) :is(.dock .primary,.todo button,.icons button,label){overflow-wrap:anywhere;hyphens:auto}
 .site{flex-wrap:wrap;height:auto;min-height:64px;row-gap:0}@media(max-width:679px){:root:not(:lang(ja)) .dock{flex-wrap:wrap}:root:not(:lang(ja)) .dock:has(.primary:not([hidden])) .btn{flex:none}:root:not(:lang(ja)) .dock .primary{flex:1 1 140px;min-width:0}}
 :root:not(:lang(ja)) .icons{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 @media(max-width:379px){:root:not(:lang(ja)) .todo button{font-size:13px}:root:not(:lang(ja)) .bar .go{max-width:100px;padding:4px 12px;font-size:14px;line-height:1.4}}
 :root:not(:lang(ja)) fieldset:has(.cat) legend{box-sizing:border-box;padding-right:112px}
+/* はじめの画面のアニメ。訳した字幕は長く、右下の止めるボタンに隠れるので、ボタンを右上へ */
+:root:not(:lang(ja)) #h-play{top:0;bottom:auto}
 :root:is(:lang(my),:lang(ne)) :is(h1,h2,h3,legend,b,button){letter-spacing:0}:root:is(:lang(my),:lang(ne)) :is(h1,h2,h3,legend,#g-open b){line-height:1.6}
 :root:lang(my){--serif:"Noto Serif JP","Noto Serif Myanmar","Myanmar Text",serif;--sans:"Noto Sans JP","Noto Sans Myanmar","Myanmar Text",sans-serif}
 :root:lang(ne){--serif:"Noto Serif JP","Noto Serif Devanagari",serif;--sans:"Noto Sans JP","Noto Sans Devanagari","Kohinoor Devanagari","Nirmala UI",sans-serif}
