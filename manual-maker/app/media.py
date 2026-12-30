@@ -57,22 +57,29 @@ def probe(path: Path, fmt: str | None = None) -> dict:
     return {"duration": int(d[1]) * 3600 + int(d[2]) * 60 + float(d[3]), "w": w, "h": h, "audio": " Audio: " in s}
 
 
+def fill(info: dict, size: tuple) -> str:
+    """画面いっぱいに収める。縦と横がちがうときは、余白を黒にせず、同じ映像を大きくぼかして敷く（顔が分からない細かさまで落とす）。"""
+    w, h = size
+    end = f"setsar=1,fps={FPS},format=yuv420p"
+    if abs(info["w"] / info["h"] / (w / h) - 1) < .02:
+        return f"scale={w}:{h},{end}"
+    return (f"split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},scale=16:16:flags=area,"
+            f"scale={w}:{h}:flags=bicubic,setsar=1[back];[b]scale={w}:{h}:force_original_aspect_ratio=decrease,setsar=1[front];"
+            f"[back][front]overlay=(W-w)/2:(H-h)/2,{end}")
+
+
 def normalize(sources: list[Path], dst: Path) -> dict:
-    """スマホ動画（向き・形式ばらばら、複数可）を、扱いやすい 1 本にそろえる。"""
-    first, parts = None, []
-    for i, src in enumerate(sources):
-        fmt = container(src)
-        info = probe(src, fmt)
-        if first is None:
-            k = min(1, 1280 / max(info["w"], info["h"]))
-            first = (int(info["w"] * k) // 2 * 2, int(info["h"] * k) // 2 * 2)
-        w, h = first
+    """スマホ動画（向き・形式ばらばら、複数可）を、扱いやすい 1 本にそろえる。縦と横が混ざっていたら、長く撮ったほうの向きにする。"""
+    infos, parts = [(src, fmt := container(src), probe(src, fmt)) for src in sources], []
+    long = {wide: sum(i["duration"] for *_, i in infos if (i["w"] > i["h"]) == wide) for wide in (True, False)}
+    base = next((i for *_, i in infos if (i["w"] > i["h"]) == (long[True] > long[False])), infos[0][2])
+    k = min(1, 1280 / max(base["w"], base["h"]))
+    size = (int(base["w"] * k) // 2 * 2, int(base["h"] * k) // 2 * 2)
+    for i, (src, fmt, info) in enumerate(infos):
         part = dst.with_name(f"part{i}.mp4")
-        vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,"
-              f"setsar=1,fps={FPS},format=yuv420p")
         silent = [] if info["audio"] else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono"]
         run(["-f", fmt, "-i", str(src), *silent, "-map", "0:v:0", "-map", "0:a:0" if info["audio"] else "1:a:0",
-             "-vf", vf, *ENC, "-g", str(FPS), "-c:a", "aac", "-ac", "1", "-ar", "48000", "-b:a", "96k",
+             "-vf", fill(info, size), *ENC, "-g", str(FPS), "-c:a", "aac", "-ac", "1", "-ar", "48000", "-b:a", "96k",
              "-map_metadata", "-1", "-shortest", str(part)])
         parts.append(part)
     if len(parts) == 1:

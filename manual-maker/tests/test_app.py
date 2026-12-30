@@ -466,6 +466,20 @@ def test_faces_stay_hidden_when_camera_shakes(tmp_path):
     assert i == n - 1 and not seen
 
 
+@pytest.mark.parametrize("tall, wide, want", [(1, 2, (640, 360)), (2, 1, (360, 640))])
+def test_tall_and_wide_clips_fit_together(tmp_path, tall, wide, want):
+    """縦と横の動画が混ざったら、長いほうの向きにそろえ、余白は黒くしない。"""
+    src = []
+    for name, size, sec in (("a", "360x640", tall), ("b", "640x360", wide)):
+        src.append(tmp_path / name)
+        media.run(["-f", "lavfi", "-i", f"color=c=0xE08040:s={size}:d={sec}:r=24", "-f", "mp4", str(src[-1])])
+    info = media.normalize(src, tmp_path / "video.mp4")
+    assert (info["w"], info["h"]) == want and abs(info["duration"] - 3) < .3
+    for t in (.5, 2.5):
+        f = media.frame(tmp_path / "video.mp4", t)
+        assert min(int(f[y, x].max()) for y in (2, -3) for x in (2, -3)) > 150
+
+
 def test_people_found_by_ai_are_hidden_while_moving(tmp_path, monkeypatch):
     """手元の検出では拾えない人（ここでは動く白い四角で代用）を、AI の答えをもとに全コマ隠す。"""
     import cv2
