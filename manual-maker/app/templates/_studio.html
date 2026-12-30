@@ -3,7 +3,7 @@
 <main id="v-home" class="view" hidden>
   <section class="mat">
     <div class="wrap">
-      <header class="top"><span class="label"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"></span><p>{{ f.name }}</p></header>
+      <header class="top"><span class="label"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"></span><p>{{ f.name }}</p>{% include "_tongue.html" %}</header>
       <div class="lead">
         <h1><span>お手伝い</span><b>ずかん</b></h1>
         <p class="catch"><span>いつもの仕事が、</span><span>図鑑の1ページに。</span></p>
@@ -38,11 +38,12 @@
   <header class="bar">
     <button type="button" class="ic" id="back" aria-label="前の画面へ戻る"></button>
     <div class="name"><b id="barname"></b><span id="state" role="status"></span></div>
+    {% include "_tongue.html" %}
     <button type="button" class="ic" id="undo" aria-label="元に戻す"></button><button type="button" class="ic" id="s-redo" aria-label="やり直す"></button>
     <button type="button" class="go small" id="out">保存・送る</button>
   </header>
   <section id="side" aria-label="編集">
-    <nav class="tabs" aria-label="編集の切りかえ"><button type="button" data-tab="text">内容</button><button type="button" data-tab="look">見た目</button><button type="button" data-tab="done">仕上がり</button></nav>
+    <nav class="tabs" aria-label="編集の切りかえ"><button type="button" data-tab="text">内容</button><button type="button" data-tab="look">見た目</button><button type="button" data-tab="done">仕上がり</button>{% include "_tongue.html" %}</nav>
     <form id="s-text" autocomplete="off"></form>
     <div id="look"></div>
   </section>
@@ -53,6 +54,7 @@
   <header class="bar">
     <button type="button" class="ic" id="m-back" aria-label="前の画面へ戻る"></button>
     <div class="name"><b id="m-name">助け合いのアニメ</b><span id="m-state" role="status"></span></div>
+    {% include "_tongue.html" %}
     <button type="button" class="go small" id="m-save">保存する</button>
   </header>
   <form id="m-form" autocomplete="off" aria-label="言葉と色"></form>

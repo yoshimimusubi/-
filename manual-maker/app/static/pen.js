@@ -57,6 +57,7 @@ const fade = (a, fn) => { if (a <= 0) return; const g = c.globalAlpha; c.globalA
 
 /* ---- 文字 ---- */
 const wide = new Map(), tw = (s, f) => { const k = f + s; let w = wide.get(k); if (w === undefined) { c.save(); c.font = f; w = c.measureText(s).width; c.restore(); if (wide.size > 600) wide.clear(); wide.set(k, w); } return w; };
+const long = (s, size) => tw(s, `${size}px ${FONT}`); // 書いたときの幅
 function word(s, x, y, size, o = {}) { // p で 1 字ずつ書かれていく
   s = String(s || ""); if (!s) return; const f = `${size}px ${FONT}`; c.save(); c.font = f; const w = tw(s, f), k = o.max && w > o.max ? o.max / w : 1, g = /[\u0900-\u097f\u1000-\u109f]/.test(s) ? [s] : [...s], n = g.length, step = min(.09, 1 / n), u = (o.p ?? 1) * (n * step + .25);
   c.translate(x, y); c.scale(k, k); c.textBaseline = "middle"; c.textAlign = "left";
@@ -252,5 +253,5 @@ function mount(cv, draw, still = 2) {
   io2.observe(cv); ro.observe(cv); live.add(s); go(); document.fonts?.load('20px "Yusei Magic"', "あ").then(() => { wide.clear(); if (cv.isConnected) paint(s, performance.now()); }).catch(() => {}); return s;
 }
 calm.addEventListener?.("change", () => { for (const s of live) paint(s, performance.now()); go(); });
-return { C, CAST, CYCLE, CATCYCLE, P, el, ln, rr, poly, ink, line, dot, limb, at, pop, drawn, edged, keyed, fade, word, bubble, man, stroll, foot, catSit, catWalk, thing, ring, home, tree, cloud, sun, ground, blob, confetti, spark, mount, calm, seg, io, back, mix, out, R, c01 };
+return { C, CAST, CYCLE, CATCYCLE, P, el, ln, rr, poly, ink, line, dot, limb, at, pop, drawn, edged, keyed, fade, word, long, bubble, man, stroll, foot, catSit, catWalk, thing, ring, home, tree, cloud, sun, ground, blob, confetti, spark, mount, calm, seg, io, back, mix, out, R, c01 };
 })();

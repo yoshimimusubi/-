@@ -14,7 +14,7 @@ const HOLD = {
 const carry = (n) => (n ? { hold: HOLD[n], hl: [38, -36, -1], hr: [62, -36, -1] } : {}), front = (n) => (n ? { hold: (h) => PEN.at(-52, 0, () => HOLD[n](h)), hl: [-26, -34, 1], hr: [26, -34, -1] } : {});
 
 /* ---- スケッターのしくみ。家を出て、手伝って、お礼をもらって、町へもどる。1 本の道を、カメラが追いかける ---- */
-let speak = (s) => s; // ふきだしの言葉。来る方のページでは lang.js が、選んだ言葉に替える
+const plain = (s) => (typeof UI === "undefined" ? s : UI.t(s)); let speak = plain; // ふきだしの言葉。画面で選んだ言葉（tongue.js）。来る方のページでは lang.js が、選んだ言葉に替える
 const DUR = 27.4, CUT = [0, 6.4, 13.2, 18.9, DUR], STILL = [3.4, 10.4, 16.7, 24.6];
 const film = sheet(600, (t, W, H, c) => {
   t %= DUR; const n1 = stroll(t, 1.1, 0, 640, 1, 130), n2 = stroll(t, 7.3, 640, 745, 1, 110), n3 = stroll(t, 11, 745, 1330, 1, 142), me = t < 7 ? n1 : t < 10.6 ? n2 : n3, far = io(seg(t, 18.7, 20.6)), z = mix(1, W < 1000 ? .56 : .68, far);
@@ -78,7 +78,7 @@ function road(cv) {
       if (k === "sit") catSit(x, -2, .95, { paw: near > .4, look: -1 }); if (k === "wash") { for (const m of [-1, 1]) PEN.limb(PEN.ln(x + m * 92, 0, x + m * 92, -138), 6, C.bro); PEN.line(PEN.P().M(x - 92, -134).q(x, -116, x + 92, -134), 3.5); for (const m of [-1, 0, 1]) PEN.at(x + m * 52, -122 + (m ? -2 : 4), () => PEN.ink(PEN.P().M(-19, 0).L(19, 0).q(22 + sin(t * 2 + m) * 5, 28, 19 + sin(t * 2 + m) * 7, 56).L(-19 + sin(t * 2 + m) * 7, 56).z(), pick([C.wht, C.sky, C.pink], m + 1), { w: 5 }), 1, sin(t * 2 + m) * .05); }
     }
     ground(-60 - (nx % 120), W + 180, 0, 1, floor(nx / 120) % 50 + 2); c.strokeStyle = C.lime; c.lineWidth = 5; for (let i = floor(nx / 150); i * 150 < nx + W + 60; i++) { const x = i * 150 - nx + R(i) * 80, y = 26 + R(i + 1) * 40; c.stroke(PEN.ln(x, y, x + 16 + R(i + 2) * 18, y).path(i % 40, 1)); }
-    posts = posts.filter((p) => p.x - nx > -200); for (const p of posts) PEN.at(p.x - nx, 0, () => PEN.keyed(500, () => { PEN.limb(PEN.ln(0, 6, 0, -150), 9, C.bro); PEN.ink(PEN.P().M(-78, -196).L(66, -196).L(96, -168).L(66, -140).L(-78, -140).z(), C.yel); word(p.s, -2, -168, 28, { halo: 0, c: "#4b3a10", max: 128 }); }), .94);
+    posts = posts.filter((p) => p.x - nx > -200); for (const p of posts) PEN.at(p.x - nx, 0, () => PEN.keyed(500, () => { PEN.limb(PEN.ln(0, 6, 0, -150), 9, C.bro); PEN.ink(PEN.P().M(-78, -196).L(66, -196).L(96, -168).L(66, -140).L(-78, -140).z(), C.yel); word(speak(p.s), -2, -168, 28, { halo: 0, c: "#4b3a10", max: 128 }); }), .94);
     slots.forEach((x, i) => {
       if (join[i] === null) return; const j = c01((t - join[i]) / 3.4), X = W / 2 + mix(-W / 2 - 200, x, i ? io(j) : 1), h = hops[i] ? t - hops[i] : 9, w = max(walk, j < .98 && i ? 1 : 0) * (h < .8 ? .25 : 1), go = (nx + X) / (CYCLE * s) + i * .23, talking = talk && talk.i === i && t < talk.end;
       const hopY = h < .8 ? sin(h / .8 * PI) * 46 : 0, [who, item] = CREW[i];
@@ -86,7 +86,7 @@ function road(cv) {
       if (i === 0) { const cx = X - 104 * s, ch = hops.cat ? t - hops.cat : 9; if (W > 620) w > .3 && ch > .8 ? catWalk(cx, 18, s * .86, { go: (nx + X) / (CATCYCLE * s * .86), w }) : catSit(cx, 18, s * .9, { paw: ch < 1.6 || !at.go, hop: ch < .8 ? sin(ch / .8 * PI) * 40 : 0 }); }
     });
     if (t > next) { const live = join.map((j, i) => (j !== null && t - j > 3 ? i : -1)).filter((i) => i >= 0), lines = SAY[at.go ? at.stage : "idle"] || SAY.queued; if (live.length) talk = { i: live[live.length - 1 - (turn % min(2, live.length))], s: pick(lines, turn), at: t, end: t + 3.6 }; turn++; next = t + 6.6; }
-    if (talk && t < talk.end + .1) { const x = W / 2 + slots[talk.i], z = 31 * max(.86, s), half = (talk.s.length * z + z * 1.5) / 2 + 10, X = min(W - half, max(half, x)); bubble(talk.s, X, -296 * s - 34, z, min(seg(t, talk.at, talk.at + .8), 1 - seg(t, talk.end - .15, talk.end)), { tip: max(-half + 60, min(half - 60, x - X)) }); }
+    if (talk && t < talk.end + .1) { const x = W / 2 + slots[talk.i], say = speak(talk.s), z1 = 31 * max(.86, s), z = min(z1, z1 * (W - 24) / (PEN.long(say, z1) + z1 * 1.5)), half = (PEN.long(say, z) + z * 1.5) / 2 + 6, X = min(W - half, max(half, x)); bubble(say, X, -296 * s - 34, z, min(seg(t, talk.at, talk.at + .8), 1 - seg(t, talk.end - .15, talk.end)), { tip: max(-half + 60, min(half - 60, x - X)) }); }
     c.restore();
   });
   const s = PEN.mount(cv, draw, 6); cv.style.cursor = "pointer";
@@ -142,7 +142,7 @@ const ART = {
 function art(cv, kind) { return PEN.mount(cv, sheet(360, (t, W, H, c) => { const y = 316; paper(c, W, H, y); blob(W / 2, 160, 150, C.glow, kind.length); cloud(W * .16 + sin(t * .4) * 12, 60, .42); cloud(W * .84 + sin(t * .3) * 12, 44, .34); c.translate(0, y); ground(-20, W + 20, 0, 1, 7); (ART[kind] || ART.note)(t, W, H); }), 5); }
 /** root の中の、紹介のアニメと、上の帯を動かしはじめる */
 const start = (root) => { root.querySelectorAll(".town").forEach(play); root.querySelectorAll("[data-parade]").forEach((c) => parade(c)); };
-return { DUR, CUT, STILL, tongue: (f) => { speak = f; }, film, play, road, parade, carrier, cheer, cat, art, start };
+return { DUR, CUT, STILL, tongue: (f = plain) => { speak = f; }, film, play, road, parade, carrier, cheer, cat, art, start };
 })();
 TOWN.start(document);
 try { if (sessionStorage.getItem("mm-new") === location.pathname) { sessionStorage.removeItem("mm-new"); TOWN.cheer(); toast("手順書ができました！"); } } catch {} // 作っている画面から来たとき

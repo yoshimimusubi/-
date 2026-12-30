@@ -8,14 +8,16 @@
 <link rel="icon" href="/static/icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..700&family=Noto+Serif+JP:wght@700&family=Yusei+Magic&display=swap">
-{% block css %}<link rel="stylesheet" href="/static/app.css">{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/tongue.css">{% endblock %}
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body %}{% endblock %}">
 {% include "_icons.html" %}
-{% block brand %}<header class="site"><a class="logo" href="{% if token %}/f/{{ token }}{% else %}/{% endif %}"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><span>お手伝いずかん</span></a>{% block where %}{% endblock %}</header>{% endblock %}
+{% block brand %}<header class="site"><a class="logo" href="{% if token %}/f/{{ token }}{% else %}/{% endif %}"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><span>お手伝いずかん</span></a>{% block where %}{% endblock %}{% block pick %}{% include "_tongue.html" %}{% endblock %}</header>{% endblock %}
 {% block main %}{% endblock %}
 <script src="/static/ui.js"></script>
+<script src="/static/words.js"></script>
 {% block script %}{% endblock %}
+{% block tongue %}<script src="/static/ui-words.js"></script><script src="/static/tongue.js" data-start></script>{% endblock %}
 </body>
 </html>

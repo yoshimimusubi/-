@@ -308,20 +308,20 @@ const manual = async (id) => {
   if (mine !== run) return;
   const d = S.draft, r = got.results[id], src = mediaOf(id), li = (xs, f) => xs.map(f).join(""), when = (x, h) => (x ? h : "");
   $("v-manual").classList.toggle("tall", S.video.h > S.video.w);
-  $("v-manual").innerHTML = `<p class="draftbar"><a href="#j-${esc(id)}">${svg("back")}もどる</a>これは確認用の表示です。</p>
-<nav class="langs" hidden></nav>
-<header class="hero"><div class="in"><div class="lead"><img class="brand" src="sketter.png" alt="Sketter（スケッター）" width="771" height="161"><p class="who">${esc(got.jobs[id].facility)}</p><h1>${esc(d.title)}</h1><p>${esc(d.lead)}</p>
+  $("v-manual").innerHTML = `<p class="draftbar"><a href="#j-${esc(id)}">${svg("back")}もどる</a><span>これは確認用の表示です。</span></p>
+<nav class="langs" translate="no" hidden></nav>
+<header class="hero" translate="no"><div class="in"><div class="lead"><img class="brand" src="sketter.png" alt="Sketter（スケッター）" width="771" height="161"><p class="who">${esc(got.jobs[id].facility)}</p><h1>${esc(d.title)}</h1><p>${esc(d.lead)}</p>
 <ul class="facts">${when(d.minutes, `<li><b>約${esc(d.minutes)}分</b>目安の時間</li>`)}<li><b>${d.steps.length}つ</b>手順</li></ul></div>
-<div class="film"><video src="${esc(src(r.digest))}" poster="${esc(src(r.digest.slice(0, -3) + "jpg"))}" controls playsinline preload="metadata" aria-label="お手伝いの解説動画"></video><p class="note"><span>音が出ます。音を消しても、文字で分かります。</span>${when(!same(S, r), "<br>直した内容は、この動画にはまだ入っていません。")}</p></div></div></header>
-<p class="calm"><b>覚えてこなくて大丈夫です。</b> 当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</p>
-<main class="in"><section class="two"><div><h2>お願いすること</h2><p>${esc(d.scope)}</p></div>${when(d.items.length, `<div><h2>使う物</h2><ul class="things">${li(d.items, (i) => `<li><b>${esc(i.name)}</b>${when(i.place, `<span>${esc(i.place)}</span>`)}</li>`)}</ul></div>`)}</section>
+<div class="film"><video src="${esc(src(r.digest))}" poster="${esc(src(r.digest.slice(0, -3) + "jpg"))}" controls playsinline preload="metadata" aria-label="お手伝いの解説動画"></video><p class="note"><span>音が出ます。音を消しても、文字で分かります。</span>${when(!same(S, r), `<br>${UI.t("直した内容は、この動画にはまだ入っていません。")}`)}</p></div></div></header>
+<p class="calm" translate="no"><b>覚えてこなくて大丈夫です。</b> 当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</p>
+<main class="in" translate="no"><section class="two"><div><h2>お願いすること</h2><p>${esc(d.scope)}</p></div>${when(d.items.length, `<div><h2>使う物</h2><ul class="things">${li(d.items, (i) => `<li><b>${esc(i.name)}</b>${when(i.place, `<span>${esc(i.place)}</span>`)}</li>`)}</ul></div>`)}</section>
 <section><h2>手順</h2><ol class="steps">${li(d.steps, (s, i) => { const k = S.media[s.id], j = k ? src(k + ".jpg") : "", c = r.media[s.id]; return `<li><div class="pic">${c ? `<video src="${esc(src(c + ".mp4"))}" poster="${esc(j)}" muted loop playsinline preload="none"></video><button type="button" aria-label="${esc(s.title)}を動画で見る"><span>動きを見る</span></button>` : `<video poster="${esc(j)}" preload="none"></video>`}</div>
 <div class="say"><span class="no">${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>${when(s.checks.length, `<div class="point"><b>チェックポイント</b><ul>${li(s.checks, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}${when(s.caution, `<p class="care"><b>気をつけること</b><span>${esc(s.caution)}</span></p>`)}</div></li>`; })}</ol></section>
 <section class="ends">${when(d.done_when, `<div class="fin"><h2>ここまでできたら終わり</h2><p>${esc(d.done_when)}</p></div>`)}${when(d.ask, `<div class="help"><h2>困ったら、<span class="nb">手を止めて聞いてください</span></h2><p>${esc(d.ask)}</p></div>`)}${when(d.staff_only.length, `<div class="staff"><h2>職員にまかせること</h2><ul>${li(d.staff_only, (x) => `<li>${esc(x)}</li>`)}</ul></div>`)}</section>
 <section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>${$("town").innerHTML}</section>
 <footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。${when(S.made?.voice, `<br>解説動画の声　<span lang="ja">${CREDIT}</span>`)}</p></footer></main>`;
   TOWN.start($("v-manual"));
-  LANG.mount($("v-manual"), { words: LANG.used(d, S.words), cues: r.cues, first: tongue, keep: (c) => { tongue = c; } });
+  LANG.mount($("v-manual"), { words: LANG.used(d, S.words), cues: r.cues, first: tongue || UI.lang, keep: (c) => { tongue = c; } });
   $("v-manual").querySelectorAll(".steps .pic").forEach((p) => {
     const v = p.querySelector("video"), b = p.querySelector("button");
     if (b) b.onclick = () => { if (v.paused) { $("v-manual").querySelectorAll("video").forEach((o) => o !== v && o.pause()); v.play().catch(() => {}); } else v.pause(); };
@@ -347,7 +347,7 @@ const show = (n, id = "") => {
   if ((was === "work" || was === "film") && n !== "work" && n !== "film") studio.leaveDoc();
   NAMES.forEach((x) => ($("v-" + x).hidden = x !== n));
   const css = DESK.includes(n) ? "desk" : n === "manual" ? "guest" : "staff"; for (const c of ["desk", "guest", "staff"]) $("css-" + c).media = c === css ? "all" : "not all"; // 見た目の決まりは3つ。いつも1つだけを使う
-  if (moved) scrollTo(0, 0);
+  if (moved) { scrollTo(0, 0); if (n !== "manual") TOWN.tongue(); }
   return moved;
 };
 const route = () => {
@@ -375,6 +375,7 @@ const route = () => {
 
 const boot = async () => {
   for (const n of ["new", "wait", "check"]) { kids[n] = $("v-" + n).cloneNode(true); $("v-" + n).replaceChildren(); }
+  UI.start();
   const c = window.claude, host = { base: "studio/", get: store.get, set: store.set, trouble: "", view: () => view, jobs, job, go: (h) => { if (location.hash.slice(1) !== h) location.hash = h; route(); }, changed: () => studio && route(), drawn: (id) => mini(id) }, no = (t) => { host.trouble = t; studio.home(); };
   studio = STUDIO(host); show("home"); studio.begin();
   addEventListener("hashchange", route);

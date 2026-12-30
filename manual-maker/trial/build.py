@@ -121,7 +121,7 @@ def main(out: Path):
     (out / "edit.js").write_text(editor(), "utf-8")
     for n in ("trial.js", "trial.css", "shrink.js"):
         shutil.copy(HERE / n, out / n)
-    for n in ("app.css", "manual.css", "town.css", "words.js", "lang.js", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
+    for n in ("app.css", "manual.css", "town.css", "words.js", "lang.js", "ui-words.js", "tongue.js", "tongue.css", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(APP / "static" / n, out / n)
     (out / "studio.js").write_text(studio.bundle(), "utf-8")
     shutil.rmtree(out / "studio", ignore_errors=True)

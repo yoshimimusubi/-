@@ -27,12 +27,13 @@ function player(cv, btn, get, tell = () => {}) {
 }
 
 let hero, movie, tFilm, filmDirty = false, filmOn = false, G = null; // G は、動く手順書を開いているときの { doc, photos, who, pal, tall }
-const heroSet = () => ({ ...FILM.set, tall: false, loop: true }), movieSet = () => G ? { guide: G, pal: G.pal, tall: G.tall, loop: true } : { ...FILM.set, loop: true }, endOf = o => G ? 2.6 : FILM.by(o).STILL[4];
+const heroSet = () => { const s = FILM.set, d = FILM.fresh(), own = s.org || s.badge !== d.badge || s.caps.some((x, i) => x !== d.caps[i]); return { ...s, ...(UI.lang === 'ja' || own ? {} : { caps: s.caps.map(UI.t), badge: UI.t(s.badge), lang: UI.lang }), tall: false, loop: true }; }, movieSet = () => G ? { guide: G, pal: G.pal, tall: G.tall, loop: true } : { ...FILM.set, loop: true }, endOf = o => G ? 2.6 : FILM.by(o).STILL[4];
 function startFilm() {
   bindMovie();
   $('#h-cv').setAttribute('aria-label', FILM_ALT);
   hero = player($('#h-cv'), $('#h-play'), heroSet); hero.seek(endOf(FILM.set)); hero.redraw().then(() => { if (!still.matches) { hero.seek(0); hero.set(true); } });
   movie = player($('#m-cv'), $('#m-play'), movieSet, t => { const s = $('#m-seek'); if (document.activeElement !== s || movie && movie.on) s.value = t; $('#m-time').textContent = `${Math.floor(t)} / ${Math.round(FILM.dur(movieSet()))}秒`; });
+  addEventListener('mm-ui', () => hero.redraw());
   Store.film().then(j => { if (j && !filmDirty) { FILM.set = FILM.tidy(j); hero.redraw(); if (HOST.view() === 'film' && !G) { drawMovie(); movie.redraw(); } if (D && D.film) refresh(0); } }).catch(() => {});
 }
 /** 手順書を、町の人が案内するアニメにして開く */

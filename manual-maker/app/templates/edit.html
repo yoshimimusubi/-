@@ -6,6 +6,7 @@
 <a class="btn ico" href="/f/{{ token }}" aria-label="手順書の一覧にもどる">{{ ui.i("back") }}</a>
 <div class="ttl"><h1 id="name">{{ m.draft.title }}</h1><p><span class="tag" id="tag"></span><span id="saved" role="status"></span></p></div>
 <img class="mark" src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161">
+{% include "_tongue.html" %}
 <p class="acts dock"><a class="btn" href="/f/{{ token }}/manuals/{{ m.id }}/preview" target="_blank" id="preview">{{ ui.i("eye") }}見え方を見る</a><button type="button" class="primary" id="next"></button></p>
 </div></header>{% endblock %}
 {% block main %}
@@ -60,4 +61,4 @@
 <dialog id="sure" class="sure" aria-labelledby="st"><h2 id="st"></h2><p id="sp"></p><p class="acts"><button type="button" data-close>もどる</button><button type="button" class="primary danger" id="yes"></button></p></dialog>
 <script type="application/json" id="data">{{ data | tojson }}</script>
 {% endblock %}
-{% block script %}<script src="/static/words.js"></script><script src="/static/lang.js"></script><script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/edit.js"></script>{% endblock %}
+{% block script %}<script src="/static/lang.js"></script><script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/edit.js"></script>{% endblock %}
