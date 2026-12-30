@@ -238,6 +238,65 @@ class K(Part):
         for i in range(n): t = 2 * math.pi * i / n; e = M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t); s.bone(o + e * r * .1, o + e * r * .93, r * .42, .03, "steel", 1.1, .008, xd=unit(np.cross(ax, e) + ax * .6))
 
 
+    # ---- 追加部品（12/30）
+    def turret(s, o, L, W, H, mat="p1", taper=.8, ring=True, hatch=True, nose=.28):
+        """角ばった砲塔。o = 底の中心"""
+        y, s.sym = s.sym, False; o = A(*o); P = np.array([(-L / 2, -W * nose), (-L / 2, W * nose), (-L * .18, W / 2), (L * .3, W / 2), (L / 2, W * .34), (L / 2, -W * .34), (L * .3, -W / 2), (-L * .18, -W / 2)]); P = ccw(P)
+        if ring: s.lathe([(W * .46, 0), (W * .46, .12), (W * .4, .18)], o - A(0, 0, .12), Z_, "gun", 28)
+        s.prism(P, H, trans(o), mat, .045, taper)
+        for a, b in zip(P, np.roll(P, -1, 0)):
+            n = A((b - a)[1], -(b - a)[0], 0); n = unit(n)
+            for t in np.linspace(.12, .88, max(2, int(np.linalg.norm(b - a) / .35))):
+                for h in (.14, .86): q = (a + (b - a) * t) * (1 - (1 - taper) * h); s.bolt(o + A(q[0], q[1], H * h), n, .026, mat)
+        if hatch: h = o + A(L * .12, W * .16, H); s.lathe([(W * .17, 0), (W * .17, .1), (W * .13, .16), (.01, .17)], h, Z_, mat, 18); s.box(o + A(-L * .12, -W * .18, H + .06), (.2, .26, .14), "gun"); s.box(o + A(-L * .12 - .1, -W * .18, H + .07), (.02, .2, .07), "glassA", bev=.004)
+        s.sym = y
+    def rfoot(s, x, y, R=.65, n=5, H=.42, mat="p1", w=.3, yaw=0, z=0, claw=None):
+        """放射状に指が開く平たい足"""
+        c = A(x, y, z); s.lathe([(R * .42, H * .35), (R * .42, H * .8), (R * .3, H), (.01, H)], c, Z_, mat, 14)
+        for i in range(n):
+            a = math.radians(yaw + 180 + 360 * i / n); e = A(math.cos(a), math.sin(a), 0); t = A(-e[1], e[0], 0); s.bone(c + e * R * .22 + A(0, 0, H * .5), c + e * R * .75 + A(0, 0, H * .3), H * .5, w * R / .65, mat, .95, xd=Z_); s.bone(c + e * R * .7 + A(0, 0, H * .3), c + e * R * 1.12 + A(0, 0, H * .16), H * .42, w * R / .65 * 1.05, claw or mat, .8, xd=Z_)
+    def sight(s, c, d=(-1, 0, 0), w=.4, h=.34, L=.45, n=2, mat="p1", lens="glassA"):
+        c, d = A(*c), unit(A(*d)); M = frame((0, 0, 0), d, Z_); u = M[:3, 1]; s.box(c, (h, w, L), mat, M, .03); r = min(h * .34, w / n * .36)
+        for i in range(n): q = c + d * L / 2 + u * (i - (n - 1) / 2) * w / n * .9; s.lathe([(r * 1.2, -.02), (r * 1.2, .05), (r * .95, .05), (r * .9, .02)], q, d, "gun", 16); s.lathe([(r * .92, .02), (.01, .035)], q, d, lens, 14)
+        s.box(c + d * L * .5 + A(0, 0, h * .54), (.05, w * 1.04, L * .3), mat, M, .01)
+    def jerry(s, c, M=None, m="olive"): s.box(c, (.36, .17, .5), m, M, .05); s.box(A(*c) + A(0, .09, 0), (.3, .02, .05), m, rot("Y", 55), .004); s.box(A(*c) + A(0, .09, 0), (.3, .02, .05), m, rot("Y", -55), .004); s.handle(A(*c) + A(-.12, 0, .24), A(*c) + A(.12, 0, .24), (0, 0, .07), m, .02)
+    def basket(s, c, z, m="p1", r=.03, nx=5, ny=3):
+        """手すりのついた荷台"""
+        c, z = A(*c), A(*z) / 2; q = [c + z * A(a, b, 0) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for h in (-1, 0, 1): s.tube([k + A(0, 0, z[2] * h) for k in q + [q[0]]], r, m, 6, 1)
+        for a, b, n in ((0, 1, nx), (1, 2, ny), (2, 3, nx), (3, 0, ny)):
+            for t in np.linspace(0, 1, n, endpoint=False): k = q[a] + (q[b] - q[a]) * t; s.cyl(k - A(0, 0, z[2]), k + A(0, 0, z[2]), r * .8, m, 6)
+        s.box(c - A(0, 0, z[2]), (z[0] * 2, z[1] * 2, .05), m)
+    def rope(s, x0, x1, z, y, h=.2, tilt=0.0, r=.04, m="steel"):
+        """側面に掛けたワイヤーロープ（輪）"""
+        L = (x1 - x0) / 2; c = A((x0 + x1) / 2, y, z)
+        for k in (1, .78): s.tube([c + A(L * k * math.cos(t), 0, h * k * math.sin(t) * (1 + .25 * math.cos(t))) + A(0, -math.sin(t) * h * k * tilt, 0) for t in np.linspace(0, 6.2, 18)], r, m, 7, 2)
+        for o in (-.55, .55): s.box(c + A(L * o, .01, 0), (.07, .12, h * 2.3), "p1", None, .01)
+    def exhaust(s, a, b, r=.17, up=(0, 0, .35), m="bronze"):
+        """穴あきカバーの排気管"""
+        a, b = A(*a), A(*b); d = unit(b - a); L = np.linalg.norm(b - a); s.lathe([(r * .5, -.12), (r * .55, 0), (r, .05), (r, L - .05), (r * .55, L), (r * .5, L + .06)], a, d, m, 18); M = frame(a, d)
+        for i in range(int(L / .13)):
+            for j in range(10): t = (j + .5 * (i % 2)) * math.pi / 5; n = M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t); s.lathe([(.035, 0), (.03, .012), (.001, .012)], a + d * (.1 + .13 * i) + n * r, n, "black", 6)
+        s.tube([b, b + d * r * .8, b + d * r * 1.3 + A(*up) * .5, b + d * r * 1.6 + A(*up)], r * .5, "copper", 10, 5)
+    def shovel(s, a, b, n=(0, 1, 0)): a, b = A(*a), A(*b); d = unit(b - a); s.cyl(a, b, .03, "wood", 8); s.bone(b - d * .04, b + d * .34, .24, .03, "steel", .55, xd=np.cross(n, d)); s.bone(a - d * .02, a + d * .05, .2, .05, "wood", 1, xd=np.cross(n, d))
+    def dozer(s, x, z0, z1, hw, mat="p1", yaw=10, teeth=4, X=None):
+        """曲がった排土板（前へ掘る歯つき）"""
+        X0, y0 = s.X, s.sym; s.sym = True; s.X = (X if X is not None else np.eye(4)) @ trans((x, 0, 0)) @ rot("Z", yaw); h = z1 - z0; pr = [(0, -.2), (.22, 0), (.5, .08), (.78, .02), (1, -.16)]
+        for (t0, a), (t1, b) in zip(pr[:-1], pr[1:]): s.bone((a, hw / 2, z0 + h * t0 - .01), (b, hw / 2, z0 + h * t1 + .01), .09, hw, mat, 1, .015)
+        for i in range(teeth): y = hw * (i + .5) / teeth; s.bone((-.14, y, z0 + .12), (-.42, y, z0 - .1), .11, hw / teeth * .42, "gun", .7); s.box((.13, y, z0 + h * .5), (.1, .07, h * .8), mat)
+        s.slab([(-.32, z0 + .02), (-.26, z1), (.12, z1 - .05), (.16, z0 + .25), (.02, z0)], hw - .02, .07, mat, .97, 0)
+        for i in range(5): y = hw * (i + .5) / 5; s.box((-.16, y, z1 + .05), (.06, .05, .14), mat)
+        s.box((-.16, hw / 2, z1 + .12), (.08, hw, .06), mat); s.X, s.sym = X0, y0
+    def drum(s, c, ax, r, w, rows=3, n=16, mat="gun", tooth="steel", th=.16):
+        """歯の並んだローラー"""
+        c, ax = A(*c), unit(A(*ax)); s.cyl(c - ax * w / 2, c + ax * w / 2, r * .84, mat, 24); M = frame(c, ax); s.cyl(c - ax * w * .56, c + ax * w * .56, r * .3, "gun", 14)
+        for j in range(rows):
+            for i in range(n): t = 2 * math.pi * (i + .5 * (j % 2)) / n; e = M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t); g = -M[:3, 0] * math.sin(t) + M[:3, 1] * math.cos(t); q = c + ax * w * ((j + .5) / rows - .5); s.bone(q + e * r * .78, q + e * (r + th) + g * th * .5, 2.6 * r / n * 1.1, w / rows * .74, tooth, .5, .015, xd=g)
+    def arch(s, st, mat="p1", n=8, th=.1, a0=-12, gap=.012, bolts=True, skip=()):
+        """x 方向に並べた丸い断面 [(x, 半幅, 上, 下)] をつなぐ、かまぼこ形の装甲"""
+        an = np.radians(np.linspace(a0, 180 - a0, n + 1)); R = [(np.stack([w * np.cos(an), zb + (zt - zb) * np.sin(an)], 1), x) for x, w, zt, zb in st]; X0, y0 = s.X, s.sym; s.sym = False; T = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]]); s.X = T if X0 is None else X0 @ T
+        s.shell(R, mat, th, [(j, n) for j in range(len(st) - 1)] + list(skip), gap, bolts, (0, np.mean([(q[2] * .35 + q[3] * .65) for q in st]), np.mean([q[0] for q in st]))); s.X, s.sym = X0, y0
+
 def extra(name, hexc): paint(name, hexc, rough=.55, wear=.8, wearc="6b6258", dirt=1.0, tile=1.5, shade=.42, decal=.1)
 
 
