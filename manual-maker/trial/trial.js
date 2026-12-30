@@ -12,7 +12,7 @@ const cache = {}; // 確かめている途中の中身
 
 // --- 頼む。頼みごとを書いてから、Claude に知らせる ---
 const WORDS = { make: "動画を送りました。手順書を作ってください。", answers: "質問に答えました。手順書に書き入れて、動画を作り直してください。", remake: "直した内容で、解説動画を作り直してください。", page: "手順書のページを作ってください。" };
-const line = (id, kind) => `${WORDS[kind]}（手順書メーカー・受付番号 ${id}）`;
+const line = (id, kind) => `${WORDS[kind]}（次の手・受付番号 ${id}）`;
 const tell = async (id, kind) => {
   try {
     if (!comments || (await comments.canSendToClaude()) !== "available") return false;

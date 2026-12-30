@@ -66,7 +66,7 @@ def base(req: Request) -> str:
 
 @app.get("/", response_class=HTMLResponse)
 def home(req: Request):
-    return T.TemplateResponse(req, "message.html", {"title": "手順書メーカー", "text": "事業所の方は、お渡しした専用リンクを開いてください。", "home": True})
+    return T.TemplateResponse(req, "message.html", {"title": "次の手", "text": "事業所の方は、お渡しした専用リンクを開いてください。", "home": True})
 
 
 # --- 運営 ---

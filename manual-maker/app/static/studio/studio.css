@@ -29,7 +29,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .mat { color: #fff; padding: env(safe-area-inset-top) 0 0; overflow-x: clip }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); padding: var(--s4) 0; font-size: 14px } .label { background: #fffef8; border-radius: 4px; padding: var(--s2) var(--s4); box-shadow: 0 2px 4px #0003; transform: rotate(-1.5deg) } .label img { display: block; width: 112px; height: auto }
 .lead { display: grid; grid-template-columns: 1fr auto; gap: var(--s3) var(--s5); align-items: end; padding-bottom: var(--s6) }
-.lead h1 { font: 400 clamp(40px, 7.4vw, 60px)/1.2 var(--hand); grid-column: 1 / -1 } .lead h1 span { display: inline-block }
+.lead h1 { font: 400 clamp(64px, 19vw, 96px)/1.2 var(--hand); grid-column: 1 / -1 } .lead h1 span { display: inline-block } .lead h1 span:last-child { color: var(--cut) }
 .lead .catch { font: 400 clamp(24px, 6.4vw, 32px)/1.5 var(--hand); grid-column: 1 / -1 } .catch span { display: inline-block; background: linear-gradient(#b4d44f66, #b4d44f66) no-repeat 0 88% / 100% 24% }
 .mat h2 { font-size: 20px; line-height: 1.5; margin-bottom: var(--s4) } #mine { padding-bottom: var(--s5) }
 .papers.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s5) var(--s4) }
@@ -72,7 +72,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .screen { position: relative; background: #fffaf0; padding: 8px; box-shadow: 0 2px 4px #0003, 0 12px 32px #0005 } .screen canvas { display: block; width: 100%; height: auto; cursor: pointer }
 .screen .ic { position: absolute; right: 16px; bottom: 16px; background: #26301fd9; color: #fff } .screen .ic:hover:not(:disabled) { background: #26301f }
 #hero { grid-column: 1 / -1; margin-top: var(--s3) } #hero figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s4); padding-top: var(--s2); line-height: 1.6 }
-@media (min-width: 900px) { .lead { grid-template: auto auto auto 1fr / minmax(0, 1fr) minmax(0, 1.35fr); column-gap: var(--s7); align-items: start } .lead h1 { grid-column: 1; padding-top: var(--s6) } .lead .catch, .lead .ways { grid-column: 1 } .lead .ways { margin-top: var(--s3) } #hero { grid-area: 1 / 2 / 5 / 3; margin: 0 } }
+@media (min-width: 900px) { .lead { grid-template: auto auto auto 1fr / minmax(0, 1fr) minmax(0, 1.35fr); column-gap: var(--s7); align-items: start } .lead h1 { grid-column: 1; font-size: clamp(72px, 7.4vw, 104px) } .lead .catch, .lead .ways { grid-column: 1 } .lead .ways { margin-top: var(--s3) } #hero { grid-area: 1 / 2 / 5 / 3; margin: 0 } }
 #s-movie { display: grid; height: 100dvh; grid-template: auto minmax(0, 1fr) / minmax(400px, 460px) 1fr; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right) }
 #m-form { overflow-y: auto; padding: var(--s5) var(--s4) var(--s8); border-right: 1px solid var(--rule); background: var(--panel); overscroll-behavior: contain } #m-form h2 { font-size: 18px; line-height: 1.5; margin: var(--s6) 0 var(--s3) } #m-form h2:first-child { margin-top: 0 }
 #m-view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px); background-size: 32px 32px; padding: var(--s5); display: grid; align-content: center; justify-items: center; gap: var(--s3); container-type: size }
