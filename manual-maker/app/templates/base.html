@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<title>{% block title %}次の手{% endblock %}</title>
+<title>{% block title %}お手伝いずかん{% endblock %}</title>
 <link rel="icon" href="/static/icon.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700&display=swap">
@@ -13,7 +13,7 @@
 </head>
 <body class="{% block body %}{% endblock %}">
 {% include "_icons.html" %}
-{% block brand %}<header class="site"><a class="logo" href="{% if token %}/f/{{ token }}{% else %}/{% endif %}"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><span>次の手</span></a>{% block where %}{% endblock %}</header>{% endblock %}
+{% block brand %}<header class="site"><a class="logo" href="{% if token %}/f/{{ token }}{% else %}/{% endif %}"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><span>お手伝いずかん</span></a>{% block where %}{% endblock %}</header>{% endblock %}
 {% block main %}{% endblock %}
 <script src="/static/ui.js"></script>
 {% block script %}{% endblock %}

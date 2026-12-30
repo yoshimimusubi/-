@@ -40,6 +40,6 @@ def facilities(all_: dict, manuals: list[dict], base: str) -> list[dict]:
         out.append({"token": token, "name": f["name"], "url": url, "count": len(own), "live": sum(bool(m["published_at"]) for m in own),
                     "last": day(max(m["created"] for m in own)) if own else "",
                     "new": not own and datetime.now().timestamp() - f.get("created", 0) < 86400,
-                    "invite": f"{f['name']} ご担当者さま\n\n手順書を作る道具「次の手」の専用ページをご用意しました。\nいつもの作業をスマホで話しながら撮って送ると、初めて来る方に向けた、写真と動画つきの手順書ができあがります。\n\n専用ページ：{url}\n\n"
+                    "invite": f"{f['name']} ご担当者さま\n\n手順書を作る道具「お手伝いずかん」の専用ページをご用意しました。\nいつもの作業をスマホで話しながら撮って送ると、初めて来る方に向けた、写真と動画つきの手順書ができあがります。\n\n専用ページ：{url}\n\n"
                               "・このリンクを知っている人は、手順書を作ったり直したりできます。事業所の担当の方だけでお使いください。\n・利用者さんのお顔や、名札、名前の書いてある物は映さないでください。"})
     return out

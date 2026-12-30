@@ -6,8 +6,8 @@
     <div class="wrap">
       <header class="top"><span class="label"><img src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"></span><p>{{ f.name }}</p></header>
       <div class="lead">
-        <h1 aria-label="次の手">{% for c in '次の手' %}<span aria-hidden="true">{{ c }}</span>{% endfor %}</h1>
-        <p class="catch"><span>いつもの仕事を、</span><span>手渡そう。</span></p>
+        <h1 aria-label="お手伝いずかん">{% for w in ('お手伝い', 'ずかん') %}{% set n = loop.index0 * 4 %}<b aria-hidden="true">{% for c in w %}<span style="--n:{{ n + loop.index0 }}">{{ c }}</span>{% endfor %}</b>{% endfor %}</h1>
+        <p class="catch"><span>いつもの仕事が、</span><span>図鑑の1ページに。</span></p>
         <div class="ways">
           <a class="way sun" href="#new">{{ card('video') }}<b>動画から作る</b><small>話しながら撮った動画が、写真と解説動画つきの手順書になります</small></a>
           <button type="button" class="way" id="by-memo">{{ card('pen') }}<b>声・メモ・写真から作る</b><small>その場で1枚の手順書に。PDFやスマホ用の画像で保存できます</small></button>
