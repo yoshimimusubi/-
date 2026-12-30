@@ -5,14 +5,19 @@ const F = {
   yusei: '"Yusei Magic","Klee One",cursive', play: '"Playfair Display",serif', arch: '"Archivo Black",sans-serif',
 };
 // 日本語の書体に字がない言葉では、似た雰囲気の書体に替える
+const plus = (sans, serif, hand = sans) => Object.fromEntries(['maru', 'kaku', 'min', 'klee', 'dela', 'yusei'].map(k => [F[k], F[k].replace(/,[^,]*$/, m => `,${{ min: serif, klee: hand, yusei: hand }[k] || sans}${m}`)])); // 数字や英字は元の書体のまま、足りない字だけ補う
 const SC = '"Noto Sans SC","PingFang SC",sans-serif', ALT = {
   vi: { [F.klee]: '"Patrick Hand",cursive', [F.yusei]: '"Patrick Hand",cursive' },
   zh: { [F.maru]: SC, [F.kaku]: SC, [F.klee]: SC, [F.min]: '"Noto Serif SC","Songti SC",serif', [F.dela]: '"ZCOOL QingKe HuangYou",' + SC, [F.yusei]: '"ZCOOL KuaiLe",' + SC },
+  my: plus('"Noto Sans Myanmar","Myanmar Text"', '"Noto Serif Myanmar","Myanmar Text"'), ne: plus('"Noto Sans Devanagari"', '"Noto Serif Devanagari"', '"Kalam"'),
 }, ALT_CSS = {
   vi: ['Patrick+Hand', ['400 20px "Patrick Hand"']],
   zh: ['Noto+Sans+SC:wght@400;500;700;900|Noto+Serif+SC:wght@500;800|ZCOOL+QingKe+HuangYou|ZCOOL+KuaiLe', ['400 20px "Noto Sans SC"', '500 20px "Noto Sans SC"', '700 20px "Noto Sans SC"', '900 20px "Noto Sans SC"', '500 20px "Noto Serif SC"', '800 20px "Noto Serif SC"', '400 20px "ZCOOL QingKe HuangYou"', '400 20px "ZCOOL KuaiLe"']],
+  ...Object.fromEntries([['my', 'Myanmar', '', []], ['ne', 'Devanagari', '|Kalam:wght@400;700', ['400 20px "Kalam"', '700 20px "Kalam"']]].map(([k, n, css, more]) => [k, [`Noto+Sans+${n}:wght@400;500;700;800;900|Noto+Serif+${n}:wght@500;800${css}`, [...[400, 500, 700, 800, 900].map(w => `${w} 20px "Noto Sans ${n}"`), ...[500, 800].map(w => `${w} 20px "Noto Serif ${n}"`), ...more]]])),
 };
 const langOf = d => d.lang || (/[ăđơưẠ-ỹ]/i.test(docText(d)) ? 'vi' : '');
+/** 「見る人・かかる時間・場所」の名前の列の幅。ふだんは base、ほかの言葉で長い名前になったときは、その長さに合わせる */
+const nameW = (P, s, base, w) => Math.max(P.u(base), ...metaOf(P).map(([k]) => tw(P.L(k), P.font('b', P.u(s), w)) + P.u(16)));
 const metaOf = P => [['who', P.doc.who], ['time', P.doc.time], ['place', P.doc.place]].filter(m => m[1]);
 const coverIcon = d => d.icon || guessIcon(d.title || '', (d.steps.find(s => s.icon) || {}).icon || 'memo');
 const footText = P => [P.doc.org, P.doc.date].filter(Boolean).join('　');
@@ -94,7 +99,7 @@ zasshi: {
     const p = P.p, d = P.doc, ph = P.phone, L = (d.title || '').length, s = ph ? (L > 16 ? 86 : 104) : L > 20 ? 70 : L > 14 ? 82 : 96;
     const hh = ph ? 1010 + (P.ex || 0) * .85 : 640, v = P.tate(d.title || '手順書の名前', 0, 0, s, hh - P.M - (ph ? 90 : 70), p.ink), pw = P.W - P.M - v.w - (ph ? 50 : 64);
     const le = d.lead ? P.T(d.lead, { f: 'h', w: 500, s: ph ? 27 : 29, max: ph ? P.cw : P.cw * .56, lh: 1.7, mode: 'phrase' }) : null;
-    const mw = ph ? P.cw : P.cw * .36, mt = metaOf(P).map(([k, x]) => [P.T(P.L(k), { s: 18, c: p.accent, w: 700 }), P.T(x, { s: 21, max: mw - P.u(130) })]), rh = m => Math.max(m[1].h, m[0].h) + P.u(16);
+    const mw = ph ? P.cw : P.cw * .36, nw = nameW(P, 18, 130, 700), mt = metaOf(P).map(([k, x]) => [P.T(P.L(k), { s: 18, c: p.accent, w: 700 }), P.T(x, { s: 21, max: mw - nw })]), rh = m => Math.max(m[1].h, m[0].h) + P.u(16);
     const mh = mt.reduce((a, m) => a + rh(m), 0), low = ph ? (le ? le.h + 30 : 0) + mh : Math.max(le ? le.h : 0, mh);
     return { h: hh + (low ? P.u(36) + low : 0), d: () => {
       const c = P.c; P.clip(() => { c.beginPath(); c.rect(0, 0, pw, hh); }, () => {
@@ -104,7 +109,7 @@ zasshi: {
       const rx = P.W - P.M; v.d(rx, P.M);
       if (d.org) { const o = P.T(d.org, { s: 18, w: 700, max: v.w + 40, cap: 2, c: p.accent, lh: 1.4 }); o.d(pw + (ph ? 26 : 32), hh - o.h); }
       let y = hh + P.u(36); if (le) le.d(P.M, y); if (ph && le) y += le.h + 30;
-      const mx = ph ? P.M : P.W - P.M - mw; mt.forEach(m => { P.line(mx, y, mx + mw, y, p.ink, P.u(1)); m[0].d(mx, y + P.u(8)); m[1].d(mx + P.u(130), y + P.u(8)); y += rh(m); });
+      const mx = ph ? P.M : P.W - P.M - mw; mt.forEach(m => { P.line(mx, y, mx + mw, y, p.ink, P.u(1)); m[0].d(mx, y + P.u(8)); m[1].d(mx + nw, y + P.u(8)); y += rh(m); });
     } };
   },
   running(P) { const t = P.T(P.doc.title || '', { f: 'h', s: 22, max: P.cw, cap: 1 }), h = P.u(P.phone ? 74 : 92); return { h, d: () => { t.d(P.M, h - t.h - P.u(16)); P.line(P.M, h, P.W - P.M, h, P.p.ink, P.u(1)); } }; },
@@ -135,7 +140,7 @@ kukkiri: {
     const p = P.p, d = P.doc, ph = P.phone, L = (d.title || '').length, ex = ph ? P.ex || 0 : 0, z = ph ? 470 + ex : 400, tw0 = ph ? P.cw : P.cw - z + 10;
     const ti = P.T(d.title || '手順書の名前', { f: 'h', s: ph ? (L > 12 ? 70 : 82) : L > 18 ? 74 : L > 10 ? 92 : 112, max: tw0, bal: true, lh: 1.16, c: p.on });
     const le = d.lead ? P.T(d.lead, { s: 26, w: 700, max: tw0, lh: 1.55, c: p.on, mode: 'phrase' }) : null, org = d.org ? P.T(d.org, { s: 21, w: 700, c: p.on, max: tw0 }) : null;
-    const m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 18, w: 700, c: p.main === '#ffd200' ? p.main : '#fff' }), P.T(v, { f: 'h', s: 24, c: '#fff', max: P.cw - P.u(120), lh: 1.4 })]);
+    const m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 18, w: 700, c: p.main === '#ffd200' ? p.main : '#fff' }), P.T(v, { f: 'h', s: 24, c: '#fff', max: P.cw - P.u(10) - nameW(P, 18, 110, 700), lh: 1.4 })]), nw = nameW(P, 18, 110, 700);
     const sw = m.reduce((a, q) => a + q[0].w + q[1].w + P.u(48), 0), stack = sw > P.cw, bar = !m.length ? P.u(18) : stack ? m.reduce((a, q) => a + q[1].h, 0) + P.u(30) : P.u(76);
     const txt = (org ? org.h + P.u(10) : 0) + ti.h + (le ? le.h + P.u(20) : 0), top = ph ? z + 40 : P.u(72), bh = Math.max(top + txt + P.u(52), ph ? 0 : 440);
     return { h: bh + bar, d: () => {
@@ -144,7 +149,7 @@ kukkiri: {
       else { const R = ph ? 330 + ex * .35 : 270; P.clip(() => { c.beginPath(); c.rect(0, 0, P.W, ph ? z + 30 : bh); }, () => { const cx = ph ? P.W - 330 : P.W - 210, cy = ph ? 190 + ex * .5 : bh * .52; P.circ(cx, cy, R, p.dark); const a = R * 1.08; P.art(coverIcon(d), cx - a / 2, cy - a / 2, a, p.main === '#ffd200' ? p.main : '#fff', 1.5); }); }
       let y = ph ? top : Math.max(top, (bh - txt) / 2); if (org) { org.d(P.M, y); y += org.h + P.u(10); } ti.d(P.M, y); y += ti.h + P.u(20); if (le) le.d(P.M, y);
       c.fillStyle = p.dark; c.fillRect(0, bh, P.W, bar);
-      let mx = P.M, my = bh + (stack ? P.u(15) : 0); m.forEach(q => { if (stack) { q[0].d(P.M, my + (q[1].lh - q[0].h) / 2); q[1].d(P.M + P.u(110), my); my += q[1].h; } else { q[0].d(mx, bh + (bar - q[0].h) / 2); q[1].d(mx + q[0].w + P.u(12), bh + (bar - q[1].h) / 2); mx += q[0].w + q[1].w + P.u(48); } });
+      let mx = P.M, my = bh + (stack ? P.u(15) : 0); m.forEach(q => { if (stack) { q[0].d(P.M, my + (q[1].lh - q[0].h) / 2); q[1].d(P.M + nw, my); my += q[1].h; } else { q[0].d(mx, bh + (bar - q[0].h) / 2); q[1].d(mx + q[0].w + P.u(12), bh + (bar - q[1].h) / 2); mx += q[0].w + q[1].w + P.u(48); } });
     } };
   },
   running(P) { const h = P.u(70), t = P.T(P.doc.title || '', { f: 'h', s: 24, max: P.cw, cap: 1, c: '#fff' }); return { h, d: () => { P.box(0, 0, P.W, h, 0, P.p.dark); t.d(P.M, (h - t.h) / 2); } }; },
@@ -178,14 +183,14 @@ note: {
   header(P) {
     const p = P.p, d = P.doc, ph = P.phone, L = (d.title || '').length, ex = ph ? P.ex || 0 : 0, z = ph ? 520 + ex * .5 : 380, tw0 = ph ? P.cw : P.cw - z - 50;
     const ti = P.T(d.title || '手順書の名前', { f: 'h', s: ph ? 60 : L > 16 ? 62 : 74, max: tw0, bal: true, lh: 1.42, under: this.mark(P) }), le = d.lead ? P.T(d.lead, { s: 26, max: tw0, lh: 1.6, mode: 'phrase' }) : null, org = d.org ? P.T(d.org, { s: 21, max: tw0, c: p.accent }) : null;
-    const mt = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 20, c: p.accent }), P.T(v, { s: 23, max: tw0 - P.u(130), lh: 1.4 })]), mh = mt.reduce((a, m) => a + m[1].h + P.u(12), 0);
+    const nw = nameW(P, 20, 126), mt = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 20, c: p.accent }), P.T(v, { s: 23, max: tw0 - nw, lh: 1.4 })]), mh = mt.reduce((a, m) => a + m[1].h + P.u(12), 0);
     const txt = (org ? org.h + P.u(6) : 0) + ti.h + (le ? le.h + P.u(20) : 0) + (mh ? mh + P.u(22) : 0), top = ph ? z + 150 + ex * .2 : P.u(90), h = Math.max(top + txt, ph ? 0 : z + 110) + P.u(12);
     return { h, d: () => {
       const w = ph ? Math.min(P.cw, z * 1.2) : z, x = ph ? (P.W - w) / 2 : P.W - P.M - z, y0 = ph ? 90 + ex * .06 : 76;
       this.polaroid(P, x, y0, w, z, .035, (X, Y, W, H) => { if (P.img(d.cover)) return P.cover(d.cover, X, Y, W, H); P.box(X, Y, W, H, 0, p.soft); const a = Math.min(W, H) * .74; P.art(coverIcon(d), X + (W - a) / 2, Y + (H - a) / 2, a); });
       this.tape(P, x + w * .5, y0 + 4, P.u(150), -.05);
       let y = ph ? top : Math.max(P.u(72), (h - txt) / 2); if (org) { org.d(P.M, y); y += org.h + P.u(6); } ti.d(P.M, y); y += ti.h + P.u(20); if (le) { le.d(P.M, y); y += le.h; } else y -= P.u(20);
-      y += P.u(22); mt.forEach((m, i) => { m[0].d(P.M, y + (m[1].lh - m[0].h) / 2); m[1].d(P.M + P.u(126), y); P.rough([[P.M, y + m[1].h + P.u(3)], [P.M + tw0 * .5, y + m[1].h + P.u(4)], [P.M + tw0 * .96, y + m[1].h + P.u(3)]], p.ink, P.u(1.6), i + 4, 1, .5); y += m[1].h + P.u(12); });
+      y += P.u(22); mt.forEach((m, i) => { m[0].d(P.M, y + (m[1].lh - m[0].h) / 2); m[1].d(P.M + nw, y); P.rough([[P.M, y + m[1].h + P.u(3)], [P.M + tw0 * .5, y + m[1].h + P.u(4)], [P.M + tw0 * .96, y + m[1].h + P.u(3)]], p.ink, P.u(1.6), i + 4, 1, .5); y += m[1].h + P.u(12); });
     } };
   },
   running(P) { const t = P.T(P.doc.title || '', { f: 'h', s: 24, max: P.cw * .8, cap: 1, under: this.mark(P) }), h = P.u(P.phone ? 78 : 96); return { h, d: () => t.d(P.M, h - t.h - P.u(4)) }; },
@@ -216,7 +221,7 @@ retro: {
   header(P) {
     const p = P.p, d = P.doc, ph = P.phone, L = (d.title || '').length, ex = ph ? P.ex || 0 : 0, R = ph ? Math.min(360, 270 + ex * .15) : 188, tw0 = ph ? P.cw : P.cw - R * 2 - 46, ss = P.u(12);
     const ti = P.T(d.title || '手順書の名前', { f: 'h', s: ph ? (L > 12 ? 58 : 68) : L > 16 ? 62 : L > 9 ? 78 : 96, max: tw0, bal: true, lh: 1.3, c: '#fff6e0' }), le = d.lead ? P.T(d.lead, { s: 25, max: tw0, lh: 1.6, c: '#fff6e0', mode: 'phrase' }) : null, org = d.org ? P.T(d.org, { s: 21, w: 900, c: p.ink }) : null;
-    const m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 19, w: 900, c: p.accent }), P.T(v, { s: 23, w: 900, max: P.cw - P.u(140), lh: 1.4 })]), sw = m.reduce((a, q) => a + q[0].w + q[1].w + P.u(50), 0), st = sw > P.cw, mh = !m.length ? 0 : (st ? m.reduce((a, q) => a + q[1].h + P.u(6), 0) : P.u(40)) + P.u(20);
+    const m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 19, w: 900, c: p.accent }), P.T(v, { s: 23, w: 900, max: P.cw - P.u(14) - nameW(P, 19, 126, 900), lh: 1.4 })]), nw = nameW(P, 19, 126, 900), sw = m.reduce((a, q) => a + q[0].w + q[1].w + P.u(50), 0), st = sw > P.cw, mh = !m.length ? 0 : (st ? m.reduce((a, q) => a + q[1].h + P.u(6), 0) : P.u(40)) + P.u(20);
     const txt = (org ? P.u(60) : 0) + ti.h + (le ? le.h + P.u(18) : 0), top = ph ? R * 2 + 130 + ex * .4 : P.u(74), bh = Math.max(top + txt + P.u(56) + ex * .2, ph ? 0 : R * 2 + 100);
     return { h: bh + ss * 3 + mh, d: () => {
       const c = P.c, cx = ph ? P.W / 2 : P.W - P.M - R + 6, cy = ph ? R + 76 + ex * .2 : bh / 2;
@@ -227,7 +232,7 @@ retro: {
       let y = ph ? top : Math.max(P.u(60), (bh - txt) / 2);
       if (org) { const w = org.w + P.u(40), h = P.u(42); P.box(P.M, y, w, h, 99, p.a, p.ink, P.u(3)); org.d(P.M + P.u(20), y + (h - org.h) / 2); y += P.u(60); }
       const runs = P.runs; P.runs = null; ti.d(P.M + P.u(4), y + P.u(5), p.ink); P.runs = runs; ti.d(P.M, y); y += ti.h + P.u(18); if (le) le.d(P.M, y);
-      let mx = P.M, my = bh + ss * 3 + P.u(20); m.forEach(q => { q[0].d(mx, my + (q[1].lh - q[0].h) / 2); q[1].d(st ? mx + P.u(126) : mx + q[0].w + P.u(12), my); if (st) my += q[1].h + P.u(6); else mx += q[0].w + q[1].w + P.u(50); });
+      let mx = P.M, my = bh + ss * 3 + P.u(20); m.forEach(q => { q[0].d(mx, my + (q[1].lh - q[0].h) / 2); q[1].d(st ? mx + nw : mx + q[0].w + P.u(12), my); if (st) my += q[1].h + P.u(6); else mx += q[0].w + q[1].w + P.u(50); });
     } };
   },
   running(P) { const h = P.u(70), t = P.T(P.doc.title || '', { f: 'h', s: 23, max: P.cw, cap: 1, c: '#fff6e0' }), s = P.u(6); return { h: h + s * 2, d: () => { P.box(0, 0, P.W, h, 0, P.p.main); P.box(0, h, P.W, s, 0, P.p.a); P.box(0, h + s, P.W, s, 0, P.p.b); t.d(P.M, (h - t.h) / 2); } }; },
@@ -264,7 +269,7 @@ kokuban: {
   header(P) {
     const p = P.p, d = P.doc, ph = P.phone, L = (d.title || '').length, ex = ph ? P.ex || 0 : 0, z = ph ? 480 + ex * .4 : 350, tw0 = ph ? P.cw : P.cw - z - 40;
     const ti = P.T(d.title || '手順書の名前', { f: 'h', s: ph ? (L > 12 ? 62 : 74) : L > 16 ? 66 : L > 9 ? 84 : 104, max: tw0, bal: true, lh: 1.26 }), le = d.lead ? P.T(d.lead, { s: 26, max: tw0, lh: 1.6, c: p.body, mode: 'phrase' }) : null, org = d.org ? P.T(d.org, { s: 22, c: p.b, max: tw0 }) : null;
-    const m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 20, c: p.accent }), P.T(v, { s: 24, max: tw0 - P.u(130), lh: 1.4 })]), mh = m.reduce((a, q) => a + q[1].h + P.u(6), 0);
+    const nw = nameW(P, 20, 126), m = metaOf(P).map(([k, v]) => [P.T(P.L(k), { s: 20, c: p.accent }), P.T(v, { s: 24, max: tw0 - nw, lh: 1.4 })]), mh = m.reduce((a, q) => a + q[1].h + P.u(6), 0);
     const txt = (org ? org.h + P.u(8) : 0) + ti.h + P.u(26) + (le ? le.h + P.u(8) : 0) + (mh ? mh + P.u(16) : 0), top = ph ? z + 140 + ex * .3 : P.u(84), h = Math.max(top + txt, ph ? 0 : z + 120);
     return { h, d: () => {
       const x = ph ? (P.W - z) / 2 : P.W - P.M - z, y0 = ph ? 90 + ex * .15 : (h - z) / 2 + 14;
@@ -272,7 +277,7 @@ kokuban: {
       else { P.ring(x + z / 2, y0 + z / 2, z * .5, p.b, P.u(4), 6); P.ring(x + z / 2, y0 + z / 2, z * .47, p.b, P.u(2), 11); const a = z * .6; P.art(coverIcon(d), x + (z - a) / 2, y0 + (z - a) / 2, a, p.ink, 1.1); }
       let y = ph ? top : Math.max(P.u(66), (h - txt) / 2 + P.u(14)); if (org) { org.d(P.M, y); y += org.h + P.u(8); } ti.d(P.M, y); y += ti.h + P.u(6);
       P.rough([[P.M, y + 6], [P.M + ti.w * .5, y + 2], [P.M + ti.w, y + 8]], p.accent, P.u(5), 3); y += P.u(20); if (le) { le.d(P.M, y); y += le.h; } y += P.u(16);
-      m.forEach(q => { q[0].d(P.M, y + (q[1].lh - q[0].h) / 2); q[1].d(P.M + P.u(126), y); y += q[1].h + P.u(6); });
+      m.forEach(q => { q[0].d(P.M, y + (q[1].lh - q[0].h) / 2); q[1].d(P.M + nw, y); y += q[1].h + P.u(6); });
     } };
   },
   running(P) { const t = P.T(P.doc.title || '', { f: 'h', s: 25, max: P.cw, cap: 1 }), h = P.u(P.phone ? 90 : 104); return { h, d: () => { t.d(P.M, h - t.h - P.u(12)); P.rough([[P.M, h - 6], [P.W / 2, h - 9], [P.W - P.M, h - 5]], P.p.accent, P.u(3), 4); } }; },

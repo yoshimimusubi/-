@@ -34,6 +34,9 @@
 <details class="more" id="cutbox"><summary>動画から外した部分</summary><ul class="cuts" id="cuts"></ul></details></div></section>
 
 <section class="sec" id="publish"><header><h2>公開する</h2><p>公開すると、リンクを知っている人が見られるようになります。検索には出ません。</p></header>
+<div class="bit" id="tongues"><div><h3>外国語でも読めるようにする</h3><p>来る方が、ページの上で言葉を切り替えられます。動画の声は日本語のままで、動画の下に訳が出ます。</p></div>
+<ul id="langs"></ul>
+<p class="hint">AI が訳します。渡す前に、その言葉が分かる方に見てもらうと安心です。訳したあとで文を直したときは、ページを出すときに、直した文だけを訳します。</p></div>
 <div id="warn"></div>
 <div id="checks"><label class="check"><input type="checkbox" class="pc"><span>手順と注意が、実際のやり方と合っている</span></label>
 <label class="check"><input type="checkbox" class="pc"><span>写真と動画に、顔や名前が映っていない（「見え方を見る」で最後まで見て、読み上げも聞いた）</span></label>
@@ -52,7 +55,9 @@
 <div class="range">{% for k, w in (('start', '始まり'), ('end', '終わり')) %}<span class="nud">{{ w }}<button type="button" class="ico" data-n="{{ k }},-1" aria-label="{{ w }}を1秒早く">{{ ui.i("minus") }}</button><output id="c{{ k[0] }}"></output><button type="button" class="ico" data-n="{{ k }},1" aria-label="{{ w }}を1秒遅く">{{ ui.i("plus") }}</button></span>{% endfor %}<button type="button" class="btn small" id="play">{{ ui.i("play") }}この区間を見る</button></div></div>
 <p class="acts ends2"><button type="button" data-close>やめる</button><button type="button" class="primary" id="fix">これで決める</button></p></dialog>
 <dialog id="peek" aria-label="動画の場面"><header><h2>送った動画</h2><button type="button" class="ico" data-close aria-label="閉じる">{{ ui.i("x") }}</button></header><video id="peekv" playsinline controls preload="none"></video></dialog>
+<dialog id="tongue" aria-labelledby="tt"><header><h2 id="tt"></h2><button type="button" class="ico" data-close aria-label="閉じる">{{ ui.i("x") }}</button></header><p class="hint">その言葉が分かる方に、この画面を見てもらってください。直した訳は、閉じると保存されます。</p><div id="trs"></div>
+<p class="acts ends2"><button type="button" class="quiet danger" id="toff">この言葉をやめる</button><button type="button" class="primary" id="tsee">{{ ui.i("eye") }}この言葉で見る</button></p></dialog>
 <dialog id="sure" class="sure" aria-labelledby="st"><h2 id="st"></h2><p id="sp"></p><p class="acts"><button type="button" data-close>もどる</button><button type="button" class="primary danger" id="yes"></button></p></dialog>
 <script type="application/json" id="data">{{ data | tojson }}</script>
 {% endblock %}
-{% block script %}<script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/edit.js"></script>{% endblock %}
+{% block script %}<script src="/static/words.js"></script><script src="/static/lang.js"></script><script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/edit.js"></script>{% endblock %}

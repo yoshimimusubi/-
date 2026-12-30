@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, draft, media, movie, news, people, pipeline, sound, store, transcribe, voice
+from app import config, draft, media, movie, news, people, pipeline, sound, store, transcribe, voice, words
 from app.main import app
 
 AI = {
@@ -572,3 +572,97 @@ def test_news_page(client):
     token = store.add_facility("テスト園")
     assert client.get(f"/f/{token}/news").json()["items"][0]["reports"] == 2 and client.get("/f/nashi/news").status_code == 404
     assert client.get("/news/" + "a" * 20 + ".jpg").status_code == 200 and client.get("/news/now.json").status_code == 404
+
+
+def fake_words(lost=(), calls=None):
+    """訳の代わりに、頭に【訳】を付けて返す。lost の文は 1 度目だけ抜かす。"""
+    lost = set(lost)
+
+    def ask(system, model, content):
+        q = json.loads(content[0]["text"])
+        if calls is not None:
+            calls.append((system, [r["text"] for r in q["rows"]], q["done"]))
+        out = [{"n": r["n"], "text": "【訳】" + r["text"]} for r in q["rows"] if r["text"] not in lost]
+        lost.clear()
+        return {"rows": out + [{"n": 999, "text": "頼んでいない行"}]}
+    return ask
+
+
+def test_words_cover_every_language():
+    """決まった文の訳は、どの言葉にも同じ数だけある。画面と同じ中身を、訳すときも使う。"""
+    assert [*words.LANGS] == ["en", "id", "my", "vi", "fil", "ne", "zh"]
+    for ja, row in words.DATA["labels"].items():
+        assert len(row) == len(words.LANGS) and all(x.strip() for x in row), ja
+    assert "{lang}" in words.DATA["rules"]
+
+
+def test_only_new_lines_are_translated(monkeypatch):
+    d = AI | {"ask": ""}
+    all_, calls = words.texts(d), []
+    assert len(all_) == len(set(all_)) and "机ふき" in all_ and "しずくが落ちない。" in all_ and "" not in all_
+    monkeypatch.setattr(draft, "ask", fake_words(lost=[all_[1]], calls=calls))
+    en = words.translate(d, "en", {"机ふき": "Wiping tables", "もうない文": "gone"})
+    assert "English" in calls[0][0] and "机ふき" not in calls[0][1] and calls[0][2] == [["机ふき", "Wiping tables"]]
+    assert calls[1][1] == [all_[1]] and len(calls) == 2  # 抜けた行だけ、もう 1 度
+    assert en["机ふき"] == "Wiping tables" and en[all_[2]] == "【訳】" + all_[2] and not words.missing(d, en)
+    assert "もうない文" not in words.used(d, {"en": en})["en"] and "頼んでいない行" not in en.values()
+    monkeypatch.setattr(draft, "ask", lambda *a: {"rows": []})
+    with pytest.raises(draft.DraftError, match="ベトナム語"):
+        words.translate(d, "vi", {})
+
+
+def test_words_reach_the_public_page(client, made, monkeypatch):
+    """訳した言葉だけが公開ページに出る。直した訳・外した言葉は、公開しなおすまで出ない。"""
+    url, mid = made
+    pub = f"/m/{store.load(mid)['public_id']}"
+    seen = lambda: json.loads(re.search(r'id="lang">(.*?)</script>', client.get(pub).text, re.S)[1])
+    monkeypatch.setattr(draft, "ask", fake_words())
+    assert client.post(url + "/words/xx").status_code == 404
+    r = client.post(url + "/words/en").json()
+    assert not words.missing(store.load(mid)["draft"], r["words"]["en"])
+    assert client.post(url + "/publish", json={"checks": [True] * 3}).status_code == 200
+    s = seen()
+    assert [*s["words"]] == ["en"] and s["words"]["en"]["机ふき"] == "【訳】机ふき" and s["cues"] and not s["preview"]
+    assert not client.get(url + "/status").json()["changed"]
+    en = r["words"]["en"] | {"机ふき": " Wiping tables ", "布巾": " "}
+    r = client.put(url + "/words/en", json=en).json()
+    assert r["changed"] and r["words"]["en"]["机ふき"] == "Wiping tables" and "布巾" not in r["words"]["en"]
+    assert seen()["words"]["en"]["机ふき"] == "【訳】机ふき"
+    assert client.post(url + "/publish", json={"checks": [True] * 3}).status_code == 200
+    assert seen()["words"]["en"]["机ふき"] == "Wiping tables"
+    assert client.delete(url + "/words/en").json()["words"] == {}
+    monkeypatch.setattr(draft, "ask", lambda *a: {"rows": []})
+    assert client.post(url + "/words/ne").status_code == 502 and not store.load(mid)["words"]
+    client.post(url + "/unpublish")
+
+
+def test_old_movie_gets_subtitles(client, made, monkeypatch):
+    """字幕の時刻を残していなかったころの動画は、作り直さずに時刻だけ出す。"""
+    url, mid = made
+    m = store.load(mid)
+    old, movie_file = m["cues"], store.folder(mid) / "out" / m["digest"]
+    end, at = media.probe(movie_file)["duration"], movie_file.stat().st_mtime_ns
+    assert old and all(0 <= c["a"] < c["b"] <= end + .1 for c in old) and [c["a"] for c in old] == sorted(c["a"] for c in old)
+    said = {x for c in old for x in c["t"]}
+    assert said <= set(words.texts(m["draft"])) | set(words.DATA["labels"])  # どの字幕にも、訳がある
+    store.update(mid, cues=None)
+    monkeypatch.setattr(draft, "ask", fake_words())
+    assert client.post(url + "/words/my").status_code == 200
+    wait(client, url)
+    m = store.load(mid)
+    assert m["cues"] == old and movie_file.stat().st_mtime_ns == at
+    client.delete(url + "/words/my")
+
+
+def test_render_goes_on_after_a_stop(made, monkeypatch):
+    """作り直している途中でサーバーが止まっても、次に動いたときに続きから作る。止まったままだと、公開できなくなる。"""
+    _, mid = made
+    put = []
+    monkeypatch.setattr(pipeline.jobs, "put", put.append)
+    monkeypatch.setattr(pipeline.threading, "Thread", lambda **k: type("T", (), {"start": lambda self: None})())
+    store.update(mid, render_busy=True)
+    try:
+        pipeline.start()
+    finally:
+        store.update(mid, render_busy=False)
+    assert ("render", mid) in put

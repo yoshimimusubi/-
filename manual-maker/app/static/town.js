@@ -14,6 +14,7 @@ const HOLD = {
 const carry = (n) => (n ? { hold: HOLD[n], hl: [38, -36, -1], hr: [62, -36, -1] } : {}), front = (n) => (n ? { hold: (h) => PEN.at(-52, 0, () => HOLD[n](h)), hl: [-26, -34, 1], hr: [26, -34, -1] } : {});
 
 /* ---- スケッターのしくみ。家を出て、手伝って、お礼をもらって、町へもどる。1 本の道を、カメラが追いかける ---- */
+let speak = (s) => s; // ふきだしの言葉。来る方のページでは lang.js が、選んだ言葉に替える
 const DUR = 27.4, CUT = [0, 6.4, 13.2, 18.9, DUR], STILL = [3.4, 10.4, 16.7, 24.6];
 const film = sheet(600, (t, W, H, c) => {
   t %= DUR; const n1 = stroll(t, 1.1, 0, 640, 1, 130), n2 = stroll(t, 7.3, 640, 745, 1, 110), n3 = stroll(t, 11, 745, 1330, 1, 142), me = t < 7 ? n1 : t < 10.6 ? n2 : n3, far = io(seg(t, 18.7, 20.6)), z = mix(1, W < 1000 ? .56 : .68, far);
@@ -43,7 +44,7 @@ const film = sheet(600, (t, W, H, c) => {
   if (t > 11.6 && t < 15.7) PEN.edged(() => thing("letter", mix(1424, 1376, io(seg(t, 15.2, 15.7))), -134, .66)); spark(1356, -150, 100, seg(t, 15.7, 16.4));
   const k = stroll(t, 1.6, -170, 480, 1, 130); all ? catSit(1240, 6, 1, { paw: 1, hop: max(0, sin(t * 5)) * 20 }) : t < 7 ? catWalk(k.x, 14, 1, { go: k.x / CATCYCLE, w: k.w }) : catSit(480, 14, 1, { paw: 0, look: 1 });
   if (all) { man("gen", 640, 2, 1, { sit: "wheel", mood: "joy", hl: up(-1, 1, t), hr: up(1, 6, t) }); man("rin", 440, 4, 1, wave(2)); man("joe", 1690, 4, 1, wave(9)); if (W > 1000) { man("ken", 1862, 4, 1, wave(11)); } }
-  if (!all) { bubble("いってきます！", mix(60, 90, seg(t, 0, 2)) + me.x, -338, 34, seg(t, .1, .8) * (1 - seg(t, 2, 2.3)), { tip: -30 }); bubble("お茶をどうぞ", 750, -338, 34, seg(t, 7.9, 8.5) * (1 - seg(t, 10.2, 10.5))); bubble("ありがとう！", 1480, -354, 38, seg(t, 15.3, 15.9) * (1 - seg(t, 18.3, 18.6))); }
+  if (!all) { bubble(speak("いってきます！"), mix(60, 90, seg(t, 0, 2)) + me.x, -338, 34, seg(t, .1, .8) * (1 - seg(t, 2, 2.3)), { tip: -30 }); bubble(speak("お茶をどうぞ"), 750, -338, 34, seg(t, 7.9, 8.5) * (1 - seg(t, 10.2, 10.5))); bubble(speak("ありがとう！"), 1480, -354, 38, seg(t, 15.3, 15.9) * (1 - seg(t, 18.3, 18.6))); }
   c.restore(); if (all) confetti(0, W, -20, gy, t, 26);
   const veil = max(1 - seg(t, 0, .4), seg(t, DUR - .4, DUR)); if (veil > 0) { c.globalAlpha = veil; c.fillStyle = C.paper; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
 });
@@ -141,7 +142,7 @@ const ART = {
 function art(cv, kind) { return PEN.mount(cv, sheet(360, (t, W, H, c) => { const y = 316; paper(c, W, H, y); blob(W / 2, 160, 150, C.glow, kind.length); cloud(W * .16 + sin(t * .4) * 12, 60, .42); cloud(W * .84 + sin(t * .3) * 12, 44, .34); c.translate(0, y); ground(-20, W + 20, 0, 1, 7); (ART[kind] || ART.note)(t, W, H); }), 5); }
 /** root の中の、紹介のアニメと、上の帯を動かしはじめる */
 const start = (root) => { root.querySelectorAll(".town").forEach(play); root.querySelectorAll("[data-parade]").forEach((c) => parade(c)); };
-return { DUR, CUT, STILL, film, play, road, parade, carrier, cheer, cat, art, start };
+return { DUR, CUT, STILL, tongue: (f) => { speak = f; }, film, play, road, parade, carrier, cheer, cat, art, start };
 })();
 TOWN.start(document);
 try { if (sessionStorage.getItem("mm-new") === location.pathname) { sessionStorage.removeItem("mm-new"); TOWN.cheer(); toast("手順書ができました！"); } } catch {} // 作っている画面から来たとき

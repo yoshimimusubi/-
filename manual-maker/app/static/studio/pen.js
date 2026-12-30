@@ -47,7 +47,7 @@ const PEN = (() => {
 
   /* ---- 文字 ---- */
   function word(s, x, y, size, o = {}) { // p で1字ずつ書かれていく
-    s = String(s || ''); if (!s) return 0; const f = `${o.fw || 400} ${size}px ${o.font || font}`; c.save(); c.font = f; const w = tw(s, f), k = o.max && w > o.max ? o.max / w : 1, p = o.p ?? 1, g = [...s], n = g.length, step = Math.min(.09, 1 / n), len = n * step + .25; c.translate(x, y); c.scale(k, k); c.textBaseline = 'middle'; c.textAlign = 'left'; let pre = ''; const X0 = o.al === 'l' ? 0 : -w / 2;
+    s = String(s || ''); if (!s) return 0; const f = `${o.fw || 400} ${size}px ${o.font || font}`; c.save(); c.font = f; const w = tw(s, f), k = o.max && w > o.max ? o.max / w : 1, p = o.p ?? 1, g = chars(s), n = g.length, step = Math.min(.09, 1 / n), len = n * step + .25; c.translate(x, y); c.scale(k, k); c.textBaseline = 'middle'; c.textAlign = 'left'; let pre = ''; const X0 = o.al === 'l' ? 0 : -w / 2;
     const u = p * len, draw = pass => { pre = ''; g.forEach((ch, i) => { const q = c01((u - i * step) / .25), gx = X0 + tw(pre + ch, f) - tw(ch, f), cw = tw(ch, f); pre += ch; if (q <= 0) return; const b = back(q); c.save(); c.translate(gx + cw / 2, (1 - b) * size * .4 + (o.wave ? sin(T * 5 - i * .6) * size * .05 : 0)); c.rotate((R(i + boil * 7) - .5) * .02 + (1 - q) * -.2); c.scale(b, b); if (pass) { c.strokeStyle = o.halo || C.wht; c.lineJoin = 'round'; c.lineWidth = o.hw || size * .24; c.strokeText(ch, -cw / 2, 0); } else { c.fillStyle = o.c || C.deep; c.fillText(ch, -cw / 2, 0); } c.restore(); }); };
     if (o.halo !== 0) draw(1); draw(0); c.restore(); return w * k;
   }

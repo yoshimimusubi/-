@@ -9,7 +9,7 @@ const GUIDE = (() => {
   /** 日本語の文を、読点や言葉の切れ目を選んで折る */
   function fold(s, font, max) { const a = foldAt(s, font, max); if (a.length > 1 && [...a[a.length - 1]].length < 4) for (const k of [.94, .88, .82]) { const b = foldAt(s, font, max * k); if (b.length === a.length && [...b[b.length - 1]].length > 3) return b; } return a; }
   function foldAt(s, font, max) {
-    if (!/[ぁ-んァ-ヶ一-龠]/.test(s)) return wrap(s, font, max); const out = [];
+    if (CPLX.test(s) || !/[ぁ-んァ-ヶ一-龠]/.test(s)) return wrap(s, font, max); const out = [];
     for (const para of s.split('\n')) { let g = [...para.trim()]; while (g.length) { let n = 1; while (n < g.length && tw(g.slice(0, n + 1).join(''), font) <= max) n++; if (n >= g.length) { out.push(g.join('')); break; } let best = n, low = 99; for (let i = n; i > Math.max(1, n * .62); i--) { const a = g[i - 1], b = g[i]; if (NO_START.test(b) || NO_END.test(a) || /[0-9A-Za-z]/.test(a) && /[0-9A-Za-z]/.test(b)) continue; const k = (/[、。！？!?]/.test(a) ? 0 : /[ぁ-ん」）]/.test(a) && /[一-龠ァ-ヶ「（0-9A-Za-z]/.test(b) ? 1 : 5) + (n - i) * .55; if (k < low) { low = k; best = i; } } out.push(g.slice(0, best).join('')); g = g.slice(best); } }
     return out;
   }

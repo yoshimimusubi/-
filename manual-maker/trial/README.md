@@ -15,14 +15,15 @@
 
 ## 保存場所の中身
 
-`<id>` は手順書の番号。`jobs` `asks` `edits` はページが書き、`results` は Claude が書く。
+`<id>` は手順書の番号。`jobs` `asks` `edits` `words` はページが書き、`results` は Claude が書く。
 
 | 場所 | 中身 |
 | --- | --- |
 | `jobs/<id>` | 送った動画の部品 `parts`、仕事の名前、`state`（sending / sent）、知らせのスレッド |
 | `asks/<id>` | 頼みごと。通し番号 `n` と `kind`（make / answers / remake / page） |
 | `edits/<id>` | 画面で直した内容。`base` が `results` の `rev` と同じときだけ有効 |
-| `results/<id>` | `now`（いま処理中の番号）`stage` `p`、終わったら `done`・下書き・ファイルの番号 `files`・ページの `url` |
+| `words/<id>` | 外国語の訳。言葉の記号（`en` など）ごとに、`{日本語の文: 訳}` を1つの文字列にして入れる。訳すのもページ（`sample`）で、セッションはいらない |
+| `results/<id>` | `now`（いま処理中の番号）`stage` `p`、終わったら `done`・下書き・ファイルの番号 `files`・動画の下に出す字幕の時刻 `cues`・ページの `url` |
 | `manuals/<id>` | 声やメモから作った手順書と、動画の手順書を紙にしたもの（`job-<受付番号>`）。ページだけが読み書きする |
 | `settings/film` | 助け合いのアニメの言葉と色。ページだけが読み書きする |
 | `news/now` | 待っている画面で流す「スケッターだより」の新着。Claude が書く |
@@ -44,7 +45,7 @@ source trial/setup.sh $DATA   # 部品をそろえて、$W を使えるように
    - answers … `$W redo JOB RESULT EDITS --answers`、remake / page … `$W redo JOB RESULT EDITS`
    - 作業場所が消えていたら、先に `$W back JOB RESULT 部品…`
 4. **渡す** `$W result <id> <n>` が、まだ送っていないファイルを並べる。`upload_asset`（1 回 25 個・64MB まで）で送り、返ってきた番号を**同じ順**で付けて `$W result <id> <n> 番号…` をもう一度。できた `result.json` を `db_write_files` の `set` で `results/<id>` に書く。要らなくなった古いファイルは `delete_asset` で消す
-5. **ページを作る（page のとき）** `$W page <id> 出力先 事業所の名前` でできたフォルダを `publish_files` で載せる（2 回目からは同じページの新しい版にする）。`$W paged <id> URL` のあと、4 をもう一度
+5. **ページを作る（page のとき）** `$W page <id> 出力先 事業所の名前 WORDS` で（`WORDS` は `words/<id>` の控え。なければ付けない）できたフォルダを `publish_files` で載せる（2 回目からは同じページの新しい版にする）。`$W paged <id> URL` のあと、4 をもう一度
 6. **うまくいかなかったとき** `results/<id>` に `done: n`, `error: "職員に見せる短い文"` を書く（前の結果は消さない）
 7. **新着を入れ替える** `$W news 出力先` でスケッター公式の新しい体験レポートと記事を集め、`news.json` を `news/now` に `set` する。写真が並んだら、先に `upload_asset` で送り、番号を付けてもう一度。頼みごとに応えるたびに、作りはじめる前に行う（6 時間以内に入れ替えていれば飛ばす）
 8. 知らせのスレッドに、終わったことを短く返す

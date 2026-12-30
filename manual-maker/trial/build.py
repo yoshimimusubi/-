@@ -105,7 +105,7 @@ def editor():
     e = cut('const seen = "mm-seen" + base;', "const state = () =>", "let played = !!S.played;\n")
     e = once(e, 'try { localStorage.setItem(seen, "1"); } catch {}', "S.played = true;")
     e = cut('$("unpub").onclick', '$("del").onclick')
-    e = cut('$("preview").onclick', '$("blur").checked', '$("preview").onclick = async () => { await flush().catch(() => {}); my.preview(); };\n')
+    e = cut('const see = async (code)', '$("blur").checked', 'const see = async (code) => { await keepWords(true).catch(() => {}); await flush().catch(() => {}); reading = null; $("tongue").close(); my.preview(code); };\n$("preview").onclick = async () => { await flush().catch(() => {}); my.preview(); };\n')
     for a, b in (('live: "公開中", stale: "公開中・直しあり"', 'live: "ページあり", stale: "ページあり・直しあり"'), ('"直した内容で公開しなおす" : "公開する"', '"直した内容でページを新しくする" : "ページを作る"'),
                  ('live ? "公開しなおす" : "公開へ進む"', 'live ? "ページを新しくする" : "ページ作りへ進む"'), ('"公開の前に、もう一度見てください"', '"ページを作る前に、もう一度見てください"'),
                  ('toast("公開しました。リンクを渡せば、だれでも見られます。");', "")):
@@ -121,7 +121,7 @@ def main(out: Path):
     (out / "edit.js").write_text(editor(), "utf-8")
     for n in ("trial.js", "trial.css", "shrink.js"):
         shutil.copy(HERE / n, out / n)
-    for n in ("app.css", "manual.css", "town.css", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
+    for n in ("app.css", "manual.css", "town.css", "words.js", "lang.js", "ui.js", "pen.js", "town.js", "news.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(APP / "static" / n, out / n)
     (out / "studio.js").write_text(studio.bundle(), "utf-8")
     shutil.rmtree(out / "studio", ignore_errors=True)

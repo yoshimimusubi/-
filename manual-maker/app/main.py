@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
 
-from . import config, draft, media, movie, news, people, pipeline, store, views, voice
+from . import config, draft, media, movie, news, people, pipeline, store, views, voice, words
 
 HERE = Path(__file__).parent
 log = logging.getLogger("manual-maker")
@@ -201,7 +201,7 @@ def manual_page(req: Request, token: str, mid: str):
         return T.TemplateResponse(req, "progress.html", {"m": m, "token": token, "f": facility(token)})
     url = f"{base(req)}/m/{m['public_id']}"
     data = {"draft": m["draft"], "media": m["media"], "digest": m["digest"], "blur": m["blur_faces"], "sound": sound_of(m), "made": m.get("digest_sound"), "video": m["video"],
-            "videoDeleted": m["video_deleted"], "published": m["published_at"], "changed": store.changed(m), "url": url, "warnings": draft.warnings(m["draft"])}
+            "videoDeleted": m["video_deleted"], "published": m["published_at"], "changed": store.changed(m), "url": url, "warnings": draft.warnings(m["draft"]), "words": m.get("words", {})}
     return T.TemplateResponse(req, "edit.html", {"m": m, "token": token, "f": facility(token), "data": data, "url": url, "qr": code(url)})
 
 
@@ -272,6 +272,52 @@ def answers(token: str, mid: str):
     return {"draft": new, "warnings": draft.warnings(new)}
 
 
+_words = threading.Semaphore(4)  # 同時に訳す数
+
+
+def _lang(code: str) -> str:
+    if code not in words.LANGS:
+        raise HTTPException(404)
+    return code
+
+
+def _keep(token, mid, code, new):
+    """1 つの言葉の訳だけを書き換える。ほかの言葉を同時に訳していても、消し合わない。"""
+    with store.LOCK:
+        m = own(token, mid)
+        w = {k: v for k, v in m.get("words", {}).items() if k != code} | ({code: new} if new else {})
+        m = store.update(mid, words=w)
+    return {"words": w, "changed": store.changed(m)}
+
+
+@app.post("/f/{token}/manuals/{mid}/words/{code}")
+def translate(token: str, mid: str, code: str):
+    """まだ訳していない文を、その言葉に訳す。"""
+    m = own(token, mid)
+    if m["status"] != "ready":
+        raise HTTPException(409, "まだ準備中です。")
+    with _words:
+        try:
+            new = words.translate(m["draft"], _lang(code), m.get("words", {}).get(code, {}))
+        except draft.DraftError as e:
+            raise HTTPException(502, str(e)) from e
+    if not m.get("cues"):
+        store.update(mid, render_wanted=True)
+        pipeline.jobs.put(("render", mid))  # 字幕の時刻を残していなかったころの動画。動画は作り直さず、時刻だけ出す
+    return _keep(token, mid, code, new)
+
+
+@app.put("/f/{token}/manuals/{mid}/words/{code}")
+def reword(token: str, mid: str, code: str, text: dict[str, str] = Body(max_length=400)):
+    """人が直した訳。空にした文は、まだ訳していない文にもどる。"""
+    return _keep(token, mid, _lang(code), {k: v.strip()[:2000] for k, v in text.items() if v.strip()})
+
+
+@app.delete("/f/{token}/manuals/{mid}/words/{code}")
+def unword(token: str, mid: str, code: str):
+    return _keep(token, mid, _lang(code), None)
+
+
 @app.post("/f/{token}/manuals/{mid}/publish")
 def publish(token: str, mid: str, checks: list[bool] = Body(embed=True)):
     m = own(token, mid)
@@ -328,7 +374,7 @@ def text(req: Request, token: str, mid: str):
 @app.get("/f/{token}/manuals/{mid}/preview", response_class=HTMLResponse)
 def preview(req: Request, token: str, mid: str):
     m = own(token, mid)
-    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], tall(m), True, m.get("digest_sound"))
+    return _manual(req, m["draft"], m["media"], m["digest"], facility(token)["name"], f"/f/{token}/manuals/{mid}/media", m["public_id"], tall(m), True, m.get("digest_sound"), m.get("words"), m.get("cues"))
 
 
 # --- 来る方が見る手順書 ---
@@ -347,16 +393,17 @@ def tall(m) -> bool:
     return m["video"]["h"] > m["video"]["w"]
 
 
-def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False, sound=None):
+def _manual(req, d, files, digest, name, media_base, pid, is_tall=False, is_preview=False, sound=None, said=None, cues=None):
     url = f"{base(req)}/m/{pid}"
-    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall, "sound": sound or {}, "credit": voice.CREDIT,
+    lang = {"words": words.used(d, said or {}), "cues": cues or [], "preview": is_preview}
+    return T.TemplateResponse(req, "manual.html", {"d": d, "files": files, "digest": digest, "name": name, "media": media_base, "url": url, "tall": is_tall, "sound": sound or {}, "credit": voice.CREDIT, "lang": lang,
                                                    "preview": is_preview, "qr": code(url), "origin": base(req)})
 
 
 @app.get("/m/{pid}", response_class=HTMLResponse)
 def manual(req: Request, pid: str):
     p, folder = store.public(pid)
-    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid, p.get("tall", False), False, p.get("digest_sound"))
+    return _manual(req, p["draft"], p["media"], p["digest"], p["facility"], f"/m/{pid}/media", pid, p.get("tall", False), False, p.get("digest_sound"), p.get("words"), p.get("cues"))
 
 
 @app.get("/m/{pid}/media/{name}")

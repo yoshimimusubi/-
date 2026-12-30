@@ -15,7 +15,7 @@ const Voice = (() => {
     let r = null, end = null; const CODE = { 'not-allowed': 'not_granted', 'service-not-allowed': 'not_granted', 'audio-capture': 'no_mic', 'language-not-supported': 'unavailable', network: 'upstream_error' };
     addEventListener('visibilitychange', () => { if (document.hidden && r) r.stop(); });
     return { lines: true, stop: () => new Promise(ok => { if (!r) return ok(); end = ok; turn('finishing'); r.stop(); }),
-      start: l => { r = new SR(); let bad = ''; r.lang = { ja: 'ja-JP', en: 'en-US', vi: 'vi-VN', id: 'id-ID', zh: 'zh-CN' }[l] || 'ja-JP'; r.continuous = r.interimResults = true; r.onstart = () => turn('listening'); r.onerror = e => bad = CODE[e.error] || ''; r.onend = () => { r = null; heard(''); turn('idle', bad || 'stopped'); if (end) end(); end = null; };
+      start: l => { r = new SR(); let bad = ''; r.lang = { ja: 'ja-JP', en: 'en-US', vi: 'vi-VN', id: 'id-ID', zh: 'zh-CN', my: 'my-MM', fil: 'fil-PH', ne: 'ne-NP' }[l] || 'ja-JP'; r.continuous = r.interimResults = true; r.onstart = () => turn('listening'); r.onerror = e => bad = CODE[e.error] || ''; r.onend = () => { r = null; heard(''); turn('idle', bad || 'stopped'); if (end) end(); end = null; };
         r.onresult = e => { let s = ''; for (let i = e.resultIndex; i < e.results.length; i++) e.results[i].isFinal ? write(e.results[i][0].transcript) : s += e.results[i][0].transcript; heard(s); }; turn('starting'); r.start(); return Promise.resolve(); } };
   };
 

@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import words
 from .config import DATA
 
 LOCK = threading.RLock()
@@ -103,7 +104,8 @@ def publish(mid: str):
         shutil.rmtree(new, ignore_errors=True)
         shutil.copytree(d / "out", new)
         _write(new / "draft.json", {
-            "draft": m["draft"], "media": m["media"], "digest": m["digest"], "digest_sound": m.get("digest_sound"), "facility": facilities().get(m["facility"], {}).get("name", ""),
+            "draft": m["draft"], "media": m["media"], "digest": m["digest"], "digest_sound": m.get("digest_sound"),
+            "words": words.used(m["draft"], m.get("words", {})), "cues": m.get("cues"), "facility": facilities().get(m["facility"], {}).get("name", ""),
             "tall": m["video"]["h"] > m["video"]["w"], "published_at": time.time()})
         shutil.rmtree(old, ignore_errors=True)
         new.rename(old)
@@ -115,7 +117,7 @@ def changed(m: dict) -> bool:
     if not m["published_at"]:
         return False
     pub = _read(folder(m["id"]) / "pub" / "draft.json", {})
-    seen = lambda x: ({k: v for k, v in (x.get("draft") or {}).items() if k not in ("questions", "cuts")}, x.get("media"), x.get("digest"))
+    seen = lambda x: ({k: v for k, v in (x.get("draft") or {}).items() if k not in ("questions", "cuts")}, x.get("media"), x.get("digest"), words.used(x["draft"], x.get("words") or {}) if x.get("draft") else {})
     return seen(pub) != seen(m)
 
 

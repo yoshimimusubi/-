@@ -374,13 +374,24 @@ def beats(snd, says, silent, total, first=.4, gap=.28, tail=.7):
     return starts, max(2.6, t - gap + tail)
 
 
-# --- 場面。どれも (コマを順に返すもの) ---
+def told(snd, at, total, texts):
+    """場面に出る文を、読み上げに合わせて 1 つずつ字幕に残す。声がなければ、まとめて 1 つにする。"""
+    texts, snd.long = [x for x in texts if x.strip()], total
+    if snd.voiced:
+        for x, a, b in zip(texts, at, [*at[1:], total]):
+            snd.cue(a, b, [x])
+    else:
+        snd.cue(0, total, texts)
+
+
+# --- 場面。どれも (コマを順に返すもの)。1 コマめを返す前に、場面の長さと字幕を snd に残す ---
 def _cover(st: Stage, d: dict, snd):
     logo = st.logo(*((270, 72) if st.tall else (92, 60)))
     title, y2 = st.words(430 if st.tall else 212, d["title"], (68, 62, 56, 50, 44, 38), 3 if st.tall else 2)
     lead, y3 = st.words(y2 + 14, d["lead"], (34, 32, 30, 27), 3, bold=False, fill=SUB) if d["lead"] else (None, y2)
     calm = st.pill(max(y3 + 44, st.h * (.74 if st.tall else .83)), CALM, 27)
     at, total = beats(snd, _cover_says(d), [.25, .6, 1.1] if lead else [.25, 1.1], 3.6)
+    told(snd, at, total, [d["title"], d["lead"], CALM])
     for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
         logo.put(img, ease(t / .3))
@@ -418,6 +429,8 @@ def _things(st: Stage, items: list[dict], snd):
         parts.append(Sprite(st.cx - w / 2, y0 + 18 + ry, p))
     n = sum(len(i["name"]) + len(i["place"]) for i in items)
     _, total = beats(snd, _things_says(items), [], min(7, max(3, 1.6 + n / READ * .8)))
+    snd.long = total
+    snd.cue(0, total, ["使う物", *(i["name"] for i in items)], k="join")
     for i in range(int(total * FPS)):
         t, img = i / FPS, st.base.copy()
         rise(panel, img, t, 0)
@@ -439,6 +452,8 @@ def _explain(st: Stage, clip: Path, no, total, s, snd):
         need = [max(1.8, len(x) / READ + .8) for x in says]
         total_t = max(sum(need), min(6.0, length))
         ends = np.cumsum(need) * total_t / sum(need)
+    snd.long = total_t
+    snd.cue(0, total_t, [s["text"].strip() or s["title"]], h=[str(no), s["title"].strip()], at=[round(snd.now + x, 2) for x in (at if snd.voiced else [0, *ends[:-1]])])
     speed = min(2.0, max(.8, length / total_t))
     head, bubbles = st.head(no, total, s["title"]), [st.bubble(x) for x in says]
     frames, pos, cur = media._reader(clip, 0, min(length, total_t * speed) + .1, st.cw, st.ch), -1, None
@@ -467,6 +482,8 @@ def _check(st: Stage, photo: Path, no, total, s, snd):
     parts = st.check(s.get("checks", []), s["caution"].strip())
     n = sum(map(len, s.get("checks", []))) + len(s["caution"])
     at, total_t = beats(snd, _check_says(s), [x for _, x in parts[1:]], max(2.8, 1.3 + n / READ), .85, .3, .7)
+    snd.long = total_t
+    snd.cue(0, total_t, ["チェックポイント" if s.get("checks") else "気をつけること", *s.get("checks", []), s["caution"]], h=[str(no), s["title"].strip()], k="list", w=bool(s.get("checks") and s["caution"].strip()))
     snd.chime(.12)
     for i in range(int(total_t * FPS)):
         t, img = i / FPS, base.copy()
@@ -496,6 +513,7 @@ def _end(st: Stage, d: dict, snd):
         y += 26 + h
     parts.append(st.words(y + 34, ASK, (34, 32, 30), 2, 600 if st.tall else 1000, False, SUB)[0])
     at, total = beats(snd, _end_says(d), [.2, .6, 1.1] if done else [.2, .6], 3.4 + len(done) / READ, tail=1.8)
+    told(snd, at, total, ["これで、ひととおりです", done, ASK])
     credit = st.words(st.h - (64 if st.tall else 44), f"声　{voice.CREDIT}", (22,), 1, bold=False, fill=SUB)[0] if snd.voiced else None
     logo = st.logo(*((1090, 52) if st.tall else (616, 40)))
     for i in range(int(total * FPS)):
@@ -527,8 +545,19 @@ def scenes(d: dict, folder: Path, files: dict, size, snd):
     yield st, _end(st, d, snd)
 
 
-def make(d: dict, folder: Path, files: dict, size, dst: Path, snd: sound.Track):
-    """d は手順書の中身、files は手順ごとの写真・動画の名前、size は元の動画の大きさ、snd は音の入れ物。"""
+def cues(d: dict, folder: Path, files: dict, size, snd: sound.Track) -> list[dict]:
+    """動画を書き出さずに、字幕の時刻だけを出す（字幕を残していなかったころの動画のため）。"""
+    count = 0
+    for _, frames in scenes(d, folder, files, size, snd):
+        snd.now = count / FPS
+        next(frames)
+        frames.close()
+        count += int(snd.long * FPS)
+    return snd.cues
+
+
+def make(d: dict, folder: Path, files: dict, size, dst: Path, snd: sound.Track) -> list[dict]:
+    """d は手順書の中身、files は手順ごとの写真・動画の名前、size は元の動画の大きさ、snd は音の入れ物。字幕の時刻を返す。"""
     enc, last, count = None, None, 0
     mute, wav = dst.with_suffix(".mute.mp4"), dst.with_suffix(".wav")
     try:
@@ -555,8 +584,9 @@ def make(d: dict, folder: Path, files: dict, size, dst: Path, snd: sound.Track):
         raise media.MediaError("movie encode failed")
     if not (snd.voiced or snd.music):
         mute.replace(dst)
-        return
+        return snd.cues
     snd.save(count / FPS, wav)
     media.run(["-i", str(mute), "-i", str(wav), "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dst)])
     mute.unlink()
     wav.unlink()
+    return snd.cues

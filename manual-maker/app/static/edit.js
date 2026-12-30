@@ -9,6 +9,7 @@ const api = async (method, path, body) => {
 };
 const server = {
   status: () => api("GET", "/status"), save: () => api("PUT", `/draft?blur=${S.blur}&voice=${S.sound.voice}&bgm=${S.sound.bgm}`, D), answers: () => api("POST", "/answers"),
+  translate: (code) => api("POST", "/words/" + code), reword: (code, map) => api("PUT", "/words/" + code, map), unword: (code) => api("DELETE", "/words/" + code),
   publish: (checks) => api("POST", "/publish", { checks }), unpublish: () => api("POST", "/unpublish"), remove: () => api("POST", "/delete"),
   text: () => fetch(base + "/text").then((r) => r.text()), media: (name) => `${base}/media/${name}`, frame: (t) => `${base}/frame?t=${t}&blur=${S.blur}`, video: () => base + "/video",
 };
@@ -155,6 +156,31 @@ $("answer").onclick = async () => {
   b.disabled = false;
 };
 
+// --- 外国語。日本語の文を直すと、その文だけが「まだ訳していない文」になる ---
+const working = new Map(), left = (code) => (S.words[code] ? LANG.missing(D, S.words[code]).length : 0), told = (r) => { S.words = r.words; S.changed = r.changed; };
+const put = (code) => {
+  if (!working.has(code)) { working.set(code, flush().then(() => server.translate(code)).then(told).finally(() => { working.delete(code); state(); })); state(); }
+  return working.get(code);
+};
+let langsKey = "";
+const tongues = () => {
+  const rows = LANG.langs.map((l) => ({ l, on: working.has(l.code), has: !!S.words[l.code], n: left(l.code) })), key = JSON.stringify(rows.map((r) => [r.on, r.has, r.n]));
+  if (key === langsKey) return; langsKey = key; // 変わっていないときは描きなおさない（押そうとしているボタンを動かさない）
+  $("langs").replaceChildren(...rows.map(({ l, on, has, n }) => el("li", {}, el("div", {}, el("b", { textContent: l.ja }), el("span", { lang: l.tag, textContent: l.name }), el("small", { textContent: on ? "訳しています…（1分ほど）" : n ? `まだ訳していない文が${n}つ` : has ? "読めます" : "", className: on ? "now" : n ? "part" : "" })),
+    el("p", { className: "acts" }, ...(has && !on ? [btn("small", "", "見る・直す", () => read(l), { ariaLabel: `${l.ja}の訳を見る・直す` })] : []),
+      ...(!has || n ? [btn("small" + (l.code === "en" && !has ? " primary" : ""), "", has ? "続きを訳す" : "訳す", () => put(l.code).then(() => toast(`${l.ja}で読めるようになりました`), (e) => toast(e.message)), { ariaLabel: `${l.ja}に${has ? "続きを" : ""}訳す`, disabled: on })] : [])))));
+};
+let reading, fixed;
+const read = (l) => {
+  reading = l; fixed = { ...S.words[l.code] }; $("tt").textContent = `${l.ja}の訳`;
+  $("trs").replaceChildren(...LANG.texts(D).map((x) => { const i = el("textarea", { rows: 1, value: fixed[x] || "", lang: l.tag, ariaLabel: `「${x}」の訳`, placeholder: "まだ訳していません" }); i.oninput = () => { fixed[x] = i.value; grow(i); }; return el("div", { className: "tr" }, el("p", { textContent: x }), i); }));
+  $("tongue").showModal(); $("tongue").scrollTop = 0; $("trs").querySelectorAll("textarea").forEach(grow);
+};
+const keepWords = async (quiet) => { const l = reading; if (!l || JSON.stringify(fixed) === JSON.stringify(S.words[l.code])) return; told(await server.reword(l.code, fixed)); state(); if (!quiet) toast("訳を保存しました"); };
+$("tongue").addEventListener("close", () => { keepWords().catch((e) => toast(e.message)).finally(() => (reading = null)); });
+$("tsee").onclick = () => see(reading.code);
+$("toff").onclick = () => { const l = reading; reading = null; $("tongue").close(); sure(`${l.ja}をやめますか？`, "この言葉の訳が消え、ページでも選べなくなります。もう一度訳すこともできます。", "やめる", async () => { told(await server.unword(l.code)); state(); }); };
+
 // --- 写真と動画を直す画面 ---
 let cur, before, shotT;
 const PART = ["start", "end", "photo", "masks"];
@@ -221,6 +247,7 @@ const state = () => {
   const ok = pcs.every((c) => c.checked), up = live && !stale;
   $("checks").hidden = $("pub").hidden = up; $("done").hidden = !live;
   $("pub").disabled = !ok || !!S.busy; $("pub").textContent = S.busy ? "動画を作り直しています…" : live ? "直した内容で公開しなおす" : "公開する";
+  tongues();
   // 流れ
   const fin = { film: played || up, ask: !left, text: pcs[0].checked || up, publish: up }, now = Object.keys(fin).find((x) => !fin[x]);
   document.querySelectorAll("[data-go]").forEach((b) => { const id = b.dataset.go; b.className = fin[id] ? "ok" : id === now ? "now" : ""; const m = b.querySelector("small"); if (m) m.textContent = left ? `あと${left}件` : D.questions.length ? "すべて確認ずみ" : "ありません"; });
@@ -239,7 +266,12 @@ addEventListener("scroll", where, { passive: true }); where(); slim.addEventList
 pcs.forEach((c) => (c.onchange = state));
 $("pub").onclick = async () => {
   const b = $("pub"); b.disabled = true;
-  try { await flush(); await server.publish(pcs.map((c) => c.checked)); S.published = 1; S.changed = false; $("pmsg").textContent = ""; toast("公開しました。リンクを渡せば、だれでも見られます。"); } catch (e) { $("pmsg").textContent = e.message; }
+  try {
+    await flush();
+    const late = LANG.langs.filter((l) => left(l.code)); // 直した文が、訳に入っていないまま出さない
+    if (late.length) { $("pmsg").textContent = "直した文を訳しています…（1分ほど）"; await Promise.all(late.map((l) => put(l.code))); }
+    await server.publish(pcs.map((c) => c.checked)); S.published = 1; S.changed = false; $("pmsg").textContent = ""; toast("公開しました。リンクを渡せば、だれでも見られます。");
+  } catch (e) { $("pmsg").textContent = e.message; }
   state();
 };
 let doit;
@@ -249,6 +281,7 @@ $("unpub").onclick = () => sure("公開をやめますか？", "渡したリン�
 $("del").onclick = () => sure("この手順書を削除しますか？", "動画も、写真も、文もすべて消えます。元にはもどせません。", "削除する", async () => { dirty = false; await server.remove(); location.href = base.split("/manuals")[0]; });
 document.querySelectorAll("dialog").forEach((d) => { d.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => d.close())); d.addEventListener("click", (e) => { if (e.target === d && d.id !== "dlg") d.close(); }); });
 $("copytext").onclick = async () => { await flush().catch(() => {}); copy(await server.text(), "文章をコピーしました。Notion に貼り付けられます。"); };
+const see = async (code) => { const w = window.open("", "_blank"); await keepWords(true).catch(() => {}); await flush().catch(() => {}); w.location = `${$("preview").href}?lang=${code}`; };
 $("preview").onclick = async (e) => { if (dirty) { e.preventDefault(); const w = window.open("", "_blank"); await flush().catch(() => {}); w.location = $("preview").href; } };
 $("blur").checked = S.blur;
 $("blur").onchange = () => { S.blur = $("blur").checked; S.busy = S.redo = true; thumbs(); state(); save(); };

@@ -51,3 +51,20 @@ def test_joined_parts_must_match_the_sent_size(tmp_path):
     with pytest.raises(SystemExit):
         w.join({"parts": [{"bytes": 6}]}, [tmp_path / "a"], tmp_path / "src")
     assert not (tmp_path / "src").exists()
+
+
+def test_language_parts_go_with_the_page():
+    """お試し版の画面にも、サーバー版と同じ言葉の部品がのる。"""
+    b = load("build")
+    page = b.page()
+    for n in ("words.js", "lang.js"):
+        assert f'src="{n}"' in page, n
+    assert page.index('src="words.js"') < page.index('src="lang.js"')
+
+
+def test_worker_reads_translations(tmp_path):
+    import json
+    w = load("worker")
+    f = tmp_path / "words.json"
+    f.write_text(json.dumps({"id": "abc", "version": 1, "data": {"en": json.dumps({"机ふき": "Wiping tables"}), "xx": "{}"}}, ensure_ascii=False), "utf-8")
+    assert w.said(f) == {"en": {"机ふき": "Wiping tables"}}

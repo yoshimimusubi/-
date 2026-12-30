@@ -162,6 +162,7 @@ def _reader(video: Path, start, dur, w, h):
         while len(buf := p.stdout.read(n)) == n:
             yield np.frombuffer(buf, np.uint8).reshape(h, w, 3).copy()
     finally:
+        p.kill()  # 途中でやめたときも、すぐ終わらせる
         p.stdout.close()
         p.wait()
 

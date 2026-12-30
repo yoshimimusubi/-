@@ -171,9 +171,9 @@ $('#s-text').addEventListener('click', e => {
 });
 
 /* AIで直す */
-const LANGS = [['英語', 'English', 'en'], ['ベトナム語', 'Tiếng Việt', 'vi'], ['インドネシア語', 'Bahasa Indonesia', 'id'], ['中国語（簡体字）', '简体中文', 'zh']];
+const LANGS = LANG.langs.map(l => [l.ja, l.name, l.code, l.full]); // 動画の手順書と同じ言葉（words.js）
 function rewrite(k) {
-  if (k === 'lang') { show(`<h2>どの言葉に訳しますか</h2><p>今の手順書は残したまま、訳した手順書を棚に足します。</p><div class="acts">${LANGS.map(([j, n], i) => `<button class="line" data-lang="${i}">${j}　<span lang="mul">${n}</span></button>`).join('')}</div><p class="sm">現場で使う前に、その言葉が分かる人に見てもらってください。</p>`); dlg.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => run({ lang: LANGS[b.dataset.lang][0], code: LANGS[b.dataset.lang][2], ask: `${LANGS[b.dataset.lang][0]}に訳す。labels の値も訳す。初めてその作業をする人に伝わる、短い言い方にする。film の caps は、町のアニメに出る続きもののせりふ。慣用句やしゃれは直訳せず、その国の人に同じ気持ちが伝わる短い言葉にする。badge の「有償ボランティア」は、謝礼のあるボランティア活動のこと。` })); return; }
+  if (k === 'lang') { show(`<h2>どの言葉に訳しますか</h2><p>今の手順書は残したまま、訳した手順書を棚に足します。</p><div class="acts">${LANGS.map(([j, n], i) => `<button class="line" data-lang="${i}">${j}　<span lang="mul">${n}</span></button>`).join('')}</div><p class="sm">現場で使う前に、その言葉が分かる人に見てもらってください。</p>`); dlg.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => run({ lang: LANGS[b.dataset.lang][0], code: LANGS[b.dataset.lang][2], ask: `${LANGS[b.dataset.lang][3]}に訳す。labels の値も訳す。初めてその作業をする人に伝わる、短い言い方にする。film の caps は、町のアニメに出る続きもののせりふ。慣用句やしゃれは直訳せず、その国の人に同じ気持ちが伝わる短い言葉にする。badge の「有償ボランティア」は、謝礼のあるボランティア活動のこと。` })); return; }
   run({ ask: { easy: '日本語を学んでいる人や、初めての人にも分かる「やさしい日本語」にする。むずかしい漢字の言葉や業界の言葉を言いかえ、1文を短くする。', short: '意味を変えずに短くする。body は40字くらいまで。くり返しを消す。', polite: 'お客さまに渡せる、ていねいで落ちついた文にする。まわりくどくしない。' }[k] });
 }
 async function run(how) {

@@ -19,7 +19,7 @@ def start():
     for m in store.manuals():
         if m["status"] in WORKING:
             jobs.put(("render" if m["draft"] else "make", m["id"]))
-        elif m.get("render_wanted"):
+        elif m.get("render_wanted") or m.get("render_busy"):  # 作り直している途中で止まったものも、続きから
             jobs.put(("render", m["id"]))
     threading.Thread(target=_loop, daemon=True).start()
     threading.Thread(target=_sweep, daemon=True).start()
@@ -135,12 +135,15 @@ def render(mid: str):
         has = {"voice": want["voice"] and voice.ready(), "bgm": want["bgm"]}
         label = [movie.VERSION, sound.VERSION, movie.script(dr), [media_map[s["id"]] for s in dr["steps"]], has, voice.CREDIT if has["voice"] else ""]
         name = "digest-" + hashlib.sha1(json.dumps(label).encode()).hexdigest()[:10] + ".mp4"
+        snd, cues = sound.Track(has["voice"], has["bgm"], dr.get("yomi", [])), m.get("cues") if m.get("digest") == name else None
         if not (out / name).exists():
-            movie.make(dr, out, media_map, size, out / "digest.tmp.mp4", sound.Track(has["voice"], has["bgm"], dr.get("yomi", [])))
+            cues = movie.make(dr, out, media_map, size, out / "digest.tmp.mp4", snd)
             (out / "digest.tmp.jpg").replace((out / name).with_suffix(".jpg"))
             (out / "digest.tmp.mp4").replace(out / name)
         keep |= {name, name[:-3] + "jpg"}
-        store.update(mid, status="ready", progress=1, media=media_map, digest=name, digest_sound=has)
+        if cues is None:
+            cues = movie.cues(dr, out, media_map, size, snd)
+        store.update(mid, status="ready", progress=1, media=media_map, digest=name, digest_sound=has, cues=cues)
         if not store.load(mid).get("render_wanted"):
             for f in out.iterdir():
                 if f.is_file() and f.name not in keep:

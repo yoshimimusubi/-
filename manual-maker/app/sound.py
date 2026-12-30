@@ -43,12 +43,17 @@ class Track:
     def __init__(self, voiced=True, music=True, yomi=()):
         self.voiced, self.music, self.yomi = voiced, music, list(yomi)
         self.now, self.lines, self.chimes = 0.0, [], []
+        self.cues, self.long = [], 0.0  # 字幕と、いま作っている場面の長さ（秒）
 
     def put(self, t: float, text: str) -> float:
         """場面の t 秒から text を読む。読み終わる時刻を返す。"""
         x = voice.say(voice.spoken(text, self.yomi))
         self.lines.append((self.now + t, x))
         return t + len(x) / voice.RATE
+
+    def cue(self, a: float, b: float, texts, **more):
+        """場面の a 秒から b 秒に出ている文。ほかの言葉の字幕に使うので、手順書の文のまま残す。"""
+        self.cues.append({"a": round(self.now + a, 2), "b": round(self.now + b, 2), "t": [x.strip() for x in texts if x.strip()], **more})
 
     def chime(self, t: float):
         if self.voiced or self.music:

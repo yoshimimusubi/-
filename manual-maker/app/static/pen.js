@@ -6,7 +6,7 @@ const C = { ink: "#3d7a32", lime: "#b4d44f", leaf: "#8fbf45", deep: "#2f5f27", p
 const c01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), seg = (t, a, b) => c01((t - a) / (b - a)), io = (x) => { x = c01(x); return x * x * (3 - 2 * x); }, back = (x) => { x = c01(x) - 1; return x * x * (2.7 * x + 1.7) + 1; };
 const mix = (a, b, x) => a + (b - a) * x, out = (x) => 1 - (1 - c01(x)) ** 3, R = (n) => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - floor(s); };
 let c, T = 0, boil = 0, seed = 0, pr = 1, halo = null, made = null, use = 0;
-const LW = 6, FONT = '"Yusei Magic","Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif';
+const LW = 6, FONT = '"Yusei Magic","Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans Myanmar","Noto Sans Devanagari","Noto Sans SC",sans-serif';
 
 /* ---- 線。点の列で持ち、描くたびに少しゆらす ---- */
 class Q {
@@ -58,7 +58,7 @@ const fade = (a, fn) => { if (a <= 0) return; const g = c.globalAlpha; c.globalA
 /* ---- 文字 ---- */
 const wide = new Map(), tw = (s, f) => { const k = f + s; let w = wide.get(k); if (w === undefined) { c.save(); c.font = f; w = c.measureText(s).width; c.restore(); if (wide.size > 600) wide.clear(); wide.set(k, w); } return w; };
 function word(s, x, y, size, o = {}) { // p で 1 字ずつ書かれていく
-  s = String(s || ""); if (!s) return; const f = `${size}px ${FONT}`; c.save(); c.font = f; const w = tw(s, f), k = o.max && w > o.max ? o.max / w : 1, g = [...s], n = g.length, step = min(.09, 1 / n), u = (o.p ?? 1) * (n * step + .25);
+  s = String(s || ""); if (!s) return; const f = `${size}px ${FONT}`; c.save(); c.font = f; const w = tw(s, f), k = o.max && w > o.max ? o.max / w : 1, g = /[\u0900-\u097f\u1000-\u109f]/.test(s) ? [s] : [...s], n = g.length, step = min(.09, 1 / n), u = (o.p ?? 1) * (n * step + .25);
   c.translate(x, y); c.scale(k, k); c.textBaseline = "middle"; c.textAlign = "left";
   for (const under of o.halo === 0 ? [0] : [1, 0]) {
     let pre = "";

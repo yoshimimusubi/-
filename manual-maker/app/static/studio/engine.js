@@ -5,7 +5,7 @@ const SIZES = {
 };
 
 /* ---- 文字 ---- */
-const NO_START = /^[、。，．・：；？！?!,.:;）)\]］｝}〉》」』】’”ー―…‥々ゝゞぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ％%℃〜～]/;
+const NO_START = /^[、。，．・：；？！?!,.:;။၊।）)\]］｝}〉》」』】’”ー―…‥々ゝゞぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ％%℃〜～]/;
 const NO_END = /[（(\[［｛{〈《「『【‘“]$/;
 const _mc = document.createElement('canvas').getContext('2d');
 let _wc = new Map();
@@ -19,8 +19,13 @@ function tw(s, font) {
   }
   return v;
 }
+// ビルマ文字とデーヴァナーガリーは、となりの字とつながって形が変わる。1文字ずつに分けず、言葉のまとまりで折り、描く
+const CPLX = /[\u0900-\u097f\u1000-\u109f]/, _by = (l, granularity) => typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(l, { granularity }) : null, _my = _by('my', 'word'), _gr = _by('my', 'grapheme');
+const parts = (g, s) => g ? [...g.segment(s)].map(x => x.segment) : [...s];
+/** 1つずつ動かして描くときの、最も小さいまとまり */
+const chars = s => CPLX.test(s) ? s.match(/\S+\s*|\s+/g) || [] : [...s];
 function units(s) { // 1文字ずつ。英数字の語と、行頭・行末に置けない記号はくっつける
-  const raw = s.match(/[\p{Script=Latin}\p{M}0-9@._\-\/&'’+#%]+|\s+|[\s\S]/gu) || [], out = [];
+  const raw = CPLX.test(s) ? s.match(/\s+|\S+/g).flatMap(x => /[\u1000-\u109f]/.test(x) ? parts(_my, x) : [x]) : s.match(/[\p{Script=Latin}\p{M}0-9@._\-\/&'’+#%]+|\s+|[\s\S]/gu) || [], out = [];
   for (const r of raw) {
     const p = out[out.length - 1];
     if (p !== undefined && (NO_START.test(r) || NO_END.test(p))) out[out.length - 1] = p + r; else out.push(r);
@@ -29,7 +34,7 @@ function units(s) { // 1文字ずつ。英数字の語と、行頭・行末に�
 }
 const _seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'word' }) : null;
 function phrases(s) { // 文節らしいまとまり。見出しが変な所で折れないように使う
-  if (!_seg) return units(s);
+  if (!_seg || CPLX.test(s)) return units(s);
   const out = [];
   for (const { segment: g } of _seg.segment(s)) {
     const p = out[out.length - 1];
@@ -50,7 +55,7 @@ function wrapAt(str, font, max, mode) {
   for (const para of String(str || '').split('\n')) {
     let us = mode === 'phrase' ? phrases(para) : units(para), cur = '';
     us = us.flatMap(u => mode === 'phrase' && tw(u, font) > max ? units(u) : [u]);
-    us = us.flatMap(u => tw(u, font) > max ? [...u] : [u]);
+    us = us.flatMap(u => tw(u, font) > max ? (CPLX.test(u) ? parts(_gr, u) : [...u]) : [u]);
     for (const u of us) {
       if (cur && tw(cur + u.trimEnd(), font) > max) { lines.push(cur.trimEnd()); cur = u.trimStart(); } else cur += u;
     }
@@ -96,10 +101,10 @@ class Painter {
   }
   u(n) { return n * this.k; }
   L(k) { return (this.doc.labels && this.doc.labels[k]) || LABEL[k]; } // 翻訳した手順書は、見出しもその言葉で出す
-  font(role, size, weight) { const f = this.t.fonts[role]; return `${weight || f.w} ${size}px ${(this.alt ||= ALT[langOf(this.doc)] || {})[f.f] || f.f}`; }
+  font(role, size, weight) { const f = this.t.fonts[role]; return `${weight || (f.f === F.dela && /^(my|ne)$/.test(langOf(this.doc)) ? 800 : f.w)} ${size}px ${(this.alt ||= ALT[langOf(this.doc)] || {})[f.f] || f.f}`; }
   /** 文字のかたまり。{h, w, lines, d(x,y)} を返す */
   T(str, o) {
-    const s = o.raw ? o.s : this.u(o.s), font = this.font(o.f || 'b', s, o.w), lh = s * (o.lh || 1.6);
+    const s = o.raw ? o.s : this.u(o.s), font = this.font(o.f || 'b', s, o.w), lh = s * (o.lh || 1.6) * (CPLX.test(str) ? 1.14 : 1); // 上下に字が伸びる言葉は、行を少し広くとる
     let lines = o.bal ? balance(str, font, o.max) : wrap(str, font, o.max || 1e9, o.mode);
     if (o.cap && lines.length > o.cap) { lines = lines.slice(0, o.cap); lines[o.cap - 1] = lines[o.cap - 1].slice(0, -1) + '…'; }
     const w = Math.max(...lines.map(l => tw(l, font)));

@@ -9,10 +9,11 @@
 {% block brand %}{% endblock %}
 {% block main %}
 {% if preview %}<p class="draftbar">これは確認用の表示です。まだ公開されていません。</p>{% endif %}
+<nav class="langs" hidden></nav>
 <header class="hero"><div class="in">
 <div class="lead"><img class="brand" src="/static/sketter.png" alt="Sketter（スケッター）" width="771" height="161"><p class="who">{{ name }}</p><h1>{{ d.title }}</h1><p>{{ d.lead }}</p>
 <ul class="facts">{% if d.minutes %}<li><b>約{{ d.minutes }}分</b>目安の時間</li>{% endif %}<li><b>{{ d.steps | length }}つ</b>手順</li></ul></div>
-<div class="film"><video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ digest[:-3] }}jpg" controls playsinline preload="metadata" aria-label="お手伝いの解説動画（{% if sound.voice %}読み上げの声・{% endif %}字幕つき）"></video>{% if sound.voice or sound.bgm %}<p class="note">音が出ます。音を消しても、文字で分かります。</p>{% endif %}</div>
+<div class="film"><video src="{{ media }}/{{ digest }}" poster="{{ media }}/{{ digest[:-3] }}jpg" controls playsinline preload="metadata" aria-label="お手伝いの解説動画"></video>{% if sound.voice or sound.bgm %}<p class="note">音が出ます。音を消しても、文字で分かります。</p>{% endif %}</div>
 <img class="qr" src="{{ qr }}" alt="この手順書を開く二次元コード">
 </div></header>
 <p class="calm"><b>覚えてこなくて大丈夫です。</b> 当日は職員がご案内します。どんなお手伝いか、気軽にながめてください。</p>
@@ -21,7 +22,7 @@
 {% if d['items'] %}<div><h2>使う物</h2><ul class="things">{% for i in d['items'] %}<li><b>{{ i.name }}</b>{% if i.place %}<span>{{ i.place }}</span>{% endif %}</li>{% endfor %}</ul></div>{% endif %}</section>
 <section><h2>手順</h2><ol class="steps">
 {% for s in d.steps %}<li><div class="pic"><video src="{{ media }}/{{ files[s.id] }}.mp4" poster="{{ media }}/{{ files[s.id] }}.jpg" muted loop playsinline preload="none"></video><img src="{{ media }}/{{ files[s.id] }}.jpg" alt="" loading="lazy"><button type="button" aria-label="{{ s.title }}を動画で見る"><span>動きを見る</span></button></div>
-<div class="say"><span class="no">{{ loop.index }}</span><h3>{{ s.title }}</h3><p>{{ s.text }}</p>{% if s.checks %}<div class="point"><b>チェックポイント</b><ul>{% for c in s.checks %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}{% if s.caution %}<p class="care">{{ s.caution }}</p>{% endif %}</div></li>
+<div class="say"><span class="no">{{ loop.index }}</span><h3>{{ s.title }}</h3><p>{{ s.text }}</p>{% if s.checks %}<div class="point"><b>チェックポイント</b><ul>{% for c in s.checks %}<li>{{ c }}</li>{% endfor %}</ul></div>{% endif %}{% if s.caution %}<p class="care"><b>気をつけること</b><span>{{ s.caution }}</span></p>{% endif %}</div></li>
 {% endfor %}</ol></section>
 <section class="ends">
 {% if d.done_when %}<div class="fin"><h2>ここまでできたら終わり</h2><p>{{ d.done_when }}</p></div>{% endif %}
@@ -29,7 +30,7 @@
 {% if d.staff_only %}<div class="staff"><h2>職員にまかせること</h2><ul>{% for x in d.staff_only %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endif %}
 </section>
 <section class="about"><h2>スケッターは、<span class="nb">町の助けあいです</span></h2>{% include "_town.html" %}</section>
-<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。{% if sound.voice %}<br>解説動画の声　{{ credit }}{% endif %}</p><button type="button" class="btn" id="print">{{ ui.i("print") }}印刷する</button></footer>
+<footer><p>この手順書は、職員が撮った動画をもとに作り、職員が内容を確かめています。当日の説明と違うところがあれば、当日の説明にしたがってください。{% if sound.voice %}<br>解説動画の声　<span lang="ja">{{ credit }}</span>{% endif %}</p><button type="button" class="btn" id="print">{{ ui.i("print") }}印刷する</button></footer>
 </main>
 {% endblock %}
-{% block script %}<script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/manual.js"></script>{% endblock %}
+{% block script %}<script type="application/json" id="lang">{{ lang | tojson }}</script><script src="/static/words.js"></script><script src="/static/lang.js"></script><script src="/static/pen.js"></script><script src="/static/town.js"></script><script src="/static/manual.js"></script>{% endblock %}

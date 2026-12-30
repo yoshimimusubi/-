@@ -4,7 +4,7 @@
     worker.py redo   JOB RESULT EDITS [--answers]   直した内容（と答え）で作り直す
     worker.py back   JOB RESULT 動画の部品…   作業場所が消えたあとに、動画を戻す
     worker.py result ID N [番号…]           ページに渡す中身（送るファイルか、書き込む JSON）を用意する
-    worker.py page   ID 出力先 [事業所の名前]   手順書だけのページを作る
+    worker.py page   ID 出力先 [事業所の名前] [WORDS]   手順書だけのページを作る（WORDS は、外国語の訳の控え）
     worker.py paged  ID URL                 載せたページの場所を控える（このあと result をもう一度）
     worker.py news   出力先 [番号…]          スケッターだよりの新着を集める（写真があれば送り、番号を付けてもう一度）
 
@@ -22,7 +22,7 @@ from starlette.requests import Request
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from app import draft, main, media, movie, news, pipeline, store, voice  # noqa: E402
+from app import draft, main, media, movie, news, pipeline, store, voice, words  # noqa: E402
 
 LIMIT = 30 * 1024 * 1024
 
@@ -134,7 +134,7 @@ def page_of(mid) -> dict:
 def paged(mid, url):
     """このときの内容を控えておく。あとで直したとき、ページにまだ入っていないことが分かる。"""
     m = store.load(mid)
-    p = {"url": url, "qr": main.code(url), "pub": {"draft": m["draft"], "blur": m["blur_faces"], "sound": main.sound_of(m)}}
+    p = {"url": url, "qr": main.code(url), "pub": {"draft": m["draft"], "blur": m["blur_faces"], "sound": main.sound_of(m), "words": json.dumps(words.used(m["draft"], m.get("words", {})), ensure_ascii=False)}}
     (store.folder(mid) / "page.json").write_text(json.dumps(p, ensure_ascii=False), "utf-8")
     print("OK", url)
 
@@ -172,29 +172,37 @@ def result(mid, n, *ids):
     files = {k: v for k, v in (files | dict(zip(todo, ids))).items() if k in need}
     save_files(mid, files)
     out = {"state": "ready", "done": int(n), "now": int(n), "stage": "", "p": 1, "error": "", "rev": f"{int(n)}-{int(time.time())}", "draft": m["draft"], "media": m["media"], "digest": m["digest"],
-           "made": m["digest_sound"], "video": m["video"], "blur": m["blur_faces"], "sound": main.sound_of(m), "files": files, **page_of(mid)}
+           "cues": m.get("cues") or [], "made": m["digest_sound"], "video": m["video"], "blur": m["blur_faces"], "sound": main.sound_of(m), "files": files, **page_of(mid)}
     p = d / "result.json"
     p.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
     print(p, p.stat().st_size)
 
 
-def page(mid, out, facility=""):
+def said(words_file) -> dict:
+    """外国語の訳。お試し版のデータベースには、言葉ごとに 1 つの長い文字にして入っている。"""
+    try:
+        return {k: json.loads(v) for k, v in doc(words_file)[1].items() if k in words.LANGS}
+    except SystemExit:
+        return {}
+
+
+def page(mid, out, facility="", words_file=""):
     """手順書だけのページ。できたフォルダを、そのまま 1 つのページとして載せる。"""
-    m, out = store.load(mid), Path(out)
+    m, out = store.update(mid, words=said(words_file) if words_file else {}), Path(out)
     shutil.rmtree(out, ignore_errors=True)
     (out / "media").mkdir(parents=True)
     keep = [f"{k}.{x}" for k in m["media"].values() for x in ("jpg", "mp4")] + [m["digest"], m["digest"][:-3] + "jpg"]
     for n in keep:
         shutil.copy(store.folder(mid) / "out" / n, out / "media" / n)
     req = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b"", "server": ("localhost", 80), "scheme": "http"})
-    h = main._manual(req, m["draft"], m["media"], m["digest"], facility, "media", "x", main.tall(m), False, m["digest_sound"]).body.decode()
+    h = main._manual(req, m["draft"], m["media"], m["digest"], facility, "media", "x", main.tall(m), False, m["digest_sound"], m["words"], m.get("cues")).body.decode()
     h = re.sub(r"\n?<meta property=\"og:.*?<meta name=\"twitter:card\"[^>]*>", "", h, flags=re.S).replace("/static/", "").replace(f"｜{facility}</title>" if facility else "｜</title>", "</title>")
     h = re.sub(r' <button type="button" class="btn" id="print">.*?</button>|<button type="button" class="btn" id="print">.*?</button>', "", h, flags=re.S)
     h = re.sub(r'<img class="qr"[^>]*>', "", h)
     h = h.replace("</title>", '</title>\n<meta name="claude:search" content="初めてお手伝いに来る人が、当日のようすを思い浮かべるための手順書。解説の動画と、手順ごとの写真・短い動画・チェックポイントがならぶ。白と緑の画面。">', 1)
     (out / "index.html").write_text(h, "utf-8")
     static = HERE.parent / "app/static"
-    for n in ("manual.css", "town.css", "ui.js", "pen.js", "town.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
+    for n in ("manual.css", "town.css", "words.js", "lang.js", "ui.js", "pen.js", "town.js", "sketter.png", "icon.png", "icons-LICENSE.txt"):
         shutil.copy(static / n, out / n)
     js = (static / "manual.js").read_text("utf-8").replace('document.getElementById("print").onclick = () => print();\n', "")
     (out / "manual.js").write_text(js, "utf-8")
