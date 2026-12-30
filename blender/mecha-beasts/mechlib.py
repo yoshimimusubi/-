@@ -97,6 +97,10 @@ def paint(name, hexc, metallic=0.0, rough=.42, tile=1.7, lines=1.0, wear=.4, wea
         for h, off, lo_ in ((q["a"], 0.0, .53), (q["b"], 31.0, .575)):
             nn = t.n("ShaderNodeTexNoise", None, Vector=t.n("ShaderNodeVectorMath", dict(operation="ADD"), i0=cv, i1=(off, off * .7, off * .3)).outputs[0], Scale=1.05 / sc, Detail=2.0, Roughness=.5).outputs[0]; f = t.ramp(nn, lo_, lo_ + .012)
             dk = t.mix(f, dk, tuple(x * shade for x in srgb(h)[:3]) + (1,)); lt = t.mix(f, lt, srgb(h))
+    if "red" in q:                                                   # 船底の塗り分け (色, 高さ, 傾き, 帯の幅, 帯の色)
+        h, z0, kx, bw, bh = q["red"]; X = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs; v = t.math("SUBTRACT", t.math("SUBTRACT", X[2], t.math("MULTIPLY", X[0], kx)), z0 - .5)
+        for hh, e in ((bh, bw), (h, 0)) if bw else ((h, 0),):
+            f = t.ramp(v, .495 + e, .505 + e, 1.0, 0.0); dk = t.mix(f, dk, tuple(x * shade for x in srgb(hh)[:3]) + (1,)); lt = t.mix(f, lt, srgb(hh))
     c = t.mix(t.ramp(ed, .0, .2), dk, lt)
     v = t.math("MULTIPLY", t.math("ADD", t.math("MULTIPLY", rnd, .22), .87), t.ramp(n1, .3, .62, 1 - .45 * dirt, 1.0))
     c = t.mix(1.0, c, t.n("ShaderNodeCombineColor", None, Red=v, Green=v, Blue=v).outputs[0], "MULTIPLY")

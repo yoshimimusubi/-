@@ -1,0 +1,22 @@
+"""65 ベルノーチラス（オウムガイ・潜水鐘）"""
+import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from kit import *
+
+
+def build():
+    mats("78848a", "8d7a30", glassc="1f8a92", dust=("4a4640", .12, .15), wear=1.0, wearc="7a4a34"); p = K("body"); c0 = A(1.45, 0, 3.5); C = []; N = 16; R = []
+    for t in np.arange(0, 22): a = math.radians(125 - 27 * t); q = math.exp(-.105 * t); R.append((c0 + A(math.cos(a), 0, math.sin(a)) * 2.3 * q, A(math.cos(a), 0, math.sin(a)), 1.85 * q))
+    F = [(A(-2.6, 0, 3.0), unit(A(-.12, 0, 1)), 2.0), (A(-1.6, 0, 3.05), unit(A(-.15, 0, 1)), 2.05), (A(-.5, 0, 3.45), unit(A(-.35, 0, 1)), 1.95)] + R
+    C = [np.array([c + Y_ * r * .86 * math.cos(g) + e * r * math.sin(g) for g in (np.arange(N) - .5) * 2 * np.pi / N]) for c, e, r in F]; p.rings(C, "p1", .09, k=.94, caps=False, mf=lambda j, i: "p2" if j in (5, 8, 15) else "p1"); p.sym = False
+    for j in range(2, len(F)): c, e, r = F[j]; p.tube([c + Y_ * r * .88 * math.cos(g) + e * r * 1.02 * math.sin(g) for g in np.linspace(0, 6.283, 25)], .045 + .02 * r, "p1", 7, 1)
+    c, e, r = F[0]; p.tube([c + Y_ * r * .85 * math.cos(g) + e * r * .99 * math.sin(g) for g in np.linspace(0, 6.283, 33)], .1, "p1", 8, 1); p.sym = True; p.cyl((1.45, .1, 3.5), (1.45, .85, 3.5), .45, "gun", 26); p.ring((1.45, .85, 3.5), Y_, .28, .08, .06, "gun", 20); [p.cyl(A(1.45, .87, 3.5), A(1.45 + .26 * math.cos(g), .87, 3.5 + .26 * math.sin(g)), .035, "gun", 6) for g in np.arange(5) * 1.2566]
+    # 口の中：丸窓と腕
+    p.sym = False; p.lathe([(1.68, 0), (1.55, .05), (.01, .05)], (-1.9, 0, 3.0), (-1, 0, 0), "gun", 34); p.greeble(Loft([-2.05, -1.95], [[(0, 4.4), (1.3, 3.8), (1.4, 2.4), (.9, 1.6)]] * 2, .1), -2.05, -1.95, .1, 2.9, 40, ("gun", "bronze", "copper"), .22); p.lathe([(1.1, 0), (1.12, .2), (.95, .3), (.93, .2)], (-2.05, 0, 3.05), (-1, 0, .05), "gun", 32); p.lathe([(.94, .22), (.8, .45), (.45, .62), (.01, .68)], (-2.05, 0, 3.05), (-1, 0, .05), "glassA", 30); [p.tube([A(-2.3, 0, 3.05) + A(0, math.cos(g), math.sin(g)) * .94, A(-2.55, 0, 3.07) + A(0, math.cos(g), math.sin(g)) * .72, A(-2.72, 0, 3.08) + A(0, math.cos(g), math.sin(g)) * .4], .045, "gun", 7, 3) for g in np.arange(8) * .7854]; p.ring((-2.7, 0, 3.08), X_, .4, .07, .06, "gun", 8); p.tube([(-2.1, 1.25 * math.cos(g), 3.05 + 1.25 * math.sin(g)) for g in np.linspace(0, 6.28, 25)], .05, "copper", 7, 1); p.sym = True; p.cyl((-2.2, .5, 4.5), (-2.75, .5, 4.5), .13, "gun", 14); p.lathe([(.11, .01), (.01, .03)], (-2.75, .5, 4.5), (-1, 0, 0), "bone", 12)
+    for z0, z1, y in ((3.9, 3.75, 1.2), (2.1, 1.95, 1.05)): a, b, d = A(-2.1, y, z0), A(-3.0, y + .15, z0 + .25), A(-3.7, y - .2, z1); p.limb([a, b, d], .3, .26, ("gun",), None, .15); [p.jaw(d, d + A(-.85, -.05, o * .2), .24, Y_, "gun", .14, 5, -o, None) for o in (-1, 1)]
+    # 外の機器・つり輪
+    p.cyl((-1.5, 1.95, 2.8), (.2, 1.9, 2.8), .28, "p1", 22); p.lathe([(.34, 0), (.38, .05), (.38, .2), (.34, .25)], (.1, 1.9, 2.8), X_, "p1", 24); p.lathe([(.3, 0), (.36, .1), (.36, .3), (.3, .34)], (-1.7, 1.95, 2.8), (-1, 0, 0), "gun", 20); p.lathe([(.28, .3), (.24, .5), (.01, .6)], (-1.7, 1.95, 2.8), (-1, 0, 0), "bone", 18); [p.cyl((-2.0, 1.95 + .32 * math.cos(g), 2.8 + .32 * math.sin(g)), (-2.38, 1.95 + .2 * math.cos(g), 2.8 + .2 * math.sin(g)), .025, "gun", 6) for g in np.arange(8) * .7854]; p.ring((-2.2, 1.95, 2.8), X_, .3, .04, .04, "gun", 20)
+    [p.tube([(-1.2, 1.75, z), (-.8, 2.0, z), (-.55, 2.0, z - .15 * o), (-.5, 1.95, 2.8)], .07, "copper", 9, 4) for z, o in ((3.45, 1), (2.15, -1))]; [p.tube([(-.3 + .25 * i, 1.7, 3.75), (-.3 + .25 * i, 1.95, 3.55), (-.3 + .25 * i, 1.95, 2.9)], .06, "gun", 8, 4) for i in range(2)]; p.cyl((-1.4, 1.6, 4.0), (-1.4, 1.95, 4.1), .26, "p1", 20); p.ring((-1.4, 1.98, 4.1), (0, 1, .2), .2, .05, .05, "gun", 18); p.cyl((-1.1, 1.85, 4.05), (-.8, 1.9, 4.05), .1, "gun"); p.slab([(-3.0, 1.75), (.2, 1.95), (.2, 1.8), (-3.0, 1.58)], 1.5, .1, "copper", 1, 0) if 0 else None
+    p.sym = False; p.box((-.5, 0, 5.55), (1.3, .9, .16), "gun", rot("Y", -22), .04); [p.bone((-.5, y, 5.5), (-.55, y, 6.0), .5, .1, "gun", .5) for y in (-.2, .2)]; p.tube([(-.55 + .42 * math.sin(g), 0, 6.45 - .5 * math.cos(g)) for g in np.linspace(0, 6.283, 21)], .1, "gun", 10, 1); [p.cyl((-.5, 0, 5.95), (x, 0, z), .05, "steel", 8) for x, z in ((-1.4, 5.1), (.7, 6.0))]
+
+
+if __name__ == "__main__": reset(); build(); shoot(sys.argv[1], "m65_nautilus", "ベルノーチラス", stand=(-.4, 1.6), az0=-40, el=9)
