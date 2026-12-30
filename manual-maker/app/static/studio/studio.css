@@ -31,14 +31,14 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 /* ---- 棚 ---- */
 .mat, #view { background-color: var(--mat); background-image: linear-gradient(var(--line) 1px, #0000 1px), linear-gradient(90deg, var(--line) 1px, #0000 1px), linear-gradient(var(--mat2) 1px, #0000 1px), linear-gradient(90deg, var(--mat2) 1px, #0000 1px); background-size: 160px 160px, 160px 160px, 32px 32px, 32px 32px }
 .mat { color: #fff; padding: env(safe-area-inset-top) 0 0; overflow-x: clip }
-.top { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: 80px; font-size: 14px } .top p { text-align: right } .label { background: #fff; padding: var(--s2) var(--s3); flex: none } .label img { display: block; width: 112px; height: auto }
+.top { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); min-height: 80px; font-size: 14px } .top p { text-align: right; word-break: auto-phrase; text-wrap: balance } .label { background: #fff; padding: var(--s2) var(--s3); flex: none } .label img { display: block; width: 112px; height: auto }
 /* 題字と、2つの入口。入口は、押す所（b）とその説明（small）だけ。枠も丸いアイコンも置かない */
 .lead { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); padding: var(--s4) 0 var(--s8) }
-.lead h1 { font-size: clamp(40px, 13vw, 88px); line-height: 1.2; font-feature-settings: "palt"; white-space: nowrap; margin-left: -.05em } .lead h1 b { color: var(--cut) }
+.lead h1 { font-size: min(12vw, 88px); line-height: 1.2; font-feature-settings: "palt"; margin-left: -.05em } .lead h1 :is(span, b) { display: inline-block; white-space: nowrap } .lead h1 b { color: var(--cut) } /* 端末の設定で文字が大きいときは、「お手伝い」と「ずかん」の2行になる */
 .lead .catch { font: 700 clamp(20px, 5.6vw, 30px)/1.5 var(--serif); letter-spacing: -.02em; margin-top: calc(-1 * var(--s4)) } .catch span { display: inline-block }
 .ways { display: grid; gap: var(--s6) } .way { display: grid; gap: var(--s2); color: inherit; text-align: left; text-decoration: none }
 .way b { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: 18px; line-height: 1.5; min-height: 56px; padding: var(--s3) var(--s4); border: 1px solid #ffffff99; border-radius: var(--r) } .way b::after { content: ""; width: 9px; height: 9px; border: solid; border-width: 2px 2px 0 0; transform: rotate(45deg); flex: none }
-.way.sun b { font-size: 20px; min-height: 64px; background: var(--cut); border-color: var(--cut); color: var(--cutink) } .way:hover b { background: #ffffff24 } .way.sun:hover b { background: #ffd46b } .way small { font-size: 15px; line-height: 1.75 } :is(.way, .d, .under, .menu) :is(p, small), .way small { word-break: auto-phrase; text-wrap: pretty }
+.way.sun b { font-size: 20px; min-height: 64px; background: var(--cut); border-color: var(--cut); color: var(--cutink) } .way:hover b { background: #ffffff24 } .way.sun:hover b { background: #ffd46b } .way small { font-size: 15px; line-height: 1.75 } :is(.way, .d, .under, .menu, .lead) :is(p, small, figcaption), .way small { word-break: auto-phrase; text-wrap: pretty }
 /* 棚。いちばん新しい1つを大きく、のこりを小さく並べる */
 .mat h2, .under h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.45; margin-bottom: var(--s5) } #mine { position: relative; padding-bottom: var(--s7) }
 .shelf-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3) var(--s5); margin-bottom: var(--s5) } .mat .shelf-h h2 { margin: 0 }
