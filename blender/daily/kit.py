@@ -444,10 +444,12 @@ class K(Part):
         """四足の肩・腿・脚。F,H = [装甲の中心, 付け根, …, 足首]（x,z）。pf,ph = 肩・腿の装甲（幅, 高さ, 厚み）"""
         s.sym = True; m2 = m2 or m
         for P, y, q, ds in ((F, yf, pf, .86), (H, yh, ph, .8)):
+            if P is None: continue
             c = P[0]; s.cyl((c[0] - .05, y - 1.0, c[1]), (c[0] - .05, y - .2, c[1]), q[1] * .43, "gun", 30); s.ring((c[0] - .05, y - .32, c[1]), Y_, q[1] * .45, .08, .07, "steel", 30); s.pad(c[0], c[1], q[0], q[1], y - .28, q[2], m, ds)
             s.pad(c[0] + .02, c[1] + .08, q[0] * .6, q[1] * .58, y - .28 + q[2], .07, m, .92)
             if kn: s.knob((c[0] + q[0] * .1, y - .24 + q[2], c[1] - q[1] * .3), Y_, .26, .12, "gun")
-        s.leg(F[1:], yf, [(m, sw * 1.02, .3, .92), (m2, sw, .08, .86)][-(len(F) - 2):], r, d, foot); s.leg(H[1:], yh, [None if len(H) > 4 else (m, lw, .2, .9), (m, lw * .8, .12, .88), (m2, lw, .06, .86)][-(len(H) - 2):], r * .95, d * .95, fh or foot); s.sym = False
+        if F is not None: s.leg(F[1:], yf, [(m, sw * 1.02, .3, .92), (m2, sw, .08, .86)][-(len(F) - 2):], r, d, foot)
+        s.leg(H[1:], yh, [None if len(H) > 4 else (m, lw, .2, .9), (m, lw * .8, .12, .88), (m2, lw, .06, .86)][-(len(H) - 2):], r * .95, d * .95, fh or foot); s.sym = False
     def cage(s, poly, y, m="p1", step=.16, nx=4, y0=None, r=.04):
         """かご形装甲（格子）。poly = xz の凸多角形"""
         n = len(poly); s.tube([(x, y, z) for x, z in list(poly) + [poly[0]]], r, m, 6, 1)
@@ -474,6 +476,34 @@ class K(Part):
         if box: s.box(o + A(.05, -.52, .62), (.55, .34, .42), "olive", None, .03)
         s.sym = y
     def head(s, o, a): s.X = trans(o) @ rot("Y", a) @ trans(-A(*o))
+    # ---- 恐竜（12/30b）
+    def skull(s, x, z, L, w, h, m="p1", jaw=14, n=7, tl=.2, tw=.07, tm="steel", snout=.5, can=None, eye="amber", low=.3, beak=None):
+        """恐竜の頭。x=後ろ端, z=口の線, L=長さ, w=半幅, h=高さ。can=(前, 後ろ) の割合で風防"""
+        y, X0, s.sym = s.sym, s.X, False; xs = [x - L, x - .86 * L, x - .5 * L, x - .16 * L, x]; W = [.46 * w, .6 * w, .78 * w, w, .85 * w]; T = [z + h * k for k in (snout * .72, snout, .5 * (1 + snout), 1, .9)]
+        s.hull(xs, W, T, [z + .02, z, z, z - .1 * h, z], [xs[0], xs[1] + .1 * L, xs[2], xs[3], x], m, gre=0, ch=.36, t=.08)
+        if can:
+            a, b = x - L * (1 - can[0]), x - L * (1 - can[1]); f = lambda q: float(np.interp(q, xs, T)); g = lambda q: float(np.interp(q, xs, W)); c = (a + b) / 2; s.canopy([a, c, b], [g(a) * .72, g(c) * .76, g(b) * .76], [f(a) + .04, f(c) + .2, f(b) + .18], [f(a) - .16, f(c) - .14, f(b) - .1], ribs=(.5,))
+        s.sym = True; tl and s.teeth((x - .97 * L, W[0] * .9, z + .03), (x - .3 * L, .84 * w, z), n, tl, tw, tm, alt=.4)
+        s.slab([(x - .42 * L, z + .55 * h), (x - .1 * L, z + .8 * h), (x + .06 * L, z + .3 * h), (x - .05 * L, z - .25 * h), (x - .34 * L, z)], .86 * w, .14, m, .85)
+        if eye: s.ring((x - .4 * L, .86 * w, z + .62 * h), (-.25, 1, .1), .1, .06, .04, "gun", 14); s.lathe([(.08, 0), (.06, .05), (.01, .06)], (x - .4 * L, .84 * w, z + .62 * h), (-.25, 1, .1), eye, 12)
+        s.sym = False
+        if beak: s.lathe([(.46 * w, 0), (.44 * w, .1 * L), (.3 * w, .2 * L), (.02, .24 * L)], (x - .97 * L, 0, z + h * snout * .3), (-1, 0, -.5), beak, 18)
+        J = trans((x - .12 * L, 0, z)) @ rot("Y", -jaw) @ trans((-(x - .12 * L), 0, -z)); s.X = J if X0 is None else X0 @ J; a = x - .94 * L; s.hull([a, a + .3 * L, x - .06 * L], [.4 * w, .6 * w, .8 * w], [z - .05] * 3, [z - low * h * .7, z - low * h, z - low * h * 1.2], [a, a + .35 * L, x - .06 * L], m, gre=0, t=.06)
+        s.sym = True; tl and s.teeth((a + .04 * L, .34 * w, z - .06), (x - .34 * L, .62 * w, z - .06), n, tl * .85, tw * .9, tm, (0, 0, 1), alt=.4); s.X, s.sym = X0, y
+    def sickle(s, o, u, v, L, w, m="steel", th=.09, ang=80, n=5):
+        """平たい鎌形の爪。u の向きに出て v の側へ曲がる"""
+        o, u = A(*o), unit(A(*u)); v = A(*v); v = unit(v - u * v.dot(u)); q = o
+        for i in range(n): t = math.radians(ang * (i + .5) / n); d = u * math.cos(t) + v * math.sin(t); e = q + d * L / n; k = (1 - i / n) ** .7; k1 = (1 - (i + 1) / n) ** .7; s.bone(q - d * .03, e + d * .03, w * k, th, m, max(.12, k1 / k), .01, xd=-u * math.sin(t) + v * math.cos(t)); q = e
+    def howitzer(s, o, el, L, r, m="p1", brake=True, slv=.45, rec=1):
+        """大砲（砲身・駐退機・台架）。向き d を返す"""
+        y, s.sym = s.sym, False; o = A(*o); d = A(-math.cos(math.radians(el)), 0, math.sin(math.radians(el))); u = A(d[2], 0, -d[0]); M = rot("Y", el); s.box(o - d * r * 2.4, (r * 3.4, r * 3, r * 3.2), m, M, .05); s.box(o - d * r * 4.6, (r * 1.2, r * 3.4, r * 3.6), "gun", M, .04)
+        s.lathe([(r * 1.5, -r), (r * 1.5, L * .14), (r * 1.3, L * .15), (r * 1.3, L * slv), (r, L * slv + .04), (r * .86, L)], o, d, m, 24); s.ring(o + d * L * slv, d, r * 1.36, .12, .06, "gun", 24); s.ring(o + d * L * .2, d, r * 1.6, .16, .08, "gun", 24)
+        for k, l in ((1, .42), (-1, .36)) if rec else (): c = o + u * k * r * 2.1; s.cyl(c - d * r, c + d * L * l, r * .62, m, 14); s.cyl(c + d * L * l, c + d * (L * l + .16), r * .72, "gun", 14); s.box(c + d * L * .2, (.16, r * 1.5, r * 1.8), "gun", M, .02)
+        e = o + d * L
+        if brake: s.lathe([(r * .9, -.05), (r * 1.45, .02), (r * 1.45, .16), (r * .95, .18), (r * .95, .34), (r * 1.45, .36), (r * 1.45, .5), (r * .95, .52), (r * .95, .66), (r * 1.45, .68), (r * 1.4, .92), (r * .8, .92), (r * .75, .7)], e, d, "gun", 22)
+        else: s.lathe([(r * .86, -.3), (r * 1.05, -.28), (r * 1.05, .1), (r * .74, .1), (r * .7, -.1)], e, d, "gun", 22)
+        s.lathe([(r * .74, 0), (.01, .01)], e + d * (.75 if brake else .02), d, "black", 18); s.sym = True
+        s.slab([(o[0] - 1.0, o[2] - r * 6), (o[0] + 1.0, o[2] - r * 6), (o[0] + .55, o[2] + r * .9), (o[0] - .1, o[2] + r * .9)], r * 1.75, .14, m, .93); s.lathe([(r * 1.1, 0), (r * 1.1, .14), (r * .6, .2)], o + A(0, r * 1.7 + .1, 0), Y_, "gun", 18); s.piston((o[0] - .8, r * 2.3 + .2, o[2] - r * 5), o + d * L * .24 + A(0, r * 1.7, 0) - u * r, .1); s.sym = y; return d
     def talon(s, f, R=1.0, h=.5, mat="gun", claw="bone", yaw=0, toes=(-28, 0, 28), back=(180,), w=.2, drop=None):
         """猛禽の足。f = 足首（指の付け根）、R = 指の長さ"""
         f = A(*f); s.cyl(f - Y_ * w * 1.3, f + Y_ * w * 1.3, w * .95, mat, 18); g = f[2] - h if drop is None else drop
