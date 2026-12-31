@@ -439,6 +439,41 @@ class K(Part):
             if kind == "bomb": [s.foil(o + A(L * .82, 0, 0) + e * r * .4, o + A(L * .9, 0, 0) + e * r * 1.5, L * .24, L * .16, mat, .03, np.cross(X_, e)) for e in (A(0, .7, .7), A(0, -.7, .7), A(0, .7, -.7), A(0, -.7, -.7))]
         if band: s.ring(o + A(max(r * 2.8, L * .3), 0, 0), X_, r * 1.02, .06, .02, band, 22)
         if top: c = o + A(L * .48, 0, r * .8); s.bone(c, A(c[0] + .1, o[1], top), L * .42, max(.06, r * .4), "p1", 1.15, .02)
+    # ---- 四足の共通部品（12/31）
+    def beast(s, F, H, yf, yh, foot, pf, ph, m="p1", sw=.66, lw=.58, r=.28, d=.52, kn=True, fh=None, m2=None):
+        """四足の肩・腿・脚。F,H = [装甲の中心, 付け根, …, 足首]（x,z）。pf,ph = 肩・腿の装甲（幅, 高さ, 厚み）"""
+        s.sym = True; m2 = m2 or m
+        for P, y, q, ds in ((F, yf, pf, .86), (H, yh, ph, .8)):
+            c = P[0]; s.cyl((c[0] - .05, y - 1.0, c[1]), (c[0] - .05, y - .2, c[1]), q[1] * .43, "gun", 30); s.ring((c[0] - .05, y - .32, c[1]), Y_, q[1] * .45, .08, .07, "steel", 30); s.pad(c[0], c[1], q[0], q[1], y - .28, q[2], m, ds)
+            s.pad(c[0] + .02, c[1] + .08, q[0] * .6, q[1] * .58, y - .28 + q[2], .07, m, .92)
+            if kn: s.knob((c[0] + q[0] * .1, y - .24 + q[2], c[1] - q[1] * .3), Y_, .26, .12, "gun")
+        s.leg(F[1:], yf, [(m, sw * 1.02, .3, .92), (m2, sw, .08, .86)][-(len(F) - 2):], r, d, foot); s.leg(H[1:], yh, [None if len(H) > 4 else (m, lw, .2, .9), (m, lw * .8, .12, .88), (m2, lw, .06, .86)][-(len(H) - 2):], r * .95, d * .95, fh or foot); s.sym = False
+    def cage(s, poly, y, m="p1", step=.16, nx=4, y0=None, r=.04):
+        """かご形装甲（格子）。poly = xz の凸多角形"""
+        n = len(poly); s.tube([(x, y, z) for x, z in list(poly) + [poly[0]]], r, m, 6, 1)
+        def cut(v, k):
+            o = []
+            for i in range(n):
+                a, b = poly[i], poly[(i + 1) % n]
+                if (a[k] - v) * (b[k] - v) < 0: t = (v - a[k]) / (b[k] - a[k]); o.append(a[1 - k] + (b[1 - k] - a[1 - k]) * t)
+            return (min(o), max(o)) if len(o) > 1 else None
+        X, Zs = [q[0] for q in poly], [q[1] for q in poly]
+        for z in np.arange(min(Zs) + step, max(Zs) - .04, step):
+            c = cut(z, 1)
+            if c: s.box((sum(c) / 2, y, z), (c[1] - c[0], .055, .045), m, bev=.006)
+        for x in np.linspace(min(X), max(X), nx + 1)[1:-1]:
+            c = cut(x, 0)
+            if c: s.box((x, y - .04, sum(c) / 2), (.045, .045, c[1] - c[0]), m, bev=.006)
+        if y0 is not None: cx, cz = np.mean(X), np.mean(Zs); [s.cyl((cx + (x - cx) * .8, y0, cz + (z - cz) * .75), (cx + (x - cx) * .8, y, cz + (z - cz) * .75), .035, "gun", 8) for x, z in poly]
+    def horn(s, pts, r, m="bone", bands=0):
+        s.tube(pts, (r, .02), m, 14, 8); P = [A(*q) for q in pts]
+        for i in range(1, bands + 1): a, b = P[i - 1], P[i]; k = 1 - i / len(P); s.ring((a + b) / 2, unit(b - a), r * (k + .5 / len(P)) + .035, .07, .05, "gun", 16)
+    def rws(s, o, d=(-1, 0, .05), L=2.0, m="p1", box=1, k=1.3):
+        """遠隔操作の機銃座"""
+        y, s.sym = s.sym, False; o = A(*o); s.lathe([(.42, 0), (.42, .12), (.3, .18)], o, Z_, "gun", 22); s.box(o + A(.05, 0, .28), (.75, .6, .22), m, None, .04); [s.box(o + A(0, q, .55), (.5, .1, .55), m, None, .03) for q in (-.28, .28)]; s.mg(o + A(-.1, 0, .72), d, L, k)
+        if box: s.box(o + A(.05, -.52, .62), (.55, .34, .42), "olive", None, .03)
+        s.sym = y
+    def head(s, o, a): s.X = trans(o) @ rot("Y", a) @ trans(-A(*o))
     def talon(s, f, R=1.0, h=.5, mat="gun", claw="bone", yaw=0, toes=(-28, 0, 28), back=(180,), w=.2, drop=None):
         """猛禽の足。f = 足首（指の付け根）、R = 指の長さ"""
         f = A(*f); s.cyl(f - Y_ * w * 1.3, f + Y_ * w * 1.3, w * .95, mat, 18); g = f[2] - h if drop is None else drop
