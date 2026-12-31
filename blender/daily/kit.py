@@ -504,6 +504,10 @@ class K(Part):
         else: s.lathe([(r * .86, -.3), (r * 1.05, -.28), (r * 1.05, .1), (r * .74, .1), (r * .7, -.1)], e, d, "gun", 22)
         s.lathe([(r * .74, 0), (.01, .01)], e + d * (.75 if brake else .02), d, "black", 18); s.sym = True
         s.slab([(o[0] - 1.0, o[2] - r * 6), (o[0] + 1.0, o[2] - r * 6), (o[0] + .55, o[2] + r * .9), (o[0] - .1, o[2] + r * .9)], r * 1.75, .14, m, .93); s.lathe([(r * 1.1, 0), (r * 1.1, .14), (r * .6, .2)], o + A(0, r * 1.7 + .1, 0), Y_, "gun", 18); s.piston((o[0] - .8, r * 2.3 + .2, o[2] - r * 5), o + d * L * .24 + A(0, r * 1.7, 0) - u * r, .1); s.sym = y; return d
+    def prop(s, c, ax, r, n=4, w=.3, mat="black", tip="bone", t0=0.3, hub="gun", hr=.24, pitch=.5, th=.06):
+        """プロペラ・ローター。ax = 前（または上）向き"""
+        c, ax = A(*c), unit(A(*ax)); M = frame(c, ax); s.lathe([(hr, -hr), (hr, hr * .4), (hr * .75, hr * 1.2), (hr * .3, hr * 1.7), (.01, hr * 1.8)], c, ax, hub, 20)
+        for i in range(n): t = t0 + 2 * math.pi * i / n; e = M[:3, 0] * math.cos(t) + M[:3, 1] * math.sin(t); q = unit(np.cross(ax, e) + ax * pitch); s.bone(c + e * hr * .6, c + e * r * .88, w, th, mat, .85, .015, xd=q); s.bone(c + e * r * .88, c + e * r, w * .85, th, tip, .75, .015, xd=q)
     def talon(s, f, R=1.0, h=.5, mat="gun", claw="bone", yaw=0, toes=(-28, 0, 28), back=(180,), w=.2, drop=None):
         """猛禽の足。f = 足首（指の付け根）、R = 指の長さ"""
         f = A(*f); s.cyl(f - Y_ * w * 1.3, f + Y_ * w * 1.3, w * .95, mat, 18); g = f[2] - h if drop is None else drop
