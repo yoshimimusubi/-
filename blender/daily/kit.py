@@ -344,7 +344,9 @@ class K(Part):
         q = [A(*x) for x in P]; m = np.cross(q[2] - q[0], q[3] - q[1])
         if np.linalg.norm(m) < 1e-6: return None, None
         m = unit(m); o = sum(q) / 4; m = m if out is None or m @ A(*out) > 0 else -m; u = q[1] - q[0]; u = u if np.linalg.norm(u) > 1e-4 else q[2] - q[3]; u = unit(u - m * u.dot(m)); M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, np.cross(m, u), m, o - m * th
-        s.prism(offset(ccw(np.array([((x - o) @ u, (x - o) @ M[:3, 1]) for x in q])), gap), th, M, mat, bev); return o, m
+        Q = ccw(np.array([((x - o) @ u, (x - o) @ M[:3, 1]) for x in q])); ar = lambda p: abs(np.sum(p[:, 0] * np.roll(p[:, 1], -1) - p[:, 1] * np.roll(p[:, 0], -1))) / 2; w = 2 * ar(Q) / max(np.linalg.norm(Q - np.roll(Q, -1, 0), axis=1).sum(), 1e-6)  # w = 細さの目安
+        if w < 2.5 * gap + bev: gap, bev = 0, 0
+        s.prism(offset(Q, gap) if gap else Q, th, M, mat, bev); return o, m
     def rings(s, C, mat, th=.08, skip=(), k=.93, inner="gun", caps=True, bolts=True, mf=None, mir=False):
         """輪（N 点）を順につないだ船体。内側に暗い芯を入れる。mf(段, 番号)→色"""
         n = len(C[0]); y, s.sym = s.sym, s.sym and mir; c = [r.mean(0) for r in C]; V = [tuple(m + (q - m) * k) for r, m in zip(C, c) for q in r]; F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(C) - 1) for i in range(n)]
@@ -660,6 +662,36 @@ class K(Part):
         else: s.bone(h - e * .3, h + e * L * .64, .36, .32, m, .9, .03, xd=Z_); s.bone(h + e * L * .5, t, .24, .22, m, .95, .02, xd=Z_)
         s.piston((-.25, 0, .25), h + e * L * .42 - Z_ * .1, .09); s.spool((.5, 0, 1.0), Y_, .28, .42, m); s.cyl((.5, 0, 1.28), t + Z_ * .12, .018, "black", 5); s.lathe([(.2, -.1), (.15, 0), (.2, .1)], t, Y_, "gun", 18); [s.slab([(t[0] + .2, t[2] + .1), (t[0] - .1, t[2] + .28), (t[0] - .3, t[2]), (t[0] - .05, t[2] - .25)], q - .03, .06, hook, .95, 0) for q in (-.14, .14)]
         q = t + A(-.18, 0, 0); [s.cyl(q + A(i, 0, 0), q + A(i, 0, -drop), .016, "black", 5) for i in (-.06, .06)]; c = q - Z_ * (drop + .15); s.box(c, (.26, .18, .36), hook, None, .05); s.tube([c - Z_ * .15, c - Z_ * .28, c + A(.12, 0, -.4), c - Z_ * .52, c + A(-.13, 0, -.42)], .04, "gun", 8, 5); s.X, s.sym = X0, y0
+    # ---- 鳥の共通部品（12/31 追加分）
+    def fwing(s, sh, wr, tip, bk=(1, 0, -.1), L1=1.7, n1=6, n2=7, w=.55, m="p1", mats=None, arm=.5, sp=.35, cov=True, tp=.4, mech="gun"):
+        """羽根の翼。sh = 肩、wr = 手首、tip = いちばん長い羽根の先、L1 = 内側の羽根の長さ"""
+        sh, wr, tip = A(*sh), A(*wr), A(*tip); u = unit(wr - sh); b = unit(A(*bk)); N = np.cross(u, b); N = unit(N if N[2] > 0 else -N); b = unit(b - u * b.dot(u)); D = tip - wr; d0 = unit(D); L = np.linalg.norm(D)
+        s.cyl(sh - b * .35, sh + b * .35, arm * .62, mech, 22); s.cyl(wr - N * .22, wr + N * .22, arm * .6, mech, 22); s.knob(wr + N * .22, N, arm * .42, .08, m); s.bone(sh, wr, arm * 1.1, arm * .5, m, .85, .06, xd=b); s.bone(sh + b * .35, wr + b * .3, .2, .16, mech, .9)
+        s.feathers(sh + u * .35 + b * .2, wr - u * .15 + b * .2, b, unit(b + u * sp), L1, L1 * 1.1, n1, w, tuple(N), m, .06, tp * .8, mats=mats, lift=.035); s.feathers(wr + d0 * .2, wr - u * .3 + b * .25, d0, unit(b + u * (sp + .25)), L, L1 * 1.15, n2, w, tuple(N), m, .07, tp, mats=mats, lift=.05)
+        if cov: s.feathers(wr + N * .1 + d0 * .1, wr - u * .3 + b * .2 + N * .1, d0, unit(b + u * (sp + .25)), L * .5, L1 * .6, max(3, n2 - 2), w * .9, tuple(N), m, .07, .25, lift=.03); s.feathers(sh + u * .5 + b * .15 + N * .08, wr + b * .15 + N * .08, b, unit(b + u * sp), L1 * .5, L1 * .55, n1, w * .9, tuple(N), m, .06, .25, lift=.02)
+        s.bone(wr, wr + d0 * L * .42, arm * .8, .16, m, .55, .04, xd=b); return N
+    def birdleg(s, x, z, y, R=1.3, w=.25, m="p1", bend=.55, k=1.0, pad=True):
+        """鳥の脚。x, z, y = 付け根"""
+        if pad: s.pad(x, z - .25, y - .15, 1.5 * k, 1.1 * k, .45, m, .84)
+        s.cyl((x, y - .3, z), (x, y + .42, z), .3 * k, "gun", 22); s.knob((x, y + .42, z), Y_, .24 * k, .08, "steel"); kz, hz = z * .58, .62; s.leg([(x, z), (x + bend, kz), (x - .25, hz + .15)], y, [(m, .6 * k), (m, .36 * k)], .27 * k, .46 * k); s.piston((x + bend + .2, y, kz), (x + .1, y, hz + .25), .08); s.talon((x - .25, y, .58), R, .5, w=w)
+    def raptor(s, o, k=1.0, bk="gun", m="p1", a=0, op=.0, can=True, L=.75, hk=.7):
+        """猛禽の頭。o = 首の先"""
+        X0 = s.X; s.X = trans(o) @ rot("Y", a) @ np.diag([k, k, k, 1]); y0, s.sym = s.sym, False; s.hull([-1.55, -1.05, -.3, .25], [.28, .5, .6, .46], [.18, .45, .64, .55], [-.25, -.36, -.42, -.35], [-1.55, -.7, .25], m, gre=0, ch=.4, t=.07); s.beak((-1.45, 0, .0), L, .27, .5, bk, hk, op == 0)
+        if op: s.fish([(-1.0, .36, -.38, -.62), (-1.5, .24, -.5 - op * .35, -.68 - op * .35), (-1.95, .06, -.62 - op * .7, -.7 - op * .7)], m, 10, .9, .05, bolts=False); s.fish([(-.9, .3, -.2, -.5), (-1.5, .15, -.25, -.5)], "black", 8)
+        if can: s.canopy([-1.38, -.95, -.2], [.32, .5, .5], [.28, .74, .86], [.14, .38, .58], ribs=(.45,))
+        s.sym = True; s.slab([(-.9, .1), (-.2, .25), (.1, -.1), (-.5, -.3)], .5, .16, m, .8); s.lathe([(.14, 0), (.14, .08), (.01, .05)], (-.1, .6, .2), Y_, "gun", 16)
+        if not can: s.eye((-1.0, .48, .2), (-1, .9, .1), .11, "gun", "amber")
+        s.sym, s.X = y0, X0
+    def owl(s, c, k=1.0, eye="amber", horn=True, m="p1", m2="p2", heart=False, yaw=0, er=.24):
+        """フクロウの頭。c = 頭の中心"""
+        X0 = s.X; y0 = s.sym; s.sym = False; s.X = None; W0 = s.W; s.W = (W0 if W0 is not None else np.eye(4)) @ trans(c) @ rot("Z", yaw) @ np.diag([k, k, k, 1]); s.fish([(-.9, 1.0, 1.0, -.95), (-.4, 1.25, 1.15, -1.1), (.4, 1.2, 1.1, -1.0), (1.1, .85, .8, -.7), (1.5, .4, .4, -.4)], m, 14, .95); s.sym = True
+        if heart:
+            s.prism([(0, -1.35), (.55, -.7), (1.05, .1), (1.0, .75), (.5, 1.0), (0, .6)], .16, np.array([[0, 0, -1, -.98], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]]), m, .05, .9); s.prism([(.12, -.05), (.3, .28), (.75, .42), (.8, .15), (.4, -.02)], .06, np.array([[0, 0, -1, -1.13], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.]]), "black", .01); s.box((-1.18, .48, .2), (.05, .16, .08), eye); s.bone((-1.16, .0, -1.3), (-1.16, 0, .7), .16, .12, m, .8, .03, xd=Y_)
+        else:
+            for i in range(18): t = 2 * math.pi * i / 18; e = A(0, math.cos(t), math.sin(t)); q = A(-1.02, .52, .02); s.bone(q + e * er * 1.1 - A(.12, 0, 0), q + e * .62 + A(.18, 0, 0), .17, .07, m, 1.25, .01, xd=np.cross(X_, e))
+            s.eye((-1.1, .52, .02), (-1, .12, 0), er, "gun", eye); s.sym = False; s.beak((-1.12, 0, .1), .42, .17, .5, "gun", 1.0, False); s.sym = True; s.bone((-1.28, .06, .32), (-.75, 1.2, 1.0), .2, .26, m, .7, .03)
+        if horn: s.spike((-.85, .95, .85), (-.35, 1.55, 1.95), .24, m, 4)
+        s.sym = False; s.canopy([-1.0, -.5, .5], [.35, .6, .5], [.75, 1.38, 1.32], [.62, .95, .9], ribs=()); s.W, s.sym, s.X = W0, y0, X0
 
 
 def wingmat(hexc="8a8f92", clear=.7):
