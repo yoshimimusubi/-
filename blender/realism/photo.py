@@ -5,10 +5,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import angler as G
 from mathutils import Matrix
 SRC, REF, TMP, DST = [os.path.abspath(a) for a in sys.argv[1:5]]; W, H, K = 1152, 864, 4
-bpy.ops.wm.open_mainfile(filepath=SRC); s = bpy.context.scene; body, dai = bpy.data.objects["body"], bpy.data.objects["dai"]
+bpy.ops.wm.open_mainfile(filepath=SRC); s = bpy.context.scene; dai = bpy.data.objects["dai"]; body = [bpy.data.objects[n] for n in ("body", "jaw", "lantern", "tail", "propL", "propR")]; BARE = "--bare" in sys.argv   # --bare：撮影台なしで機体だけ保存
 for o in list(bpy.data.objects):
-    if o not in (body, dai): bpy.data.objects.remove(o)
-s.timeline_markers.clear(); [setattr(o, "hide_render", False) for o in (body, dai)]
+    if o not in (*body, dai): bpy.data.objects.remove(o)
+s.timeline_markers.clear(); [setattr(o, "hide_render", False) for o in (*body, dai)]
 c = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", c); s.collection.objects.link(cam); s.camera = cam; R, U, V, E = G.RR, G.UU, G.VV, G.EYE
 cam.matrix_world = Matrix(((R[0], U[0], V[0], E[0]), (R[1], U[1], V[1], E[1]), (R[2], U[2], V[2], E[2]), (0, 0, 0, 1))); c.sensor_width = 36; c.lens = 36 * G.PX * G.DIST / W; c.clip_end = 500
 T = lambda m: (m.node_tree, lambda t, **k: node(m.node_tree, t, **k))
@@ -26,12 +26,14 @@ dot = lambda nt, a, b: node(nt, "ShaderNodeVectorMath", dict(operation="DOT_PROD
 # ---- 1. 元のカメラから見た奥行きの地図
 d = bpy.data.materials.new("depth"); d.use_nodes = True; nt = d.node_tree; nt.nodes.clear(); P = node(nt, "ShaderNodeNewGeometry").outputs["Position"]
 dep = M_(nt, "SUBTRACT", float(E @ V), dot(nt, P, V)); nt.links.new(node(nt, "ShaderNodeEmission", Color=dep).outputs[0], node(nt, "ShaderNodeOutputMaterial").inputs[0])
-vl = s.view_layers[0]; keep = list(body.data.materials); GLASS = {i for i, m in enumerate(keep) if m.name.startswith("glass")}; hole = bpy.data.materials.new("hole"); hole.use_nodes = True; q = hole.node_tree; q.nodes.clear(); q.links.new(node(q, "ShaderNodeBsdfTransparent").outputs[0], node(q, "ShaderNodeOutputMaterial").inputs[0])
-for i in range(len(keep)): body.data.materials[i] = hole if base(keep[i]) == "glassL" else d
+vl = s.view_layers[0]; kept = {o: list(o.data.materials) for o in body}; keep = list(dict.fromkeys(m for v in kept.values() for m in v)); hole = bpy.data.materials.new("hole"); hole.use_nodes = True; q = hole.node_tree; q.nodes.clear(); q.links.new(node(q, "ShaderNodeBsdfTransparent").outputs[0], node(q, "ShaderNodeOutputMaterial").inputs[0])
+for o, v in kept.items():
+    for i, m in enumerate(v): o.data.materials[i] = hole if base(m) == "glassL" else d
 dk = list(dai.data.materials); dai.data.materials[0] = d; s.render.engine = "CYCLES"; s.cycles.use_denoising = False; s.cycles.samples = 1; s.cycles.use_adaptive_sampling = False; s.cycles.pixel_filter_type = "BOX"; s.cycles.filter_width = .01; s.render.film_transparent = True; s.world = None
 s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = W * 3, H * 3, 100; f = s.render.image_settings; f.file_format = "OPEN_EXR"; f.color_mode = "RGBA"; f.color_depth = "32"; s.render.filepath = TMP + "/depth.exr"; bpy.ops.render.render(write_still=True)
 im = bpy.data.images.load(TMP + "/depth.exr"); im.colorspace_settings.name = "Non-Color"; a = np.array(im.pixels[:], np.float32).reshape(H * 3, W * 3, 4)[::-1]; D = np.where(a[..., 3] > .5, a[..., 0], 999.); bpy.data.images.remove(im)
-for i, m in enumerate(keep): body.data.materials[i] = m
+for o, v in kept.items():
+    for i, m in enumerate(v): o.data.materials[i] = m
 dai.data.materials[0] = dk[0]
 
 # ---- 2. 元の画像：背景を切り分け、縁の色を外へ少し広げ、くっきり大きくする
@@ -76,6 +78,9 @@ for m in keep:
     if base(m) in ("glassL", "lampb", "canglow", "pilot", "cage", "antm"): continue
     project(m, .75 if base(m) == "glassA" else 1.0)
 
+if BARE:
+    [bpy.data.objects.remove(o) for o in (dai, cam)]; bpy.ops.wm.save_as_mainfile(filepath=DST); print("SAVED", DST); sys.exit()
+
 # ---- 4. 撮影台：黒い床と、中央がほのかに明るい灰色の背景
 def mat(name, col, rough, grain=0.0, spec=.3):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (*col, 1); b.inputs["Roughness"].default_value = rough; b.inputs["Specular IOR Level"].default_value = spec
@@ -98,7 +103,7 @@ mid = G.CEN; area("front", mid + V * 14 + U * 6 - R * 4, mid, 11, 1700); area("t
 
 # ---- 5. 回転台
 piv = bpy.data.objects.new("turn", None); s.collection.objects.link(piv); piv.location = (.35, 0, 0)
-for o in (body, dai): o.parent = piv; o.matrix_parent_inverse = Matrix.Translation((-.35, 0, 0))
+for o in (*body, dai): o.parent = piv; o.matrix_parent_inverse = Matrix.Translation((-.35, 0, 0))
 s.frame_start, s.frame_end = 1, 168; piv.rotation_euler.z = 0; piv.keyframe_insert("rotation_euler", index=2, frame=1); piv.rotation_euler.z = -2 * math.pi; piv.keyframe_insert("rotation_euler", index=2, frame=169)
 act = piv.animation_data.action
 for fc in act.layers[0].strips[0].channelbags[0].fcurves: [setattr(k_, "interpolation", "LINEAR") for k_ in fc.keyframe_points]
