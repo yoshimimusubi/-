@@ -215,7 +215,7 @@ class K(Part):
         out, down, w = out * s.legs[0], down * s.legs[1], w * s.legs[2]; a = math.radians(deg); e = A(math.sin(a), math.cos(a), 0); q = np.cross(e, Z_); h = A(*h); k = h + e * out + A(0, 0, up); f = k + e * down; f[2] = zf; g = unit(f - k); n = np.cross(q, g); n = n if n.dot(e) > 0 else -n
         s.cyl(h - A(0, 0, .3), h + A(0, 0, .3), .3, "gun", 20); s.bone(h, k, .4, .34, "gun", .85, xd=Z_); s.piston(h + e * .15 + A(0, 0, .34), k - e * .1 + A(0, 0, .24), .1); [s.knob(h + (k - h) * t + q * o * .16, q * o, .13, .06, "steel") for t in (.35, .65) for o in (-1, 1)]
         s.cyl(k - q * d * .72, k + q * d * .72, .3, "gun", 22); [s.knob(k + q * d * .72 * o, q * o, .2, .08, "steel") for o in (-1, 1)]; s.bone(k, f, .26, d * .6, "gun", .9, xd=n); s.piston(k - n * .22 + g * .2, f - n * .2 - g * .15, .08)
-        s.bone(k, f, w, d * 1.25, mat, .8, .05, xd=n, t0=-.16, t1=.5, off=n * w * .3); s.bone(k, f, w * .8, d * 1.15, mat2 or mat, .72, .05, xd=n, t0=.48, t1=.88, off=n * w * .3); s.bone(k, f, .1, d * .5, mat, .8, .02, xd=n, t0=.05, t1=.4, off=n * w * .58)
+        s.bone(k, f, w, d * 1.25, mat, .8, .05, xd=n, t0=-.16, t1=.5, off=n * w * .3); mat2 != "" and s.bone(k, f, w * .8, d * 1.15, mat2 or mat, .72, .05, xd=n, t0=.48, t1=.88, off=n * w * .3); mat2 == "" and (s.piston(k + g * np.linalg.norm(f - k) * .42 + n * .16, f + n * .1, .09), s.ring(k + (f - k) * .7, g, .2, .14, .1, mat, 14)); s.bone(k, f, .1, d * .5, mat, .8, .02, xd=n, t0=.05, t1=.4, off=n * w * .58)
         s.cyl(f - q * d * .6, f + q * d * .6, .2, "gun", 18); M = frame((0, 0, 0), Z_, q); s.box(f - A(0, 0, zf * .55), (d * 1.5, .6 * L, zf * .7), claw, M, .05)
         for i in range(toes): t = (i - (toes - 1) / 2) * .42; v = e * math.cos(t) + q * math.sin(t); b = f - A(0, 0, zf * .5) + v * .2 * L; s.bone(b, b + v * .5 * L - A(0, 0, zf * .22), zf * .7, d * 1.25 / toes, claw, .7, xd=Z_)
         s.bone(f - A(0, 0, zf * .5) - e * .2 * L, f - A(0, 0, zf * .68) - e * .6 * L, zf * .5, d * .8, claw, .7, xd=Z_)
@@ -617,6 +617,51 @@ class K(Part):
         """穴あきの排気管"""
         a, b = A(*a), A(*b); d = unit(b - a); L = np.linalg.norm(b - a); x = unit(np.cross(d, Z_ if abs(d[2]) < .8 else X_)); v = np.cross(d, x); s.lathe([(r * .6, 0), (r, .05), (r, L - .05), (r * .6, L)], a, d, m, 18); s.cyl(b - d * .02, b + d * .25, r * .5, "gun", 12)
         [s.knob(a + d * (L * (i + .8) / 5.6) + (x * math.cos(t) + v * math.sin(t)) * r * .97, x * math.cos(t) + v * math.sin(t), r * .2, .015, "black") for i in range(5) for t in np.radians(np.arange(0, 360, 51) + 25 * (i % 2))]
+
+    # ---- 追加部品（12/31・虫）
+    def bridge(s, x0, x1, z, y, w=.9, h=1.3, m="p1", solid=False, n=9, gear="gun"):
+        """左右一組・上下二段に畳んだ架橋。y = 片側の中心"""
+        Y0, s.sym = s.sym, True; L = x1 - x0; K = [x0, x0 + .3 * L, x0 + .72 * L, x1]; T = lambda x: float(np.interp(x, K, [z + .66 * h, z + h, z + h, z + .62 * h])); B = lambda x: float(np.interp(x, K, [z + .36 * h, z, z, z + .4 * h])); c = z + .5 * h
+        for o in (-1, 1):
+            yy = y + o * w / 2
+            for f, g in ((T, lambda x: c + .03), (lambda x: c - .03, B)):
+                if solid: s.slab([(x, f(x)) for x in K] + [(x, g(x)) for x in K[::-1]], yy - .04, .08, m, .97, 0); [s.box((x, yy + .05, (f(x) + g(x)) / 2), (.07, .06, (f(x) - g(x)) * .9), m) for x in np.linspace(x0 + .1, x1 - .1, n)]
+                for e in (f, g): [s.bone((a, yy, e(a)), (b, yy, e(b)), .1, .12, m, 1, .01, xd=Z_) for a, b in zip(K[:-1], K[1:])]
+                if not solid:
+                    X = np.linspace(x0, x1, n + 1)
+                    for a, b in zip(X[:-1], X[1:]): s.cyl((a, yy, f(a)), (a, yy, g(a)), .035, m, 6); q = (a + b) / 2; s.cyl((a, yy, g(a)), (q, yy, f(q)), .032, m, 6); s.cyl((q, yy, f(q)), (b, yy, g(b)), .032, m, 6)
+        X = np.linspace(x0, x1, 4 * n)
+        for a, b in zip(X[:-1], X[1:]): q = (a + b) / 2; s.bone((a + .015, y, T(a) + .02), (b - .015, y, T(b) + .02), .06, w, m, 1, .008, xd=Z_)
+        [(s.cyl((x, y - w * .58, v), (x, y + w * .58, v), .1, gear, 14), s.knob((x, y + w * .58, v), Y_, .13, .05, "steel")) for x in (x0, x1) for v in (c + .1 * h, c - .1 * h)]; s.sym = Y0
+    def grip(s, o, d, L=.9, w=.22, n=2, nrm=(0, 0, 1), m="p1", tip=None, gap=.3, sp=1.0):
+        """向かい合う曲がった指。nrm = 指の回転軸、n = 軸方向の枚数"""
+        o, d, nrm = A(*o), unit(A(*d)), unit(A(*nrm)); sd = unit(np.cross(nrm, d)) * sp; s.cyl(o - nrm * gap * n * .5, o + nrm * gap * n * .5, w * .8, "gun", 16)
+        for j in range(n):
+            q = o + nrm * (j - (n - 1) / 2) * gap
+            for g in (-1, 1): a, b, c, e = q + sd * g * L * .1, q + sd * g * L * .42 + d * L * .3, q + sd * g * L * .4 + d * L * .68, q + sd * g * L * .1 + d * L * 1.08; s.bone(a, b, w, w * .8, m, .95, xd=sd); s.bone(b, c, w, w * .8, m, .9, xd=sd); s.bone(c, e, w * .9, w * .7, tip or m, .4, xd=sd); [s.knob(v + nrm * w * .4, nrm, w * .32, .04, "steel") for v in (b, c)]
+    def arm(s, pts, w=.45, d=.4, m="p1", r=.22, haz=False, mech="gun", pis=True):
+        """節ごとに軸のある箱形の腕（油圧つき）"""
+        P = [A(*q) for q in pts]
+        for a, b in zip(P[:-1], P[1:]):
+            u = unit(b - a); q = np.cross(u, Z_); q = unit(q) if np.linalg.norm(q) > .05 else Y_; n = np.cross(q, u); s.bone(a, b, w * .6, d * .6, mech, .9, xd=n); s.bone(a, b, w, d, m, .88, .04, xd=n, t0=.12, t1=.88)
+            if haz: [s.bone(a, b, w * .8, .03, "haz", .9, .004, xd=n, t0=.3, t1=.75, off=q * d * .5 * o) for o in (-1, 1)]
+            if pis: s.piston(a + n * w * .62 + u * .1, b + n * w * .5 - u * .1, r * .36)
+        for a in P[:-1]: s.cyl(a - Z_ * d * .62, a + Z_ * d * .62, r, mech, 20); s.knob(a + Z_ * d * .62, Z_, r * .7, .06, "steel")
+    def ball(s, c, R, m="p1", k=1.0, belts=True, n=40):
+        """鋲打ちの耐圧球"""
+        c = A(*c); s.lathe([(max(.01, R * math.cos(t)), R * k * math.sin(t)) for t in np.radians(np.linspace(-90, 90, 19))], c, Z_, m, n)
+        if belts:
+            for ax in (Z_, X_, Y_): q = unit(np.cross(ax, A(.3, .5, .8))); v = np.cross(ax, q); s.ring(c, ax, R * 1.015, .2, .06, m, n); [s.bolt(c + (q * math.cos(t) + v * math.sin(t)) * R * 1.02, q * math.cos(t) + v * math.sin(t), .045, m) for t in np.linspace(0, 2 * math.pi, 26)[:-1]]
+    def crane(s, o, az=0, el=30, L=3.5, m="p1", k=1.0, drop=1.3, hook="haz", truss=False):
+        """旋回台つきの起重機。az = 0 で前（-X）向き"""
+        X0, y0 = s.X, s.sym; s.sym = False; s.X = (X0 if X0 is not None else np.eye(4)) @ trans(o) @ rot("Z", az) @ np.diag([k, k, k, 1]); a = math.radians(el); e = A(-math.cos(a), 0, math.sin(a)); h = A(.1, 0, 1.15); t = h + e * L
+        s.lathe([(.55, 0), (.55, .14), (.45, .2)], (0, 0, 0), Z_, m, 24); [s.bone((.05, q, .1), (.1, q, 1.25), .5, .1, m, .7) for q in (-.26, .26)]; s.cyl(h - Y_ * .34, h + Y_ * .34, .15, "gun", 16)
+        if truss: s.truss(h, t, .34, .36, 6, m, .04, .2, .22)
+        else: s.bone(h - e * .3, h + e * L * .64, .36, .32, m, .9, .03, xd=Z_); s.bone(h + e * L * .5, t, .24, .22, m, .95, .02, xd=Z_)
+        s.piston((-.25, 0, .25), h + e * L * .42 - Z_ * .1, .09); s.spool((.5, 0, 1.0), Y_, .28, .42, m); s.cyl((.5, 0, 1.28), t + Z_ * .12, .018, "black", 5); s.lathe([(.2, -.1), (.15, 0), (.2, .1)], t, Y_, "gun", 18); [s.slab([(t[0] + .2, t[2] + .1), (t[0] - .1, t[2] + .28), (t[0] - .3, t[2]), (t[0] - .05, t[2] - .25)], q - .03, .06, hook, .95, 0) for q in (-.14, .14)]
+        q = t + A(-.18, 0, 0); [s.cyl(q + A(i, 0, 0), q + A(i, 0, -drop), .016, "black", 5) for i in (-.06, .06)]; c = q - Z_ * (drop + .15); s.box(c, (.26, .18, .36), hook, None, .05); s.tube([c - Z_ * .15, c - Z_ * .28, c + A(.12, 0, -.4), c - Z_ * .52, c + A(-.13, 0, -.42)], .04, "gun", 8, 5); s.X, s.sym = X0, y0
+
+
 def wingmat(hexc="8a8f92", clear=.7):
     glass("wing", hexc, clear)
     for m in bpy.data.materials:
