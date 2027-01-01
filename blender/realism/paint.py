@@ -2,6 +2,7 @@
 python paint.py 元.blend 元の画像 合わせた.npz 完成.blend"""
 import bpy, sys, os, math, tempfile, numpy as np, cv2
 from mathutils import Matrix, Vector
+from scipy.spatial import cKDTree
 from scipy.ndimage import distance_transform_edt, label
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from fit import axes, proj, W, H
 SRC, REF, NPZ, DST = [os.path.abspath(a) for a in sys.argv[1:5]]; z = np.load(NPZ); V2, q, c0, M, B, FLY = z["V2"], z["q"], z["c0"], z["M"], z["B"], bool(z["fly"]); TMP = tempfile.mkdtemp(); K = 3
@@ -42,18 +43,21 @@ if n:
     sz = np.bincount(L.ravel()); L[sz[L] < 14] = 0; un = L > 0
 if un.any():
     Ds = cv2.resize(np.where(D > 9000, 0, D), (w, h), interpolation=cv2.INTER_NEAREST); nr = distance_transform_edt(~((Ds > 0) & cov), return_distances=False, return_indices=True); dz = Ds[nr[0], nr[1]]
-    L, n = label(un, np.ones((3, 3))); fz0 = float(np.percentile(z["V"][:, 2], .05)); low = H * 0 + float(np.percentile(p2[:, 1], 62)); dlo, dhi = np.percentile(zz, (1, 99)); gyy, gxx = np.mgrid[0:h, 0:w]; SL = .5 * S / q[4]
+    BT = cKDTree(V2[~bad]); L, n = label(un, np.ones((3, 3))); fz0 = float(np.percentile(z["V"][:, 2], .05)); low = H * 0 + float(np.percentile(p2[:, 1], 62)); dlo, dhi = np.percentile(zz, (1, 99)); gyy, gxx = np.mgrid[0:h, 0:w]; SL = .5 * S / q[4]
     for j in range(1, n + 1):
         k_ = L == j; yj, xj = np.nonzero(k_); ring = cv2.dilate(k_.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & cov & ~k_; yr, xr = np.nonzero(ring); v0 = Ds[ring] if len(yr) else dz[k_]; md = float(np.median(v0)); pl = np.full(len(yj), md); foot = False
-        if not FLY and (yj.max() + 1) * S > low and np.ptp(yj) * S > 24:      # 脚：接地点の奥行きを床との交点から求める
+        if not FLY and (yj.max() + 1) * S > low and np.ptp(yj) * S > 24 and len(yj) > 150:      # 脚：接地点の奥行きを床との交点から求める
             x0 = xj[yj >= yj.max() - 2].mean(); ray = ((x0 * S - q[5]) * R - ((yj.max() + 1) * S - q[6]) * U) / F - V; t0 = (fz0 - E[2]) / ray[2] if ray[2] < -.02 else -1
             if dlo - .5 < t0 < dhi + .5: pl[:] = t0 if abs(t0 - md) < .35 * (dhi - dlo) or not len(yr) else np.clip(t0, v0.min(), v0.max()); foot = True
         if not foot and len(yr) > 8:
             A_ = np.c_[xr - xr.mean(), yr - yr.mean(), np.ones(len(yr))]; wt = np.exp(-((v0 - md) / (.12 * (dhi - dlo) + 1e-6)) ** 2); co = np.linalg.lstsq(A_ * wt[:, None], v0 * wt, rcond=None)[0]; g_ = np.hypot(*co[:2]); co[:2] *= min(1, SL / max(g_, 1e-9)); pl = np.clip(co[0] * (xj - xr.mean()) + co[1] * (yj - yr.mean()) + co[2], dlo, dhi)
+        pt = lambda z_: c0 + (((xj + .5) * S - q[5]) * z_ / F)[:, None] * R - (((yj + .5) * S - q[6]) * z_ / F)[:, None] * U + (D0 - z_)[:, None] * V
+        if BT.query(pt(pl))[0].min() > .12 * un0: dn = np.hypot(nr[0][yj, xj] - yj, nr[1][yj, xj] - xj); k0 = dn.argmin(); pl = np.full(len(yj), float(Ds[nr[0][yj[k0], xj[k0]], nr[1][yj[k0], xj[k0]]]))      # 離れた部品は一番近い部品の奥行きへ
         dz[yj, xj] = pl
     de = distance_transform_edt(m_); cap = 13.; de = np.minimum(de, cap); th = np.sqrt(np.maximum(de * (2 * cap - de), 0)) * .75 + .25
     gr = cv2.dilate(un.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0; gr &= m_; ys, xs = np.nonzero(gr); idx = -np.ones((h, w), int); idx[ys, xs] = np.arange(len(ys)); px = (np.c_[xs, ys] + .5) * S; zq = dz[ys, xs]; kk = F / zq; t_ = th[ys, xs] * S / kk; rx, uy = (px[:, 0] - q[5]) / kk, -(px[:, 1] - q[6]) / kk; P0 = c0 + rx[:, None] * R + uy[:, None] * U; fr = P0 + (D0 - zq + t_)[:, None] * V; bk = P0 + (D0 - zq - t_)[:, None] * V; n0 = len(ys)
-    a, b_, c_, d_ = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]; dq = np.stack([dz[:-1, :-1], dz[:-1, 1:], dz[1:, 1:], dz[1:, :-1]]); ok = (a >= 0) & (b_ >= 0) & (c_ >= 0) & (d_ >= 0) & (np.ptp(dq, axis=0) < .35 * un0); Q = np.c_[a[ok], d_[ok], c_[ok], b_[ok]]; e = np.r_[Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]]; key = {(x, y) for x, y in e}; rim = [(x, y) for x, y in key if (y, x) not in key]; Fc = [tuple(x) for x in Q] + [tuple(x + n0) for x in Q[:, ::-1]] + [(y, x, x + n0, y + n0) for x, y in rim]
+    gap = BT.query(P0 + (D0 - zq)[:, None] * V)[0]
+    a, b_, c_, d_ = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]; dq = np.stack([dz[:-1, :-1], dz[:-1, 1:], dz[1:, 1:], dz[1:, :-1]]); ok = (a >= 0) & (b_ >= 0) & (c_ >= 0) & (d_ >= 0) & (np.ptp(dq, axis=0) < .35 * un0); J, nj = label(ok); cj = np.bincount(J.ravel()); gj = np.full(nj + 1, 9e9); np.minimum.at(gj, J[ok], gap[a[ok]]); ok &= ~((gj > .12 * un0) & (cj < 260))[J]; Q = np.c_[a[ok], d_[ok], c_[ok], b_[ok]]; e = np.r_[Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]]; key = {(x, y) for x, y in e}; rim = [(x, y) for x, y in key if (y, x) not in key]; Fc = [tuple(x) for x in Q] + [tuple(x + n0) for x in Q[:, ::-1]] + [(y, x, x + n0, y + n0) for x, y in rim]
     if Fc:
         pm = bpy.data.meshes.new("patch"); pm.from_pydata(np.r_[fr, bk].tolist(), [], Fc); pm.polygons.foreach_set("use_smooth", [True] * len(Fc)); src = next((m for m in me.materials if base(m) == "p1"), me.materials[0]); pm.materials.append(src.copy()); pm.materials[0].name = "patchp"; at = pm.attributes.new("mir", "FLOAT_VECTOR", "POINT"); at.data.foreach_set("vector", np.tile([-1., -1., 1e5], len(pm.vertices)).astype(np.float32)); po = bpy.data.objects.new("patch", pm); s.collection.objects.link(po); objs.append(po); area_ = un.sum() / m_.sum(); D = depth(objs)
 # ---- 3. 写真：縁の色を外へ広げ、くっきり大きく
