@@ -67,7 +67,8 @@ def base():
                 if o is cam: kp.co.x = 1 + (kp.co.x - 1) * LOOP / 72
                 kp.interpolation = "LINEAR"
             fc.update()
-    s = S(); s.frame_end = LOOP; s.timeline_markers.clear(); s.camera = cam; c = s.cycles; c.sample_clamp_indirect = 6; c.use_light_tree = True
+    s = S(); s.frame_end = LOOP; s.timeline_markers.clear(); s.camera = cam; cam.data.lens = 43; cam.data.shift_y = -.045; bpy.data.objects["stand"].hide_render = True;   # 透明の台は外して、宙に浮かせる
+    c = s.cycles; c.sample_clamp_indirect = 6; c.use_light_tree = True
 
 
 def skyfog(k=1.0):
@@ -83,9 +84,10 @@ def skyfog(k=1.0):
 def fx01():
     w = bpy.data.worlds.new("hdri"); w.use_nodes = True; S().world = w; w.node_tree.nodes.clear(); t = T(w.node_tree)
     im = bpy.data.images.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles/studiolights/world/sunset.exr")); im.pack()
-    co = t.n("ShaderNodeTexCoord").outputs["Generated"]; v = t.n("ShaderNodeMapping", dict(vector_type="POINT"), Vector=co, Rotation=(0, 0, math.radians(94))).outputs[0]; c = t.n("ShaderNodeTexEnvironment", dict(image=im), Vector=v).outputs[0]
-    z = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs[2]; c = t.mix(1.0, c, (.80, .88, 1.0), "MULTIPLY"); cam = t.n("ShaderNodeLightPath").outputs["Is Camera Ray"]
-    sky = t.mix(t.ramp(z, .005, .075), (.088, .098, .125), t.mix(.25, t.mix(1.0, c, (.42, .40, .42), "MULTIPLY"), (.09, .10, .13)))  # 地平線は空気の色に溶かす
+    co = t.n("ShaderNodeTexCoord").outputs["Generated"]; cam = t.n("ShaderNodeLightPath").outputs["Is Camera Ray"]; up = t.n("ShaderNodeVectorMath", dict(operation="ADD"), i0=co, i1=t.n("ShaderNodeCombineXYZ", None, X=0.0, Y=0.0, Z=t.m("MULTIPLY", cam, .17)).outputs[0]).outputs[0]   # 背景には写真の街並みを入れず、空の部分だけ使う
+    v = t.n("ShaderNodeMapping", dict(vector_type="POINT"), Vector=up, Rotation=(0, 0, math.radians(94))).outputs[0]; c = t.n("ShaderNodeTexEnvironment", dict(image=im), Vector=v).outputs[0]
+    z = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs[2]; c = t.mix(1.0, t.mix(1.0, c, (10.0, 9.0, 8.0), "DARKEN"), (.80, .88, 1.0), "MULTIPLY")
+    c1 = t.mix(1.0, c, (1.6, 1.3, 1.2), "DARKEN"); sky = t.mix(t.ramp(z, .0, .24), (.088, .098, .125), t.mix(.25, t.mix(1.0, c1, (.30, .29, .29), "MULTIPLY"), (.09, .10, .13)))  # 地平線は空気の色に溶かす
     bg = t.n("ShaderNodeBackground", None, Color=t.mix(cam, t.mix(1.0, c, (.55, .55, .55), "MULTIPLY"), sky)); t.t.links.new(bg.outputs[0], t.n("ShaderNodeOutputWorld").inputs[0]); w.cycles.sampling_method = "AUTOMATIC"
     for n, k in (("key", .22), ("back", .22), ("left", .22), ("right", .22), ("top", .2)): bpy.data.lights[n].energy *= k   # 平らなスタジオ照明を弱める
     bpy.data.lights["sun"].energy = .25; skyfog()
@@ -117,7 +119,7 @@ def fx02():
     drop = proto("drop", lambda B, bm: (B.ops.create_uvsphere(bm, u_segments=6, v_segments=5, radius=1.0), B.ops.scale(bm, verts=bm.verts, vec=(.0065, .0065, .15))))
     def rain(t, ph, at):                            # 上から下へ、ゆるい風で流れて落ちる
         z = t.m("MULTIPLY", ph, -H); off = t.n("ShaderNodeCombineXYZ", None, X=t.m("MULTIPLY", z, -SL), Y=0.0, Z=z).outputs[0]; s = t.m("MULTIPLY", at("sz"), t.m("MULTIPLY", t.m("GREATER_THAN", ph, .06), t.m("LESS_THAN", ph, .985))); return off, t.n("ShaderNodeCombineXYZ", None, X=s, Y=s, Z=s).outputs[0], (0, -math.atan(SL), 0)
-    gn("rain", np.c_[d * np.cos(a) - SL * H / 2, d * np.sin(a), np.full(k, H)], dict(ph=r.uniform(0, 1, k), cyc=r.integers(13, 18, k), sz=r.uniform(.6, 1.25, k)), drop, water("rainm", .62, .55), rain)
+    gn("rain", np.c_[d * np.cos(a) - SL * H / 2, d * np.sin(a), np.full(k, H)], dict(ph=r.uniform(0, 1, k), cyc=r.integers(13, 18, k), sz=r.uniform(.6, 1.25, k)), drop, water("rainm", .52, .65), rain)
     def ringm(B, bm):
         n = 28; A_ = [[bm.verts.new((q * math.cos(u), q * math.sin(u), z)) for u in np.arange(n) * 2 * np.pi / n] for q, z in ((.9, 0), (.95, .05), (1.0, 0))]; [bm.faces.new((A_[j][i], A_[j][(i + 1) % n], A_[j + 1][(i + 1) % n], A_[j + 1][i])) for j in range(2) for i in range(n)]
     k = 900; a = r.uniform(0, 2 * np.pi, k); d = 12.5 * np.sqrt(r.uniform(0, 1, k))
@@ -156,8 +158,8 @@ def fx04():
     L = bpy.data.lights
     for n in ("back", "right", "top", "key"): L[n].energy *= .12
     L["left"].energy *= 1.0; L["left"].size = 9; L["sun"].energy = 0
-    light("bigsoft", "AREA", (9.5, 10.5, 12.5), (0, 0, 3.2), 5200, (1.0, .80, .60), shape="DISK", size=5.5)       # 大きな面の光 → ふちがぼける影
-    light("fill", "AREA", (-11, -9, 9), (-.5, 0, 3.5), 1700, (.62, .78, 1.0), shape="DISK", size=9)
+    light("bigsoft", "AREA", (9.5, 10.5, 12.5), (0, 0, 3.2), 5200, (1.0, .80, .60), shape="DISK", size=5.5).visible_glossy = False       # 大きな面の光 → ふちがぼける影
+    light("fill", "AREA", (-11, -9, 9), (-.5, 0, 3.5), 2800, (.62, .78, 1.0), shape="DISK", size=9).visible_glossy = False; bpy.data.objects["left"].visible_glossy = False   # 照明の形が水たまりに映らないように
 
 
 # ---------------------------------------------------------------- ⑤ 現実の物の性質に合わせた材質
@@ -170,14 +172,14 @@ def fx05():
         m = mat(n); t = T(m.node_tree); b = bsdf(m); co = t.n("ShaderNodeTexCoord").outputs["Object"]; c = t.src(b.inputs["Base Color"]); t.put(b.inputs["Base Color"], t.mix(.45, c, col)); t.put(b.inputs["Roughness"], t.ramp(t.m("ADD", t.m("MULTIPLY", t.noise(co, 3.5, 6.0, .7), .7), t.m("MULTIPLY", t.src(b.inputs["Roughness"]), .35)), .4, .72, r0, r1)); b.inputs["Metallic"].default_value = 0.0 if n == "black" else 1.0
     for n in PAINT:                                 # 塗装 = 金属ではない / はげた所 = 金属 / 薄いつや
         m = mat(n); t = T(m.node_tree); b = bsdf(m); ch = m.node_tree.nodes["chip"].outputs[0]; co = t.n("ShaderNodeTexCoord").outputs["Object"]; t.put(b.inputs["Metallic"], ch); rr = t.m("ADD", t.m("MULTIPLY", t.src(b.inputs["Roughness"]), .78), t.m("MULTIPLY", t.m("SUBTRACT", t.noise(co, 2.2, 6.0, .7), .5), .5), True); t.put(b.inputs["Roughness"], t.mix(ch, rr, .3)); t.put(b.inputs["Coat Weight"], t.m("MULTIPLY", t.m("SUBTRACT", 1.0, ch), .28)); b.inputs["Coat Roughness"].default_value = .28
-    clearglass("glassA", (.30, .62, .80)); clearglass("glassL", (.86, .95, 1.0)); c = S().cycles; c.max_bounces = 7; c.transmission_bounces = 6; c.glossy_bounces = 3; c.diffuse_bounces = 2
+    clearglass("glassA", (.30, .62, .80)); clearglass("glassL", (.86, .95, 1.0)); clearglass("acr", (.9, .94, .96)); c = S().cycles; c.max_bounces = 7; c.transmission_bounces = 6; c.glossy_bounces = 3; c.diffuse_bounces = 2
     bpy.data.lights["fill"].energy *= 1.0
 
 
 # ---------------------------------------------------------------- ⑥ 映り込み（ぬれた床と機体）
 def fx06():
     m = mat("pad"); t = T(m.node_tree); b = bsdf(m); co = t.n("ShaderNodeNewGeometry").outputs["Position"]; w = t.m("ADD", t.noise(co, .17, 5.0, .55), t.m("MULTIPLY", t.noise(co, 1.6, 4.0, .6), .08)); xy = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs; w = t.m("ADD", w, t.ramp(t.m("SQRT", t.m("ADD", t.m("MULTIPLY", xy[0], xy[0]), t.m("MULTIPLY", xy[1], xy[1]))), 12.0, 4.0, 0.0, .055)); pud = t.ramp(w, .505, .55); k = t.n("NodeReroute"); k.name = "puddle"; t.put(k.inputs[0], pud)
-    t.put(b.inputs["Base Color"], t.mix(t.ramp(w, .44, .55), t.mix(1.0, t.src(b.inputs["Base Color"]), (.62, .62, .64), "MULTIPLY"), t.mix(1.0, t.src(b.inputs["Base Color"]), (.22, .23, .25), "MULTIPLY"))); t.put(b.inputs["Roughness"], t.mix(pud, t.m("ADD", t.m("MULTIPLY", t.noise(co, 3.0, 5.0, .7), .30), .16), .025)); b.inputs["IOR"].default_value = 1.33
+    t.put(b.inputs["Base Color"], t.mix(t.ramp(w, .44, .55), t.mix(1.0, t.src(b.inputs["Base Color"]), (.40, .40, .42), "MULTIPLY"), t.mix(1.0, t.src(b.inputs["Base Color"]), (.22, .23, .25), "MULTIPLY"))); t.put(b.inputs["Roughness"], t.mix(pud, t.m("ADD", t.m("MULTIPLY", t.noise(co, 3.0, 5.0, .7), .30), .16), .025)); b.inputs["IOR"].default_value = 1.33
     for n in PAINT + ("gun", "black"):
         b = bsdf(mat(n)); t = T(mat(n).node_tree); g = t.n("ShaderNodeSeparateXYZ", None, Vector=t.n("ShaderNodeNewGeometry").outputs["Normal"]).outputs[2]; w = t.ramp(t.m("ADD", g, t.m("MULTIPLY", t.noise(t.n("ShaderNodeTexCoord").outputs["Object"], 1.6, 5.0), .8)), .1, .9, .25, .9); t.put(b.inputs["Coat Weight"], w); b.inputs["Coat Roughness"].default_value = .07; b.inputs["Coat IOR"].default_value = 1.33   # 雨の水膜
     S().cycles.glossy_bounces = 4
@@ -220,7 +222,7 @@ def fx07():
     for o in ("body", "prop0", "prop1"): boxuv(bpy.data.objects[o], 2.2)
     boxuv(bpy.data.objects["pad"], 3.0)
     for n in PAINT + METAL + ("web", "pad"):
-        m = mat(n); t = T(m.node_tree); b = bsdf(m); uv = t.n("ShaderNodeUVMap", dict(uv_map="box")).outputs[0]; im = t.n("ShaderNodeTexImage", dict(image=ground if n == "pad" else hull), Vector=uv).outputs[0]; k = .9 if n in PAINT else .45
+        m = mat(n); t = T(m.node_tree); b = bsdf(m); uv = t.n("ShaderNodeUVMap", dict(uv_map="box")).outputs[0]; im = t.n("ShaderNodeTexImage", dict(image=ground if n == "pad" else hull), Vector=uv).outputs[0]; k = 1.5 if n in PAINT else .6
         if n == "pad": k = t.m("ADD", .03, t.m("MULTIPLY", t.m("SUBTRACT", 1.0, m.node_tree.nodes["puddle"].outputs[0]), .75))
         N = t.n("ShaderNodeNormalMap", dict(uv_map="box"), Color=im, Strength=k).outputs[0]; bump = next((x for x in m.node_tree.nodes if x.type == "BUMP"), None); t.put(bump.inputs["Normal"] if bump and n != "pad" else b.inputs["Normal"], N)
         if n in PAINT + ("gun",):                     # 水膜の層にだけ水滴の凸凹をのせる
@@ -232,10 +234,10 @@ def fx08():
     me = bpy.data.objects["body"].data; web = mat("web"); tooth = web.copy(); tooth.name = "tooth"; me.materials.append(tooth); i0 = me.materials.find("web"); i1 = len(me.materials) - 1
     for p in me.polygons:
         if p.material_index == i0 and p.center.x < -1.4: p.material_index = i1
-    for m, col, k, rad, sc, rr in ((web, (.80, .42, .22), .62, (1.0, .36, .16), .22, .42), (tooth, (.86, .76, .56), .60, (1.0, .62, .34), .10, .30)):
-        t = T(m.node_tree); b = bsdf(m); c = t.mix(k, t.src(b.inputs["Base Color"]), col); t.put(b.inputs["Base Color"], c); b.inputs["Subsurface Weight"].default_value = 1.0; b.inputs["Subsurface Radius"].default_value = rad; b.inputs["Subsurface Scale"].default_value = sc; t.put(b.inputs["Roughness"], rr); b.inputs["Coat Weight"].default_value = .35; b.inputs["Coat Roughness"].default_value = .1
+    for m, col, k, rad, sc, rr in ((web, (.62, .24, .12), .45, (1.0, .36, .16), .22, .42), (tooth, (.66, .52, .33), .42, (1.0, .62, .34), .10, .30)):
+        t = T(m.node_tree); b = bsdf(m); c = t.mix(k, t.src(b.inputs["Base Color"]), col); c = t.mix(1.0, c, t.mix(t.noise(t.n("ShaderNodeTexCoord").outputs["Object"], 2.4, 6.0, .68), (.35, .30, .26), (1.35, 1.32, 1.28)), "MULTIPLY"); t.put(b.inputs["Base Color"], c); b.inputs["Subsurface Weight"].default_value = 1.0; b.inputs["Subsurface Radius"].default_value = rad; b.inputs["Subsurface Scale"].default_value = sc; t.put(b.inputs["Roughness"], rr); b.inputs["Coat Weight"].default_value = .35; b.inputs["Coat Roughness"].default_value = .1
         if m is web:                                  # とても薄い膜なので、裏からの光をそのまま通す分も足す
-            o = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"); s0 = o.inputs[0].links[0].from_socket; q = t.n("ShaderNodeMixShader", None, Fac=.45); t.t.links.new(s0, q.inputs[1]); t.t.links.new(t.n("ShaderNodeBsdfTranslucent", None, Color=t.mix(1.0, c, (1.0, .62, .40), "MULTIPLY")).outputs[0], q.inputs[2]); t.t.links.new(q.outputs[0], o.inputs[0])
+            o = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"); s0 = o.inputs[0].links[0].from_socket; q = t.n("ShaderNodeMixShader", None, Fac=.30); t.t.links.new(s0, q.inputs[1]); t.t.links.new(t.n("ShaderNodeBsdfTranslucent", None, Color=t.mix(1.0, c, (1.0, .72, .52), "MULTIPLY")).outputs[0], q.inputs[2]); t.t.links.new(q.outputs[0], o.inputs[0])
 
 
 # ---------------------------------------------------------------- ⑨ ⑫ 仕上げ（コンポジター）
@@ -245,9 +247,9 @@ def comp(bloom=False, grade=False):
     if grade:
         n = t.n("CompositorNodeColorBalance", None, Image=x, Type="Offset/Power/Slope (ASC-CDL)"); R = {}
         for i in n.inputs: R.setdefault(i.name, []).append(i)
-        for k, v in (("Offset", (.0000, .0016, .0036)), ("Power", (1.10, 1.06, 1.02)), ("Slope", (1.30, 1.18, 1.06))): next(i for i in R[k] if i.type == "RGBA").default_value = (*v, 1)
-        x = t.n("CompositorNodeHueSat", None, Image=n.outputs["Image"], Saturation=1.14).outputs["Image"]
-        e = t.n("CompositorNodeEllipseMask", None, Position=(.47, .52), Size=(.98, 1.05)).outputs[0]; e = t.n("CompositorNodeBlur", None, Image=e, Size=(340, 340)).outputs[0]; x = t.mix(1.0, x, t.mix(e, (.42, .45, .52), (1.0, 1.0, 1.0)), "MULTIPLY")   # 周りを少し暗く
+        for k, v in (("Offset", (.0000, .0016, .0036)), ("Power", (1.20, 1.16, 1.11)), ("Slope", (2.05, 1.88, 1.74))): next(i for i in R[k] if i.type == "RGBA").default_value = (*v, 1)
+        x = t.n("CompositorNodeHueSat", None, Image=n.outputs["Image"], Saturation=1.04).outputs["Image"]
+        e = t.n("CompositorNodeEllipseMask", None, Position=(.47, .52), Size=(.98, 1.05)).outputs[0]; e = t.n("CompositorNodeBlur", None, Image=e, Size=(340, 340)).outputs[0]; x = t.mix(1.0, x, t.mix(e, (.50, .53, .60), (1.0, 1.0, 1.0)), "MULTIPLY")   # 周りを少し暗く
     g.links.new(x, t.n("NodeGroupOutput").inputs[0]); s.compositing_node_group = g; s.render.use_compositing = True; s.render.compositor_device = "CPU"
     if old: bpy.data.node_groups.remove(old)
 def fx09(): mat("lampb").node_tree.nodes["Emission"].inputs[1].default_value = 11; comp(True)
@@ -256,14 +258,17 @@ def fx09(): mat("lampb").node_tree.nodes["Emission"].inputs[1].default_value = 1
 # ---------------------------------------------------------------- ⑩ 光の筋
 def fx10():
     me = bpy.data.meshes.new("air"); X, Y, Z = 48, 48, 24; v = [(x, y, z) for x in (-X, X) for y in (-Y, Y) for z in (-.5, Z)]; me.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]); o = link(bpy.data.objects.new("air", me))
-    m = bpy.data.materials.new("air"); m.use_nodes = True; m.node_tree.nodes.clear(); t = T(m.node_tree); t.t.links.new(t.n("ShaderNodeVolumeScatter", None, Color=(.92, .96, 1.0), Density=.0065, Anisotropy=.35).outputs[0], t.n("ShaderNodeOutputMaterial").inputs["Volume"]); me.materials.append(m)   # 雨でけむった空気
-    for i, (p, to, e, col, a) in enumerate((((11.5, 13, 14.5), (.3, 0, 3.0), 30000, (1, .86, .66), 21), ((-6.5, 17, 14), (-1.8, 0, 3.0), 24000, (.66, .84, 1), 17), ((15, -4, 14), (1.0, -.5, 2.5), 15000, (1, .9, .75), 15))): light(f"beam{i}", "SPOT", p, to, e, col, spot_size=math.radians(a), spot_blend=.25, shadow_soft_size=.18)
-    bpy.data.lights["bigsoft"].energy *= .45; c = S().cycles; c.volume_bounces = 0
-    light("lampray", "SPOT", LAMP, LAMP + Vector((-.9, 0, -1.6)), 1500, (.62, .86, 1), spot_size=math.radians(70), spot_blend=.6, shadow_soft_size=.06)
+    m = bpy.data.materials.new("air"); m.use_nodes = True; m.node_tree.nodes.clear(); t = T(m.node_tree); t.t.links.new(t.n("ShaderNodeVolumeScatter", None, Color=(.92, .96, 1.0), Density=.011, Anisotropy=.25).outputs[0], t.n("ShaderNodeOutputMaterial").inputs["Volume"]); me.materials.append(m)   # 雨でけむった空気
+    for o in bpy.data.objects:                     # 空気を光らせるのは投光器とランプだけ。ほかの光まで入れると画面全体が白くかすむ
+        if o.type == "LIGHT": o.visible_volume_scatter = False
+    S().world.cycles_visibility.scatter = False
+    for i, (p, to, e, col, a) in enumerate((((-3.5, 15, 13.0), (-.6, 1.5, 1.0), 26000, (.70, .86, 1), 13), ((13, -3.5, 13.0), (1.8, 0, 1.0), 26000, (1, .84, .62), 13), ((11, 12, 14), (.8, .5, 3.5), 30000, (1, .88, .70), 12), ((-13, 4, 13), (-2, 2.5, 0), 16000, (.75, .88, 1), 11))): light(f"beam{i}", "SPOT", p, to, e, col, spot_size=math.radians(a), spot_blend=.18, shadow_soft_size=.12)
+    bpy.data.lights["bigsoft"].energy *= .6; c = S().cycles; c.volume_bounces = 0
+    light("lampray", "SPOT", LAMP, LAMP + Vector((-.9, 0, -1.6)), 3500, (.62, .86, 1), spot_size=math.radians(70), spot_blend=.6, shadow_soft_size=.06)
 
 
 # ---------------------------------------------------------------- ⑪ 動きの残像
-def fx11(): r = S().render; r.use_motion_blur = True; r.motion_blur_shutter = .45; r.motion_blur_position = "CENTER"
+def fx11(): r = S().render; r.use_motion_blur = True; r.motion_blur_shutter = .35; r.motion_blur_position = "CENTER"
 def fx12(): comp(True, True)
 
 
