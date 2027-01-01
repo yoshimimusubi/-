@@ -705,6 +705,14 @@ def wingmat(hexc="8a8f92", clear=.7):
 def extra(name, hexc): paint(name, hexc, rough=.55, wear=.8, wearc="6b6258", dirt=1.0, tile=1.5, shade=.42, decal=.1)
 
 
+def matte(*names, spec=.08, rough=.95):
+    """つや消し（黒い羽根などの照り返しを抑える）"""
+    for m in names:
+        for n in bpy.data.materials[m].node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                n.inputs["Specular IOR Level"].default_value = spec; n.inputs["Metallic"].default_value = 0; r = n.inputs["Roughness"]; [n.id_data.links.remove(l) for l in list(r.links)]; r.default_value = rough
+
+
 # ------------------------------------------------------------------ 材質
 def hazmat(name="haz", a="c99512", b="17171a", k=3.2):
     t = newmat(name); co = t.n("ShaderNodeTexCoord").outputs["Object"]; s = t.n("ShaderNodeSeparateXYZ", None, Vector=co).outputs; v = t.math("FRACT", t.math("MULTIPLY", t.math("ADD", t.math("ADD", s[0], s[1]), s[2]), k)); n = noise(t, co, 9.0, 6.0, .7)
