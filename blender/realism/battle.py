@@ -79,7 +79,7 @@ for i in range(14): o = bpy.data.objects.new("puff%d" % i, pm); s.collection.obj
 # 発砲炎の形
 def star(c, d, L, seed):
     r = np.random.default_rng(seed); P0, P1, W = [], [], []
-    for i in range(8): v = d * r.uniform(.5, 1.1) + r.normal(0, .20 if i else 0, 3); P0.append(c); P1.append(c + v * L * (1.15 if i == 0 else r.uniform(.3, .75))); W.append(.11 * L if i == 0 else .05 * L)
+    for i in range(6): v = d * r.uniform(.5, 1.1) + r.normal(0, .20 if i else 0, 3); P0.append(c); P1.append(c + v * L * (1.15 if i == 0 else r.uniform(.3, .75))); W.append(.11 * L if i == 0 else .05 * L)
     return P1, P0, W
 
 
@@ -116,7 +116,7 @@ def camera(t):
     i, u = shot(t); sh = 0.0
     if i == 0: c, l, f = lerp((-3.6, -7.0, 2.6), (-2.9, -5.6, 3.2), u / 2.4), lerp((7.4, .2, 5.1), (5.6, 0, 4.95), u / 2.4), 26; sh = .09 * ss(1.0, 1.2, u) * (1 - ss(1.7, 2.1, u))
     if i == 1: e_ = pt(enemyM(t), EC); c, f = A(-7.5, -2.8, 2.0), 31; l = e_ + A(1.5, 0, .2); sh = .05 + .12 * ss(1.2, 1.8, u)
-    if i == 2: c, l, f = lerp((15.8, -6.6, 6.9), (14.6, -5.6, 6.6), u / 2.2), A(-4, .6, 3.6), 30; sh = .07 * (.2 < u < 2.05)
+    if i == 2: c, l, f = lerp((11.2, -11.6, 6.0), (10.0, -10.8, 5.7), u / 2.2), A(-2.6, -.4, 3.9), 29; sh = .07 * (.2 < u < 2.05)
     if i == 3: e_ = pt(enemyM(t), EC); c, l, f = e_ + lerp((7.6, -8.4, .2), (6.6, -8.8, .9), u / 1.6), e_ + A(1.1, 0, .1), 30; sh = .05 + .12 * sum(math.exp(-(u - h) * 10) * (u > h) for h in HITS)
     if i == 4: c, l, f = lerp((-1.2, -19, 3.0), (.2, -13.5, 3.2), ss(.2, 1.5, u)), lerp((-1.5, 0, 4.0), (1.2, 0, 4.5), ss(.3, 1.2, u)), 31; sh = .05 + .22 * math.exp(-max(0, u - .85) * 4) * (u > .85) + .05 * (u > .85)
     if i == 5: c, l, f = A(8.5, -15.5, 2.3), lerp((-5, 2, 4.4), (-6.5, 2, 3.9), ss(0, .8, u)), 27; d = t - BANG; sh = .03 + .42 * math.exp(-d * 3.2) * (d > 0)
@@ -165,13 +165,13 @@ def build(t):
                 t0 = bit + k * .055
                 if t0 > t or t - t0 > .7: continue
                 p = pt(angler(t0)["M"], A(-3.2, -.55 + .9 * ((k * 7) % 5) / 5, 4.15)); add("spark", burst(t, t0, p, 60 if k else 260, 9 if k else 14, 300 + k, .5, .5, (-.3, -.5, .2)))
-            hl = (700 + 900 * (math.sin(t * 190) > 0) + 3500 * math.exp(-(u - .85) * 12), mp + A(-.5, -1.2, .4))
+            hl = (700 + 900 * (math.sin(t * 190) > 0) + 1500 * math.exp(-(u - .85) * 12), mp + A(-.5, -1.2, .4))
         if u > .85: puffs.append((mp + A(-.3, 0, .7 + .8 * (u - .85)), .5 + .8 * (u - .85), .25, .22, .4))
     if i >= 5 and t > BANG:
         a = t - BANG; c = pt(enemyM(BANG), EC) * A(1, 1, 0) + A(-.5, 0, 1.0); r = np.random.default_rng(8)
         if i == 5:
             add("spark", burst(t, BANG, c, 420, 24, 500, .7, 1.1)); add("spark", burst(t, BANG + .12, c, 200, 15, 501, .9, 1.0)); bl = (42000 * math.exp(-a * 2.6) + 5000 * (1 + .3 * math.sin(t * 31)), c + A(1.5, -1.5, 2.2)); k = 120; V = r.normal(0, 1, (k, 3)); V[:, 2] = abs(V[:, 2]) + .5; V *= r.uniform(3, 10, (k, 1)); P = c + V * a + A(0, 0, -4.9) * a * a; ok = P[:, 2] > .05; dr = r.normal(0, 1, (k, 3)); dr /= np.linalg.norm(dr, axis=1, keepdims=True); sz = r.uniform(.05, .22, k); add("debris", (list((P - dr * sz[:, None])[ok]), list((P + dr * sz[:, None])[ok]), list(sz[ok] * .6)))
-            for k in range(11): q = a - .035 * k * (k > 3); o = r.normal(0, 1, 3) * A(1.5, 1.2, .5); g = 1 - math.exp(-3.4 * max(q, 0)); q > 0 and puffs.append((c + o * (.5 + g) + A(0, 0, .3 + (2.6 + .5 * (k % 4)) * g + 1.0 * q), .5 + (2.0 + .22 * (k % 5)) * g, 1.15 * math.exp(-q * 1.35), .75 * min(1, .35 + q), k * .087))
+            for k in range(11): q = a - .035 * k * (k > 3); o = r.normal(0, 1, 3) * A(1.5, 1.2, .5); g = 1 - math.exp(-3.4 * max(q, 0)); q > 0 and puffs.append((c + o * (.6 + 1.5 * g) + A(0, 0, .4 + (3.6 + .8 * (k % 4)) * g + 1.2 * q), .7 + (2.9 + .3 * (k % 5)) * g, 1.15 * math.exp(-q * 1.35), .75 * min(1, .35 + q), k * .087))
     if i == 6:
         r = np.random.default_rng(12)
         for k in range(9): x = A(3.2 + 1.9 * (k % 5), (-1) ** k * (2.4 + .55 * k), 1.3 + .35 * (k % 3)); puffs.append((x + A(.5 * u, 0, .35 * u), 2.0 + .25 * u, .0, .11, k * .11 + .03))
@@ -193,7 +193,7 @@ def frame(f):
     for o, (e_, p) in ((FLASH, fl), (HITL, hl), (BOOM, bl)): o.data.energy = e_; o.hide_render = bool(e_ <= 0); p is not None and setattr(o, "location", Vector(p))
     M = angler(t)["M"]; LAMP.location = Vector(pt(M, A(-3.1, 0, 4.9)) + A(-.9, 0, -.2)); k = 1 + .15 * math.sin(t * 9); LAMP.data.energy = (95 if i in (0, 6) else 60) * k
     for n in lamp_em: n.inputs[1].default_value = 22 * k
-    fc = pt(M, HUB); c = np.array(cam.location); d = c - fc; side = np.cross(d, A(0, 0, 1)); side /= max(np.linalg.norm(side), 1e-6); tgt = pt(enemyM(t), EC) if i in (1, 3) else fc; aim(key, tgt + side * 9 + A(0, 0, 9) + d / np.linalg.norm(d) * 4, tgt); key.data.energy = {0: 1500, 1: 1900, 2: 1300, 3: 1500, 4: 1900, 5: 1200, 6: 900}[i]
+    fc = pt(M, HUB); c = np.array(cam.location); d = c - fc; side = np.cross(d, A(0, 0, 1)); side /= max(np.linalg.norm(side), 1e-6); tgt = pt(enemyM(t), EC) if i in (1, 3) else fc; aim(key, tgt + side * 9 + A(0, 0, 9) + d / np.linalg.norm(d) * 4, tgt); key.data.energy = {0: 2600, 1: 2300, 2: 1700, 3: 1500, 4: 1900, 5: 1500, 6: 2000}[i]
     for k, o in enumerate(PUFF):
         if k < len(puffs): p, r, h, dn, sd = puffs[len(puffs) - 1 - k]; o.hide_render = bool(dn <= .01); o.location = Vector(p); o.scale = (r, r, r); o.color = (min(h, 1.2), dn, sd % 1, 1); o.rotation_euler = (sd * 9, sd * 17, sd * 5)
         else: o.hide_render = True
