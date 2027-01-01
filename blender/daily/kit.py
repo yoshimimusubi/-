@@ -564,8 +564,59 @@ class K(Part):
         """とがった耳（内側に格子）。b = 付け根 (x,y,z)"""
         x, y, z = b; s.slab([(x - w * .5, z), (x + w * .5, z), (x + w * .45 + lean * .6, z + h * .55), (x + lean, z + h), (x - w * .42 + lean * .4, z + h * .5)], y, .12, mat, .85, 0, tilt=tilt); [s.box((x - w * .3 + lean * .5 * k, y + .02 + h * k * math.sin(math.radians(-tilt)) * .5, z + h * k), (w * .34 * (1.25 - k), .16, h * .06), inner, None, .01) for k in (.2, .32, .44, .56, .68)]
     def tail(s, pts, n=5, W=(.45, .28), H=(.42, .26), mats=("p1", "gun")): s.sym = False; s.chain(pts, n, W, H, list(mats), up=(0, 0, 1), bolts=False, fill=.78)
-
-
+    # ---- 恐竜の一式（12/31b）
+    def rex(s, foot, wb=1.05, dz=0.0, neck=None, nw=(1.35, 1.05), nn=3, head=(-3.2, 4.75, -6), sk=None, tail=None, tw=(1.15, .32), tn=6, arm=((-1.45, 1.3, 3.9), (-1.2, 1.5, 3.05), (-2.15, 1.55, 2.6)), aw=.5, cl=.5, nc=3, spk=.3, hip=(1.4, 2.0, .48), yh=1.45, leg=None, lw=.7, chest=True, m="p1", tip=True, mats_=None):
+        """二足歩行の恐竜（胴・首・頭・腕・脚・尾）。head = (x, z, 下向きの角度)、sk = skull の引数"""
+        Z = lambda q: [v + dz for v in q]; s.hull([-2.3, -1.7, -.6, .3], [wb * .8, wb * 1.06, wb * 1.08, wb * .8], Z([4.8, 5.3, 5.25, 4.9]), Z([3.2, 2.8, 2.8, 3.1]), [-2.3, -1.2, .3], m, gre=60, ch=.42, t=.11); s.hull([.1, .6, 1.1], [wb * .74, wb * .68, wb * .74], Z([4.85, 4.75, 4.85]), Z([3.1, 3.1, 3.2]), [.1, 1.1], "gun", gre=90); s.hull([.95, 1.6, 2.4], [wb * .85, wb * .95, wb * .68], Z([5.05, 5.05, 4.7]), Z([3.1, 3.1, 3.5]), [.95, 2.4], m, gre=30, ch=.4, t=.1)
+        s.sym = True; s.guts(.1, 1.1, 3.4 + dz, 4.6 + dz, wb * .78, 3, .13); s.cable([(.1, wb * .7, 4.7 + dz), (.5, wb * 1.05, 4.5 + dz), (.9, wb * .85, 4.0 + dz)], .1); s.sym = False
+        if chest: s.box((-2.15, 0, 3.15 + dz), (.8, wb * 1.25, .7), m, rot("Y", -24), .1); s.vents((-2.52, 0, 3.02 + dz), wb * .95, .42, (-.91, 0, -.41), 5)
+        hx, hz, ha = head; neck = neck or [(-1.95, 0, 4.25 + dz), (-2.6, 0, (4.25 + dz + hz) / 2 + .1), (hx + .1, 0, hz)]; s.chain(neck, nn, nw, (nw[0] * 1.05, nw[1] * 1.08), list(mats_ or [m]), fill=.8); s.sym = True; a, b = A(*neck[0]), A(*neck[-1]); s.piston(a + A(0, nw[0] * .42, -.3), b + A(0, nw[1] * .42, -.25), .1); s.sym = False
+        s.head((hx, 0, hz), ha); k = dict(L=2.3, w=.74, h=1.1, jaw=20, n=7, tl=.24, tw=.09, tm="steel", snout=.56, can=(.3, .85), eye=None); k.update(sk or {}); s.skull(hx + .35, hz - .3, k.pop("L"), k.pop("w"), k.pop("h"), m, **k); s.sym = True; w = (sk or {}).get("w", .74); s.knob((hx + .05, w * .95, hz - .3), Y_, .22, .2, "gun"); s.vents((hx - .1, w * .92, hz + .25), .4, .34, (0, 1, .15), 4); s.X = None; s.sym = False
+        tail = tail or [(2.2, 0, 4.15 + dz), (3.4, 0, 4.1 + dz), (4.8, 0, 4.2 + dz), (6.2, 0, 4.5 + dz)]; f = s.chain(tail, tn, tw, (tw[0], tw[1]), list(mats_ or [m]), fill=.78)
+        if spk: [s.slab([(c[0] - .16, c[2]), (c[0] + .05, c[2] + q), (c[0] + .22, c[2] + q * .9), (c[0] + .2, c[2])], -.07, .14, m, .8, 0) for u in np.linspace(.06, .9, tn + 1) for q in [spk * (1.15 - u * .6)] for c in [f(u) + A(0, 0, (tw[0] + (tw[1] - tw[0]) * u) * .5)]]
+        if tip: a, b = f(.985), f(1.0); d = unit(b - a); s.lathe([(tw[1] * .55, -.05), (tw[1] * .45, .35), (.02, 1.0)], b, d, m, 10)
+        if leg is None: leg = [(1.35, 4.0 + dz), (1.35, 3.55 + dz), (.35, 2.55 + dz * .6), (1.5, 1.8 + dz * .3), (1.0, .66)]
+        if leg: s.beast(None, leg, 0, yh, foot, None, hip, sw=lw, lw=lw, r=.33, d=.66)
+        if arm: s.sym = True; a = A(*arm[0]) + A(0, 0, dz); P = [A(*q) + A(0, 0, dz) for q in arm]; s.cyl((a[0], a[1] - .6, a[2]), (a[0], a[1] + .1, a[2]), .34, "gun", 20); s.pad(a[0] - .02, a[2] + .35, 1.15, 1.35, a[1] - .2, .44, m); s.limb(P, aw, aw * .85, (m,), "gun", .25, cl=cl, nc=nc)
+        s.sym = False; return f
+    def frill(s, c, n, pts, th=.16, mat="p1", spikes=(), sl=.9, sr=.15, smat="steel", tiles=None, studs=0, base="p1"):
+        """角竜のえり。c = 付け根の中央、n = 表の向き、pts = [(横, 上)]（右半分）、spikes = [(横, 上, 長さ)]"""
+        y, s.sym = s.sym, False; c = A(*c); n = unit(A(*n)); u = unit(np.cross(Y_, n)); u = u if u[2] > 0 else -u; P = [(a, b) for a, b in pts] + [(-a, b) for a, b in pts[::-1]]; f = lambda a, b, o=0: c + Y_ * a + u * b + n * o; C = A(0, np.mean([b for _, b in pts]))
+        for o in (-1, 1): Q = [(o * a, b) for a, b in pts] + ([(0, pts[-1][1]), (0, pts[0][1])]); M = frame(c - n * th / 2, n, Y_); sg = np.sign(M[:3, 1] @ u); s.prism([(a, b * sg) for a, b in (Q if o * sg > 0 else Q[::-1])], th, M, mat, .04, .97)
+        for a, b, L in spikes:
+            for o in ((-1, 1) if a else (1,)): d = unit(Y_ * o * a * 1.25 + u * (b - C[1]) * 1.1 + n * .15); q = f(o * a, b); s.box(q, (.34, .34, .3), base, frame(q * 0, d, n), .05); s.lathe([(sr, 0), (sr, .14), (sr * .82, .16), (.015, L)], q + d * .1, d, smat, 14)
+        for a, b, w, h in tiles or ():
+            for o in ((-1, 1) if a else (1,)): q = f(o * a, b, th / 2 + .03); M = frame(q * 0, n, Y_); s.box(q, (w, h, .1), base, M, .03); [s.bolt(q + n * .05 + Y_ * w * .36 * i + u * h * .36 * j, n, .03, "gun") for i in (-1, 1) for j in (-1, 1)]
+        if studs: [s.bolt(f(o * (a1 + (a2 - a1) * k) * .94, C[1] + ((b1 + (b2 - b1) * k) - C[1]) * .94, th / 2), n, .045, "gun") for (a1, b1), (a2, b2) in zip(pts[:-1], pts[1:]) for k in np.linspace(.1, .9, studs) for o in (-1, 1)]
+        s.sym = y; return f
+    def plates(s, L, mat="p1", inner=None, y0=.25, lean=-12, th=.12, grid=2):
+        """背中に二列で並ぶ板。L = [(x, z, 幅, 高さ, 前後の傾き)]"""
+        s.sym = True; X0 = s.X
+        for x, z, w, h, a in L:
+            y = y0 + .12 * min(1, h); s.X = trans((x, y, z)) @ rot("Y", a) @ rot("X", lean) @ trans((-x, -y, -z)); s.slab([(x - w * .3, z - .1), (x - w * .5, z + h * .5), (x - w * .22, z + h), (x + w * .22, z + h), (x + w * .5, z + h * .5), (x + w * .3, z - .1)], y, th, mat, .93, .6); s.cyl((x - w * .36, y + .05, z), (x + w * .36, y + .05, z), .09, "gun", 12)
+            if h > .6: s.slab([(x - w * .22, z + h * .1), (x - w * .38, z + h * .5), (x - w * .17, z + h * .88), (x + w * .17, z + h * .88), (x + w * .38, z + h * .5), (x + w * .22, z + h * .1)], y + th, .025, inner or mat, .97, 0); [s.box((x, y + th + .035, z + h * k), (w * (.62 if .3 < k < .7 else .42), .03, .03), "gun", None, 0) for k in np.linspace(.2, .82, 2 + grid)]; [s.box((x + w * o, y + th + .035, z + h * .5), (.03, .03, h * .66), "gun", None, 0) for o in (-.13, .13)]
+            s.X = X0
+        s.sym = False
+    def biggun(s, o, el, L, r, m="p1", gm=None, style="brake", fork=True, side=.0):
+        """背負い式の長い大砲（駐退機・じゃばら・照準器つき）"""
+        y, s.sym = s.sym, False; o = A(*o); d = A(-math.cos(math.radians(el)), 0, math.sin(math.radians(el))); u = A(d[2], 0, -d[0]); M = rot("Y", el); gm = gm or m; q = lambda a, b=0, c=0: o + d * a + Y_ * b + u * c
+        s.box(q(-.5), (2.1, r * 3.4, r * 3.8), m, M, .07); s.box(q(-1.75, 0, -r * .3), (.6, r * 3, r * 2.8), "gun", M, .05); s.lathe([(r * 1.9, 0), (r * 1.9, .25), (r * 1.35, .3), (r * 1.35, L * .36), (r * 1.15, L * .38), (r, L * .42), (r * .9, L)], q(.5), d, gm, 24); [s.ring(q(.9 + .13 * i), d, r * 1.55, .06, .05, "gun", 20) for i in range(7)]
+        s.box(q(.5 + L * .34), (.3, r * 2.2, r * 6.2), m, M, .05)
+        for c, l in ((r * 2.3, .34), (-r * 2.3, .34)): s.cyl(q(-.6, 0, c), q(.5 + L * l, 0, c), r * .55, "gun", 14); s.cyl(q(.5 + L * l, 0, c), q(.75 + L * l, 0, c), r * .68, m, 14); s.cyl(q(.1, 0, c), q(.1 + L * .16, 0, c), r * .68, m, 14)
+        e = q(.5 + L)
+        if style == "holes": s.lathe([(r * .9, -.1), (r * 1.35, 0), (r * 1.45, .9), (r * 1.15, .92), (r * 1.1, .6)], e, d, "gun", 22); [s.knob(e + d * (.18 + .2 * i) + (Y_ * math.cos(t) + u * math.sin(t)) * r * 1.38, Y_ * math.cos(t) + u * math.sin(t), r * .24, .02, "black") for i in range(4) for t in np.radians(np.arange(0, 360, 45) + 22 * (i % 2))]; E_ = .9
+        elif style == "mortar": s.lathe([(r * .95, -.5), (r * 1.25, -.48), (r * 1.25, .1), (r * .95, .1), (r * .92, -.15)], e, d, "gun", 26); E_ = -.02
+        else: s.lathe([(r * .9, -.05), (r * 1.45, .02), (r * 1.45, .16), (r * .95, .18), (r * .95, .36), (r * 1.45, .38), (r * 1.45, .52), (r * .95, .54), (r * .95, .72), (r * 1.45, .74), (r * 1.4, .98), (r * .8, .98), (r * .75, .7)], e, d, "gun", 22); E_ = .78
+        s.lathe([(r * .9, 0), (.01, .01)], e + d * E_, d, "black", 18); s.sym = True
+        if fork: s.slab([(o[0] - .9, o[2] - r * 5.2), (o[0] + 1.0, o[2] - r * 5.2), (o[0] + .5, o[2] + r * .9), (o[0] - .15, o[2] + r * .9)], r * 1.95, .15, m, .92); s.lathe([(r * 1.3, 0), (r * 1.3, .14), (r * .7, .2)], o + A(.15, r * 1.95 + .13, 0), Y_, "gun", 20); s.piston((o[0] - .7, r * 2.3 + .2, o[2] - r * 4.4), q(1.1, r * 1.8, -r * .6), .11)
+        s.sym = y; return q
+    def coil(s, c, nrm, r=.4, m="gun", n=3, k=.045, el=1.25):
+        """巻いたワイヤー"""
+        c, nrm = A(*c), unit(A(*nrm)); u = unit(np.cross(nrm, Y_) if abs(nrm[1]) < .8 else np.cross(nrm, X_)); v = np.cross(nrm, u); [s.tube([c + nrm * (.03 * i) + (u * math.cos(t) * el + v * math.sin(t)) * (r - .06 * i) for t in np.linspace(0, 2 * math.pi, 19)], k, m, 6, 2, ribs=30) for i in range(n)]; [s.box(c + u * o * r * el, (.1, .1, .1), "gun", None, .01) for o in (-1, 1)]
+    def perf(s, a, b, r=.18, m="bronze"):
+        """穴あきの排気管"""
+        a, b = A(*a), A(*b); d = unit(b - a); L = np.linalg.norm(b - a); x = unit(np.cross(d, Z_ if abs(d[2]) < .8 else X_)); v = np.cross(d, x); s.lathe([(r * .6, 0), (r, .05), (r, L - .05), (r * .6, L)], a, d, m, 18); s.cyl(b - d * .02, b + d * .25, r * .5, "gun", 12)
+        [s.knob(a + d * (L * (i + .8) / 5.6) + (x * math.cos(t) + v * math.sin(t)) * r * .97, x * math.cos(t) + v * math.sin(t), r * .2, .015, "black") for i in range(5) for t in np.radians(np.arange(0, 360, 51) + 25 * (i % 2))]
 def wingmat(hexc="8a8f92", clear=.7):
     glass("wing", hexc, clear)
     for m in bpy.data.materials:
