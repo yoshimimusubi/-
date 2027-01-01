@@ -158,8 +158,8 @@ def fx04():
     L = bpy.data.lights
     for n in ("back", "right", "top", "key"): L[n].energy *= .12
     L["left"].energy *= 1.0; L["left"].size = 9; L["sun"].energy = 0
-    light("bigsoft", "AREA", (9.5, 10.5, 12.5), (0, 0, 3.2), 5200, (1.0, .80, .60), shape="DISK", size=5.5).visible_glossy = False       # 大きな面の光 → ふちがぼける影
-    light("fill", "AREA", (-11, -9, 9), (-.5, 0, 3.5), 2800, (.62, .78, 1.0), shape="DISK", size=9).visible_glossy = False; bpy.data.objects["left"].visible_glossy = False   # 照明の形が水たまりに映らないように
+    light("bigsoft", "AREA", (9.5, 10.5, 12.5), (0, 0, 3.2), 11000, (1.0, .80, .60), shape="DISK", size=4.0).visible_glossy = False       # 大きな面の光 → ふちがぼける影
+    light("fill", "AREA", (-11, -9, 9), (-.5, 0, 3.5), 2200, (.62, .78, 1.0), shape="DISK", size=9).visible_glossy = False; bpy.data.objects["left"].visible_glossy = False   # 照明の形が水たまりに映らないように
 
 
 # ---------------------------------------------------------------- ⑤ 現実の物の性質に合わせた材質
@@ -234,10 +234,10 @@ def fx08():
     me = bpy.data.objects["body"].data; web = mat("web"); tooth = web.copy(); tooth.name = "tooth"; me.materials.append(tooth); i0 = me.materials.find("web"); i1 = len(me.materials) - 1
     for p in me.polygons:
         if p.material_index == i0 and p.center.x < -1.4: p.material_index = i1
-    for m, col, k, rad, sc, rr in ((web, (.62, .24, .12), .45, (1.0, .36, .16), .22, .42), (tooth, (.66, .52, .33), .42, (1.0, .62, .34), .10, .30)):
+    for m, col, k, rad, sc, rr in ((web, (.42, .11, .045), .72, (1.0, .36, .16), .22, .42), (tooth, (.66, .52, .33), .42, (1.0, .62, .34), .10, .30)):
         t = T(m.node_tree); b = bsdf(m); c = t.mix(k, t.src(b.inputs["Base Color"]), col); c = t.mix(1.0, c, t.mix(t.noise(t.n("ShaderNodeTexCoord").outputs["Object"], 2.4, 6.0, .68), (.35, .30, .26), (1.35, 1.32, 1.28)), "MULTIPLY"); t.put(b.inputs["Base Color"], c); b.inputs["Subsurface Weight"].default_value = 1.0; b.inputs["Subsurface Radius"].default_value = rad; b.inputs["Subsurface Scale"].default_value = sc; t.put(b.inputs["Roughness"], rr); b.inputs["Coat Weight"].default_value = .35; b.inputs["Coat Roughness"].default_value = .1
         if m is web:                                  # とても薄い膜なので、裏からの光をそのまま通す分も足す
-            o = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"); s0 = o.inputs[0].links[0].from_socket; q = t.n("ShaderNodeMixShader", None, Fac=.30); t.t.links.new(s0, q.inputs[1]); t.t.links.new(t.n("ShaderNodeBsdfTranslucent", None, Color=t.mix(1.0, c, (1.0, .72, .52), "MULTIPLY")).outputs[0], q.inputs[2]); t.t.links.new(q.outputs[0], o.inputs[0])
+            o = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL"); s0 = o.inputs[0].links[0].from_socket; q = t.n("ShaderNodeMixShader", None, Fac=.45); t.t.links.new(s0, q.inputs[1]); t.t.links.new(t.n("ShaderNodeBsdfTranslucent", None, Color=t.mix(1.0, c, (1.0, .72, .52), "MULTIPLY")).outputs[0], q.inputs[2]); t.t.links.new(q.outputs[0], o.inputs[0])
 
 
 # ---------------------------------------------------------------- ⑨ ⑫ 仕上げ（コンポジター）
@@ -262,8 +262,8 @@ def fx10():
     for o in bpy.data.objects:                     # 空気を光らせるのは投光器とランプだけ。ほかの光まで入れると画面全体が白くかすむ
         if o.type == "LIGHT": o.visible_volume_scatter = False
     S().world.cycles_visibility.scatter = False
-    for i, (p, to, e, col, a) in enumerate((((-3.5, 15, 13.0), (-.6, 1.5, 1.0), 26000, (.70, .86, 1), 13), ((13, -3.5, 13.0), (1.8, 0, 1.0), 26000, (1, .84, .62), 13), ((11, 12, 14), (.8, .5, 3.5), 30000, (1, .88, .70), 12), ((-13, 4, 13), (-2, 2.5, 0), 16000, (.75, .88, 1), 11))): light(f"beam{i}", "SPOT", p, to, e, col, spot_size=math.radians(a), spot_blend=.18, shadow_soft_size=.12)
-    bpy.data.lights["bigsoft"].energy *= .6; c = S().cycles; c.volume_bounces = 0
+    for i, (p, to, e, col, a) in enumerate((((-3.5, 15, 13.0), (-.6, 1.5, 1.0), 46000, (.70, .86, 1), 13), ((13, -3.5, 13.0), (1.8, 0, 1.0), 46000, (1, .84, .62), 13), ((11, 12, 14), (.8, .5, 3.5), 50000, (1, .88, .70), 12), ((-13, 4, 13), (-2, 2.5, 0), 16000, (.75, .88, 1), 11))): light(f"beam{i}", "SPOT", p, to, e, col, spot_size=math.radians(a), spot_blend=.18, shadow_soft_size=.12)
+    bpy.data.lights["bigsoft"].energy *= .5; c = S().cycles; c.volume_bounces = 0
     light("lampray", "SPOT", LAMP, LAMP + Vector((-.9, 0, -1.6)), 3500, (.62, .86, 1), spot_size=math.radians(70), spot_blend=.6, shadow_soft_size=.06)
 
 
