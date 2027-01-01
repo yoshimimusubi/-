@@ -10,6 +10,10 @@ bpy.ops.wm.open_mainfile(filepath=SRC); s = bpy.context.scene; body = bpy.data.o
 for o in list(bpy.data.objects):
     if o != body: bpy.data.objects.remove(o)
 R, U, V = axes(*q[:3]); D0 = math.exp(q[3]); E = c0 + V * D0; F = q[4] * D0
+if not FLY:      # 足を床へ：画面上の位置はそのままで、奥行きだけ動かして元の高さに戻す
+    Z0 = z["V"][:, 2]; fz = np.percentile(Z0, .05); hz = np.percentile(Z0, 99) - fz; wz = np.clip((.42 - (Z0 - fz) / hz) / .3, 0, 1); wz = wz * wz * (3 - 2 * wz); pz, tz = proj(V2, q, c0); lim = .2 * np.ptp(np.percentile(tz, (1, 99)))
+    def ground(p, t): d_ = ((p[:, :1] - q[5]) * R - (p[:, 1:2] - q[6]) * U) / F - V; t1 = np.where(d_[:, 2] < -.04, (Z0 - E[2]) / np.minimum(d_[:, 2], -.04), t); dt = lim * np.tanh((t1 - t) / lim) * wz; return d_, t + dt
+    d_, t_ = ground(pz, tz); V2 = E + d_ * t_[:, None]; B = np.c_[B[:, :2], ground(B[:, :2], B[:, 2])[1]]
 me = body.data; body.animation_data_clear(); body.matrix_world = Matrix(); me.vertices.foreach_set("co", V2.astype(np.float32).ravel())
 # 輪郭の外へ大きくはみ出した、離れた小部品は外す
 import bmesh
@@ -46,7 +50,7 @@ if un.any():
     BT = cKDTree(V2[~bad]); L, n = label(un, np.ones((3, 3))); fz0 = float(np.percentile(z["V"][:, 2], .05)); low = H * 0 + float(np.percentile(p2[:, 1], 62)); dlo, dhi = np.percentile(zz, (1, 99)); gyy, gxx = np.mgrid[0:h, 0:w]; SL = .5 * S / q[4]
     for j in range(1, n + 1):
         k_ = L == j; yj, xj = np.nonzero(k_); ring = cv2.dilate(k_.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & cov & ~k_; yr, xr = np.nonzero(ring); v0 = Ds[ring] if len(yr) else dz[k_]; md = float(np.median(v0)); pl = np.full(len(yj), md); foot = False
-        if not FLY and (yj.max() + 1) * S > low and np.ptp(yj) * S > 24 and len(yj) > 150:      # 脚：接地点の奥行きを床との交点から求める
+        if not FLY and (yj.max() + 1) * S > low and np.ptp(yj) * S > .16 * np.ptp(np.nonzero(M)[0]) and len(yj) > 150:      # 脚：接地点の奥行きを床との交点から求める
             x0 = xj[yj >= yj.max() - 2].mean(); ray = ((x0 * S - q[5]) * R - ((yj.max() + 1) * S - q[6]) * U) / F - V; t0 = (fz0 - E[2]) / ray[2] if ray[2] < -.02 else -1
             if dlo - .5 < t0 < dhi + .5: pl[:] = t0 if abs(t0 - md) < .35 * (dhi - dlo) or not len(yr) else np.clip(t0, v0.min(), v0.max()); foot = True
         if not foot and len(yr) > 8:
@@ -60,6 +64,28 @@ if un.any():
     a, b_, c_, d_ = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]; dq = np.stack([dz[:-1, :-1], dz[:-1, 1:], dz[1:, 1:], dz[1:, :-1]]); ok = (a >= 0) & (b_ >= 0) & (c_ >= 0) & (d_ >= 0) & (np.ptp(dq, axis=0) < .35 * un0); J, nj = label(ok); cj = np.bincount(J.ravel()); gj = np.full(nj + 1, 9e9); np.minimum.at(gj, J[ok], gap[a[ok]]); ok &= ~((gj > .12 * un0) & (cj < 260))[J]; Q = np.c_[a[ok], d_[ok], c_[ok], b_[ok]]; e = np.r_[Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]]; key = {(x, y) for x, y in e}; rim = [(x, y) for x, y in key if (y, x) not in key]; Fc = [tuple(x) for x in Q] + [tuple(x + n0) for x in Q[:, ::-1]] + [(y, x, x + n0, y + n0) for x, y in rim]
     if Fc:
         pm = bpy.data.meshes.new("patch"); pm.from_pydata(np.r_[fr, bk].tolist(), [], Fc); pm.polygons.foreach_set("use_smooth", [True] * len(Fc)); src = next((m for m in me.materials if base(m) == "p1"), me.materials[0]); pm.materials.append(src.copy()); pm.materials[0].name = "patchp"; at = pm.attributes.new("mir", "FLOAT_VECTOR", "POINT"); at.data.foreach_set("vector", np.tile([-1., -1., 1e5], len(pm.vertices)).astype(np.float32)); po = bpy.data.objects.new("patch", pm); s.collection.objects.link(po); objs.append(po); area_ = un.sum() / m_.sum(); D = depth(objs)
+# ---- 2.5 細かい凹凸：元の画像の溝・段差・ボルトを読み取り、面を細かく割って実際に彫る
+def relief(img, M):
+    L = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)[..., 0].astype(np.float32) / 255; L = np.where(M > 0, L, cv2.blur(L * M, (25, 25)) / np.maximum(cv2.blur(M.astype(np.float32), (25, 25)), 1e-3)); loc = np.sqrt(cv2.GaussianBlur((L - cv2.GaussianBlur(L, (0, 0), 18)) ** 2, (0, 0), 30)) + .05; L = cv2.GaussianBlur(L, (0, 0), .9); h = np.zeros_like(L)
+    for k, w in ((7, .8), (13, .8), (25, .5)): e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)); h += w * (np.tanh(.9 * cv2.morphologyEx(L, cv2.MORPH_TOPHAT, e) / loc) * .55 - np.tanh(1.1 * cv2.morphologyEx(L, cv2.MORPH_BLACKHAT, e) / loc))
+    h += .7 * np.tanh(.8 * (cv2.GaussianBlur(L, (0, 0), 3) - cv2.GaussianBlur(L, (0, 0), 16)) / loc); return cv2.GaussianBlur(h, (0, 0), .8) * np.clip(distance_transform_edt(M) / 6 - .4, 0, 1)
+FINE = "--flat" not in sys.argv; NT = 0
+if FINE:
+    im0 = cv2.imread(REF)[:, :, :3]; im0 = cv2.resize(im0, (W, H), interpolation=cv2.INTER_AREA) if im0.shape[1] != W else im0; HM = relief(im0, M).astype(np.float32); smp = lambda A, p: cv2.remap(A, (p[:, 0].astype(np.float32) - .5).reshape(-1, 128), (p[:, 1].astype(np.float32) - .5).reshape(-1, 128), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).ravel()
+    def samp(A, p): n_ = len(p); m_ = -n_ % 128; return smp(A, np.r_[p, np.full((m_, 2), -99.)])[:n_]
+    for o in objs:
+        x = o.data
+        if o == body:
+            bm = bmesh.new(); bm.from_mesh(x); bmesh.ops.triangulate(bm, faces=bm.faces[:]); tg = 3.4 / q[4]
+            for _ in range(7):
+                ed_ = [e for e in bm.edges if e.calc_length() > tg * 1.45]
+                if not ed_ or len(bm.faces) > 420000: break
+                bmesh.ops.subdivide_edges(bm, edges=ed_, cuts=1, use_grid_fill=False); bmesh.ops.triangulate(bm, faces=[f_ for f_ in bm.faces if len(f_.verts) > 3])
+            bm.to_mesh(x); bm.free()
+        n_ = len(x.vertices); P = np.empty(n_ * 3, np.float32); x.vertices.foreach_get("co", P); P = P.reshape(-1, 3).astype(float); N = np.empty(n_ * 3, np.float32); x.vertex_normals.foreach_get("vector", N); N = N.reshape(-1, 3); B_ = np.empty(n_ * 3, np.float32); x.attributes["mir"].data.foreach_get("vector", B_); B_ = B_.reshape(-1, 3)
+        pa, za = proj(P, q, c0); da = cv2.erode(np.minimum(D, 9000), np.ones((3, 3))); tol = .1 * un0; seeA = (np.abs(samp(da, pa * 2) - za) < tol) & (N @ V > .05); pb = np.c_[B_[:, 0] * W, (1 - B_[:, 1]) * H]; seeB = (np.abs(samp(da, pb * 2) - B_[:, 2]) < tol * 1.5) & (N @ (V * [1, -1, 1]) > .05)
+        hv = np.where(seeA, samp(HM, pa), np.where(seeB, samp(HM, pb), .8 * samp(HM, pa) * np.clip(np.abs(N @ V) * 4 - .6, 0, 1))); P2 = P + N * (np.clip(hv, -1.3, 1.0) * .042 * un0)[:, None]; x.vertices.foreach_set("co", P2.astype(np.float32).ravel()); x.update(); NT += len(x.polygons)
+    D = depth(objs)
 # ---- 3. 写真：縁の色を外へ広げ、くっきり大きく
 img = cv2.imread(REF)[:, :, :3]; img = cv2.resize(img, (W, H), interpolation=cv2.INTER_AREA if img.shape[1] > W else cv2.INTER_CUBIC); core = cv2.erode(M, np.ones((3, 3), np.uint8), iterations=2); dist, ix = distance_transform_edt(core == 0, return_indices=True); big = cv2.resize(img[ix[0], ix[1]], (W * K, H * K), interpolation=cv2.INTER_LANCZOS4); big = np.clip(big.astype(np.float32) * 1.6 - cv2.GaussianBlur(big, (0, 0), 2.6).astype(np.float32) * .6, 0, 255).astype(np.uint8); cv2.imwrite(TMP + "/p.jpg", big, [1, 93]); PH = bpy.data.images.load(TMP + "/p.jpg"); PH.pack()
 D3 = cv2.dilate(np.where(D > 9000, 0, D), np.ones((5, 5))); om = cv2.resize(cv2.GaussianBlur((dist < 16).astype(np.float32), (0, 0), 1.5), (W * 2, H * 2)); un_ = rad = float(np.abs(V2 - c0).max()) / 5
@@ -108,4 +134,4 @@ for o in objs: o.parent = piv; o.matrix_parent_inverse = Matrix.Translation((-CX
 NF = 72; s.render.fps = 24; s.frame_start, s.frame_end = 1, NF; piv.rotation_euler.z = 0; piv.keyframe_insert("rotation_euler", index=2, frame=1); piv.rotation_euler.z = -2 * math.pi; piv.keyframe_insert("rotation_euler", index=2, frame=NF + 1)
 for fc in piv.animation_data.action.layers[0].strips[0].channelbags[0].fcurves: [setattr(k_, "interpolation", "LINEAR") for k_ in fc.keyframe_points]
 el = max(math.radians(8), min(q[1], math.radians(22))); R1, U1, V1 = axes(q[0], el); c2 = bpy.data.cameras.new("turncam"); t2 = bpy.data.objects.new("turncam", c2); s.collection.objects.link(t2); c2.sensor_width = 36; c2.lens = 70; c2.clip_end = 2000; hx, hy = 18 / 70, 18 / 70 * 9 / 16; ps = Z[:: max(1, len(Z) // 1500)] - np.array([CX, CY, mid[2]]); an = np.arange(24) * math.pi / 12; rp = np.concatenate([np.c_[ps[:, 0] * math.cos(t) - ps[:, 1] * math.sin(t), ps[:, 0] * math.sin(t) + ps[:, 1] * math.cos(t), ps[:, 2]] for t in an] + [np.array([[0, 0, GZ - mid[2]]])]); dd = float(np.maximum(np.abs(rp @ R1) / hx, np.abs(rp @ U1) / hy).__add__(rp @ V1).max()) * 1.05; e1 = mid + V1 * dd; t2.matrix_world = Matrix(((R1[0], U1[0], V1[0], e1[0]), (R1[1], U1[1], V1[1], e1[1]), (R1[2], U1[2], V1[2], e1[2]), (0, 0, 0, 1)))
-s.frame_set(1); s.cycles.use_denoising = True; s.cycles.samples = 24; s.cycles.pixel_filter_type = "BLACKMAN_HARRIS"; s.cycles.filter_width = 1.5; s.render.film_transparent = False; f.file_format = "PNG"; f.color_mode = "RGB"; f.color_depth = "8"; s.view_settings.view_transform = "Standard"; s.view_settings.look = "None"; s.view_settings.exposure = 0; s.view_settings.gamma = 1; s.render.resolution_x, s.render.resolution_y = W, H; bpy.data.materials.remove(d); bpy.ops.wm.save_as_mainfile(filepath=DST, compress=True); print("SAVED", os.path.basename(DST), "hokan %.3f nozoki %.3f" % (area_, bad.mean()))
+s.frame_set(1); s.cycles.use_denoising = True; s.cycles.samples = 24; s.cycles.pixel_filter_type = "BLACKMAN_HARRIS"; s.cycles.filter_width = 1.5; s.render.film_transparent = False; f.file_format = "PNG"; f.color_mode = "RGB"; f.color_depth = "8"; s.view_settings.view_transform = "Standard"; s.view_settings.look = "None"; s.view_settings.exposure = 0; s.view_settings.gamma = 1; s.render.resolution_x, s.render.resolution_y = W, H; bpy.data.materials.remove(d); bpy.ops.wm.save_as_mainfile(filepath=DST, compress=True); print("SAVED", os.path.basename(DST), "hokan %.3f nozoki %.3f men %d" % (area_, bad.mean(), NT))
