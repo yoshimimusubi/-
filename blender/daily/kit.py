@@ -529,6 +529,42 @@ class K(Part):
         c = A(*c); dx = dx or r * 2.15; [s.wheel(c + A((i - (n - 1) / 2) * dx, o * gap, 0), (0, o, 0), r, w) for i in range(n) for o in (-1, 1)]; s.bone(c - A((n - 1) / 2 * dx + .1, 0, 0), c + A((n - 1) / 2 * dx + .1, 0, 0), .16, .2, "gun", 1, xd=Z_)
         if leg: l = A(*leg); s.cyl(c, l, .14, "gun", 16); s.piston(c + A(.35, 0, .05), l + A(.1, 0, -.1), .07); s.piston(c + A(-.35, 0, .05), l + A(-.1, 0, -.1), .07)
 
+    # ---- 戦車型の共通部品（1/1）
+    def mbt(s, o, L, W, H, gl=3.4, r=.15, el=.04, n=1, gy=.3, brake=False, sl=1, pods=(2, 3), tiles=0, mg=1, mat="p1", gm=None, taper=.82, rack=1, sights=2, lens="glassA"):
+        """戦車の砲塔ひとそろい。o = 底の中心、gl/r = 砲の長さと太さ、n = 門数"""
+        y, s.sym = s.sym, False; o = A(*o); s.turret(o, L, W, H, mat, taper); d = unit(A(-1, 0, el)); f = o + A(-L * .43, 0, H * .5)
+        for yy in ([0] if n == 1 else [-gy, gy]):
+            q = f + A(0, yy, 0); s.lathe([(r * 2.4, 0), (r * 2.3, .35), (r * 1.5, .52)], q, d, mat, 22); s.barrel(q + d * .3, d, gl, r, gm or mat, brake, sl); e = q + d * (gl + .3)
+            if not brake: s.lathe([(r * 1.1, -.3), (r * 1.25, -.28), (r * 1.25, .02), (r * .8, .02), (r * .75, -.1)], e, d, "gun", 18); s.lathe([(r * .8, 0), (.01, .01)], e - d * .02, d, "black", 16)
+        if sights: s.sight(o + A(-L * .12, W * .22, H + .2), (-1, 0, 0), .4, .36, .4, 1, mat, lens)
+        if sights > 1: s.sight(o + A(L * .1, -W * .17, H + .22), (-1, 0, 0), .36, .42, .34, 1, mat, "screen")
+        if mg: s.cyl(o + A(.1, W * .12, H), o + A(.1, W * .12, H + .5), .06, "gun"); s.mg(o + A(0, W * .12, H + .58), (-1, 0, .03), 1.0, 1.1)
+        if rack: s.basket(o + A(L * .5 + .12, 0, H * .55), (.4, W * .6, H * .6), mat, .03, 2, 4)
+        s.sym = True
+        if pods: s.pod(o + A(-L * .24, W * .5, H * .62), (-1, .7, .35), pods[0], pods[1], .09, .42, "gun")
+        if tiles: s.tiles(o + A(L * .08, W * .47, H * .5), (0, 1, .25), X_, tiles, 2, L * .5 / tiles, H * .4, .1, mat)
+        s.sym = y
+    def mbox(s, c, z, el, nu, nv, r, lens="gun", mat="p1", bands=2):
+        """ミサイル箱。c = 中心、z = (長さ, 幅, 高さ)、el = 上向きの角度"""
+        c = A(*c); M = rot("Y", el); d = A(-math.cos(math.radians(el)), 0, math.sin(math.radians(el))); u = A(d[2], 0, -d[0]); s.box(c, z, mat, M, .07)
+        for i in range(bands): s.box(c + d * z[0] * (-.32 + .64 * i / max(1, bands - 1)), (.08, z[1] * 1.05, z[2] * 1.05), mat, M, .05)
+        for i in range(nu):
+            for j in range(nv): q = c + d * z[0] / 2 + Y_ * (i - (nu - 1) / 2) * z[1] / nu * .92 + u * (j - (nv - 1) / 2) * z[2] / nv * .92; s.lathe([(r, 0), (r, .03), (r * .8, .03), (r * .78, -.02)], q, d, "gun", 18); s.lathe([(r * .8, .0), (r * .5, .06), (.01, .08)], q, d, lens, 16)
+    def fins(s, x, z, y, n=5, L=.75, dz=.17, h=.3, th=.14, mat="p1", lean=-.12):
+        """肩や腿の後ろに出る放熱板"""
+        [s.slab([(x + .04 * i, z - dz * i), (x + L + lean * i * .4, z - dz * i + h * .5), (x + L + lean * i * .4, z - dz * i + h * .5 - .09), (x + .04 * i, z - dz * i - .1)], y, th, mat, .9, 0) for i in range(n)]
+    def belly3(s, x0, x1, z, r=.14, m="bronze", dy=.32): y, s.sym = s.sym, False; [s.lathe([(r * .8, 0), (r, .03), (r, x1 - x0), (r * .7, x1 - x0)], (x0, dy * i, z), X_, m, 16) for i in (-1, 0, 1)]; [s.lathe([(r * .75, .02), (.01, .025)], (x0 - .01, dy * i, z), X_, "black", 12) for i in (-1, 0, 1)]; s.box(((x0 + x1) / 2 + .15, 0, z + r * .5), ((x1 - x0) * .6, dy * 2.9, r * 1.6), "gun", None, .04); s.sym = y
+    def net(s, st, a0=20, a1=160, m="net", n=11, k=9, r=.035):
+        """体にかぶせた網。st = [(x, 半幅, 上, 中心の高さ)]"""
+        y, s.sym = s.sym, False; Q = np.array(st, float); f = PchipInterpolator(np.linspace(0, 1, len(Q)), Q); an = np.radians(np.linspace(a0, a1, n)); P = lambda u, t, j=0: (lambda q: A(q[0], q[1] * math.cos(t), q[3] + (q[2] - q[3]) * math.sin(t) + .035 * math.sin(7 * u + 5 * t + j)))(f(u))
+        for i in range(k + 1): s.tube([P(i / k, t, i) for t in an], r, m, 5, 2, ribs=9)
+        for t in an: s.tube([P(u, t, t * 3) for u in np.linspace(0, 1, k + 1)], r, m, 5, 2, ribs=9)
+        s.sym = y
+    def ear(s, b, h, w, tilt=-14, lean=.2, mat="p1", inner="gun", X=None):
+        """とがった耳（内側に格子）。b = 付け根 (x,y,z)"""
+        x, y, z = b; s.slab([(x - w * .5, z), (x + w * .5, z), (x + w * .45 + lean * .6, z + h * .55), (x + lean, z + h), (x - w * .42 + lean * .4, z + h * .5)], y, .12, mat, .85, 0, tilt=tilt); [s.box((x - w * .3 + lean * .5 * k, y + .02 + h * k * math.sin(math.radians(-tilt)) * .5, z + h * k), (w * .34 * (1.25 - k), .16, h * .06), inner, None, .01) for k in (.2, .32, .44, .56, .68)]
+    def tail(s, pts, n=5, W=(.45, .28), H=(.42, .26), mats=("p1", "gun")): s.sym = False; s.chain(pts, n, W, H, list(mats), up=(0, 0, 1), bolts=False, fill=.78)
+
 
 def wingmat(hexc="8a8f92", clear=.7):
     glass("wing", hexc, clear)
