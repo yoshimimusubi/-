@@ -15,7 +15,7 @@ def sample(V, T, n, r):
     a = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1); i = r.choice(len(T), n, p=a / a.sum()); u, v = r.uniform(0, 1, (2, n)); f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]; return i, np.column_stack([1 - u - v, u, v])
 def fit_camera(P, M, c0, AZ=None):
     off = lambda a: abs((a - math.radians(AZ if AZ is not None else 270) + math.pi) % (2 * math.pi) - math.pi)
-    pen = lambda q: (.6 * max(0, off(q[0]) - .35) if AZ is not None else .5 * max(0, off(q[0]) - 1.35) + .03 * (off(q[0]) < .3)) + .4 * max(0, -q[1] + .02)
+    pen = lambda q: (.6 * max(0, off(q[0]) - .35) if AZ is not None else .5 * max(0, off(q[0]) - 1.35) + .03 * (off(q[0]) < .3)) + .4 * max(0, -q[1] + .02) + (1.5 * max(0, abs(q[1] - math.radians(float(os.environ['EL']))) - .03) if os.environ.get('EL') else 0)
     s = 8; m8 = cv2.resize(M.astype(np.float32), (W // s, H // s), interpolation=cv2.INTER_AREA) > .4; ys, xs = np.nonzero(m8); bx = np.array([xs.min(), ys.min(), xs.max(), ys.max()]) * s; rad = np.abs(P - c0).max()
     def init(az, el, ro=0.0, D=None):
         D = D or rad * 5.5; q = [az, el, ro, math.log(D), 50., 0., 0.]; p, _ = proj(P[::6], q, c0); a, b = p.min(0), p.max(0); k = min((bx[2] - bx[0]) / (b[0] - a[0]), (bx[3] - bx[1]) / (b[1] - a[1])) * .5 + max((bx[2] - bx[0]) / (b[0] - a[0]), (bx[3] - bx[1]) / (b[1] - a[1])) * .5; q[4] *= k; p, _ = proj(P[::6], q, c0); m = (p.min(0) + p.max(0)) / 2; q[5] = (bx[0] + bx[2]) / 2 - m[0]; q[6] = (bx[1] + bx[3]) / 2 - m[1]; return q

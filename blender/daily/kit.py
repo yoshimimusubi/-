@@ -9,14 +9,14 @@ X_, Y_, Z_ = A(1, 0, 0), A(0, 1, 0), A(0, 0, 1)
 
 
 class K(Part):
-    sym = False; flip = False; W = None
+    sym = False; flip = False; W = None; side = 0  # side = +1 / -1 で +Y 側 / -Y 側だけに付ける
     def add(s, V, F, mat, ed=1.0, rnd=None, wr=0.0, tint=0.0):
         """X = 左右に写す前の変換、W = 機体全体の傾き、flip=True で右側だけ"""
         V = np.asarray(V, float); rnd = rng.random() if rnd is None else rnd
         if s.X is not None: V = V @ s.X[:3, :3].T + s.X[:3, 3]
         X, s.X = s.X, None; w = lambda P: P if s.W is None else P @ s.W[:3, :3].T + s.W[:3, 3]
-        if not s.flip: Part.add(s, w(V), F, mat, ed, rnd, wr, tint)
-        if s.sym or s.flip: Part.add(s, w(V * A(1, -1, 1)), [f[::-1] for f in F], mat, ed, rnd, wr, tint)
+        if not s.flip and s.side >= 0: Part.add(s, w(V), F, mat, ed, rnd, wr, tint)
+        if (s.sym or s.flip) and s.side <= 0: Part.add(s, w(V * A(1, -1, 1)), [f[::-1] for f in F], mat, ed, rnd, wr, tint)
         s.X = X
 
     # ---- 装甲
@@ -452,6 +452,13 @@ class K(Part):
             if kn: s.knob((c[0] + q[0] * .1, y - .24 + q[2], c[1] - q[1] * .3), Y_, .26, .12, "gun")
         if F is not None: s.leg(F[1:], yf, [(m, sw * 1.02, .3, .92), (m2, sw, .08, .86)][-(len(F) - 2):], r, d, foot)
         s.leg(H[1:], yh, [None if len(H) > 4 else (m, lw, .2, .9), (m, lw * .8, .12, .88), (m2, lw, .06, .86)][-(len(H) - 2):], r * .95, d * .95, fh or foot); s.sym = False
+    def walk(s, near, F, H, yf, yh, foot, pf, ph, dn=(0, 0), df=(0, 0), **k):
+        """歩く姿勢の四足。near = 手前の側（+1 / -1）、dn/df = 手前・奥の（前足, 後ろ足）を前後にずらす量（前が負）"""
+        mv = lambda P, d: list(P[:2]) + [(x + d * (i + 1) / (len(P) - 2), z) for i, (x, z) in enumerate(P[2:])]
+        for sd, d in ((near, dn), (-near, df)): s.side = sd; s.beast(mv(F, d[0]), mv(H, d[1]), yf, yh, foot, pf, ph, **k)
+        s.side = 0
+    def mount(s, o, r=.5, h=.3, m="p1"): s.lathe([(r, 0), (r, h * .6), (r * .8, h)], o, Z_, m, 24)
+    def combs(s, x, z, y, n=5, L=.7, dz=.16, m="p1", el=20): y0, s.sym = s.sym, True; [s.box((x, y, z + dz * i), (L, .2, .09), m, rot("Y", -el), .015) for i in range(n)]; s.sym = y0
     def cage(s, poly, y, m="p1", step=.16, nx=4, y0=None, r=.04):
         """かご形装甲（格子）。poly = xz の凸多角形"""
         n = len(poly); s.tube([(x, y, z) for x, z in list(poly) + [poly[0]]], r, m, 6, 1)

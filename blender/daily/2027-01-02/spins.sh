@@ -1,0 +1,2 @@
+S0=/tmp/claude-0/s/534176617667/scratchpad; cd $S0/n0102; export OMP_NUM_THREADS=1; seq -w 20 | timeout 7000 xargs -P4 -I{} $S0/venv/bin/python -W ignore /home/user/-/blender/realism/spin.py o/n0102_0{}.blend sp/n0102_0{} 30 640 5 > spin.log 2>&1
+N=$(for i in $(seq -w 20); do echo n0102_0$i; done | paste -sd,); $S0/venv/bin/python /home/user/-/blender/realism/grid.py zoid_2027-01-02_kaiten.mp4 $N sp; ls sp/*/029.jpg | wc -l
